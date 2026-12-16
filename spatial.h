@@ -90,6 +90,11 @@ static void fly(const float* eye,const float* camera,const float* velocity){
         last[6+i]=sign*camera[i*4+1];last[9+i]=0; // no artificial Doppler while changing camera speeds
     }
     apply(last);
+    // The game picks its 32 voices by distance to its own listener position
+    // (exe+0x399608, game coordinates); point it at the drone so the followed
+    // rider keeps his voice. Plain data write, no hook.
+    {float* lp=(float*)((char*)GetModuleHandleW(nullptr)+0x399608);DWORD o;
+     if(VirtualProtect(lp,12,PAGE_READWRITE,&o)){lp[0]=eye[0];lp[1]=eye[1];lp[2]=eye[2];}}
     focus(true);
     // Between frames hold the game's listener writes until replaced with
     // one coherent drone pose. Never defer when the rider camera is active.
