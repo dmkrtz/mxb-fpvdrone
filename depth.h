@@ -41,17 +41,45 @@ static bool inv4(const float* m,float* o){
 }
 // view = the GL view matrix the frame was drawn with, proj = its projection
 // (both column-major). Call with framebuffer 0 bound, after the scene.
+// Asynchronous readback: the row is copied into a pixel buffer on the GPU and read
+// 3 frames later, when it is long finished - the game never waits for the GPU
+// (a direct glReadPixels stalled the whole CPU/GPU pipeline: 50 -> 30 fps).
+typedef void (APIENTRY*GenBuf)(GLsizei,GLuint*);typedef void (APIENTRY*BindBuf)(GLenum,GLuint);
+typedef void (APIENTRY*BufData)(GLenum,ptrdiff_t,const void*,GLenum);typedef void* (APIENTRY*MapBuf)(GLenum,GLenum);
+typedef GLboolean (APIENTRY*UnmapBuf)(GLenum);
+struct Slot{GLuint pbo;int w,gy;float v,iv[16],eye[3];bool busy;};
+static Slot ring[4];static int ringAt;
+static void process(const float* row,const Slot& s);
 static void sample(const float* view,const float* proj,int w,int h,const float* eye){
     if(w<=0||h<=0||surf.size()>600000)return;
+    static GenBuf gen=(GenBuf)wglGetProcAddress("glGenBuffers");static BindBuf bind=(BindBuf)wglGetProcAddress("glBindBuffer");
+    static BufData data=(BufData)wglGetProcAddress("glBufferData");static MapBuf map=(MapBuf)wglGetProcAddress("glMapBuffer");
+    static UnmapBuf unmap=(UnmapBuf)wglGetProcAddress("glUnmapBuffer");
+    if(!gen||!bind||!data||!map||!unmap)return;
+    const GLenum PACK=0x88EB;
+    GLint was=0;glGetIntegerv(0x88ED,&was);   // GL_PIXEL_PACK_BUFFER_BINDING
+    // 1. the oldest slot: its data is ready by now
+    Slot& old=ring[ringAt];
+    if(old.busy){bind(PACK,old.pbo);
+        if(auto p=(const float*)map(PACK,0x88B8)){process(p,old);unmap(PACK);}   // GL_READ_ONLY
+        old.busy=false;}
+    // 2. queue this frame's row into the same slot
+    const int GY=10;static int phase;phase=(phase+1)%GY;
     float vp[16];
     for(int c=0;c<4;c++)for(int r=0;r<4;r++){float s=0;for(int k=0;k<4;k++)s+=proj[k*4+r]*view[c*4+k];vp[c*4+r]=s;}
-    float iv[16];if(!inv4(vp,iv))return;
-    // One readback per frame (each glReadPixels waits for the GPU): a single
-    // screen row, the rows taken in turn.
-    const int GX=16,GY=10;samples=hits=0;static int phase;phase=(phase+1)%GY;
-    static std::vector<float> row;row.resize(size_t(w));
-    int gy=phase;float v=.08f+.72f*(gy+.5f)/GY;int py=int(v*h);
-    glReadPixels(0,py,w,1,GL_DEPTH_COMPONENT,GL_FLOAT,row.data());
+    if(inv4(vp,old.iv)){
+        if(!old.pbo)gen(1,&old.pbo);
+        bind(PACK,old.pbo);
+        if(old.w!=w)data(PACK,ptrdiff_t(w)*4,nullptr,0x88E1);   // GL_STREAM_READ
+        old.w=w;old.gy=phase;old.v=.08f+.72f*(phase+.5f)/GY;memcpy(old.eye,eye,12);
+        glReadPixels(0,int(old.v*h),w,1,GL_DEPTH_COMPONENT,GL_FLOAT,nullptr);
+        old.busy=true;
+    }
+    bind(PACK,GLuint(was));
+    ringAt=(ringAt+1)%4;
+}
+static void process(const float* row,const Slot& s){
+    const int GX=16,GY=10;samples=hits=0;int w=s.w,gy=s.gy;float v=s.v;const float* iv=s.iv;const float* eye=s.eye;
     for(int gx=0;gx<GX;gx++){
         float u=(gx+.5f)/GX;int px=std::min(w-1,int(u*w));
         float z=row[px];samples++;

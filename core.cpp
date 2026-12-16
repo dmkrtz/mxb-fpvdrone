@@ -108,7 +108,19 @@ static void restore(){
     }
     fx::note("core: drone state restored (chase mode %d)\n",chase::mode);
 }
+static void frameInner(HDC dc);
+// Frame rate and the time the drone itself takes, every 5 s (also with the drone off).
 static void frame(HDC dc){
+    LARGE_INTEGER a,b,f;QueryPerformanceCounter(&a);
+    frameInner(dc);
+    QueryPerformanceCounter(&b);QueryPerformanceFrequency(&f);
+    static double spent,worst,since;static int n;
+    double ms=double(b.QuadPart-a.QuadPart)*1000/f.QuadPart;spent+=ms;worst=std::max(worst,ms);n++;
+    double now=double(b.QuadPart)/f.QuadPart;if(since==0)since=now;
+    if(now-since>=5){fx::note("perf: %.0f fps, drone %s, drone code %.2f ms/frame (worst %.1f)\n",n/(now-since),drone::enabled?"on":"off",spent/n,worst);
+        spent=worst=0;n=0;since=now;}
+}
+static void frameInner(HDC dc){
     if(restorePending){chase::sample();restore();restorePending=false;}
     // The depth buffer now holds the frame drawn with last frame's drone camera.
     if(drone::enabled){static ULONGLONG n2;if(GetTickCount64()>n2){n2=GetTickCount64()+5000;
