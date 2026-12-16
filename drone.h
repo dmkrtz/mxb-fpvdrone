@@ -116,6 +116,7 @@ static void frame(HDC dc){
     releaseSpace();
     // Off the track (pit menu, replay, spectate) the game's UI is made invisible by the loader.
     H->frame3d->hideUi=enabled&&*H->stage!=2;
+    {static int was=-1;int now=H->frame3d->hideUi*10+*H->stage;if(now!=was){was=now;fx::note("ui hide=%d stage=%d\n",H->frame3d->hideUi,*H->stage);}}
     {static int lastStage=-1;int st=*H->stage;
      if(enabled&&lastStage>=0&&st!=lastStage){fx::note("drone off: session changed (%d -> %d)\n",lastStage,st);toggle(false);}
      lastStage=st;}

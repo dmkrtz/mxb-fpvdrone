@@ -40,7 +40,8 @@ using Swap=BOOL(WINAPI*)(HDC);
 using LoadMatrix=void(WINAPI*)(const GLfloat*);
 using MatrixMode=void(WINAPI*)(GLenum);
 using Lightfv=void(WINAPI*)(GLenum,GLenum,const GLfloat*);
-using Ortho=void(WINAPI*)(GLdouble,GLdouble,GLdouble,GLdouble,GLdouble,GLdouble);static Ortho ortho;static bool uiMasked;
+using Ortho=void(WINAPI*)(GLdouble,GLdouble,GLdouble,GLdouble,GLdouble,GLdouble);static Ortho ortho;static bool uiMasked,sawFrustum;static char seq[64];static int seqN;
+static void mark(char c){if(seqN<62)seq[seqN++]=c;}
 using Frustum=void(WINAPI*)(GLdouble,GLdouble,GLdouble,GLdouble,GLdouble,GLdouble);static Frustum frustum;
 static Swap present;static LoadMatrix loadMatrix;static MatrixMode matrixMode;static Lightfv lightfv;
 static GLenum mode=GL_MODELVIEW;
@@ -56,6 +57,10 @@ static bool want(){return live&&core&&core->enabled();}
 static void WINAPI onMatrixMode(GLenum m){mode=m;matrixMode(m);}
 static void WINAPI onLoadMatrix(const GLfloat* m){
     loadMatrix(m);
+    if(mode==GL_PROJECTION&&m){
+        if(m[11]==0&&m[15]==1){mark('o');if(frame3d.hideUi&&sawFrustum&&!uiMasked&&want()){glColorMask(0,0,0,0);uiMasked=true;mark('m');}}
+        else if(m[11]==-1){if(uiMasked){glColorMask(1,1,1,1);uiMasked=false;}sawFrustum=true;mark('P');}
+    }
     // First perspective projection of the frame with the screen aspect = main pass.
     if(!frameProj&&mode==GL_PROJECTION&&m&&m[11]==-1&&m[15]==0&&m[0]!=0&&fabsf(m[5]/m[0]-aspect)<.05f&&want()){
         memcpy(frame3d.proj,m,sizeof frame3d.proj);frame3d.haveProj=frameProj=true;
@@ -68,12 +73,12 @@ static void WINAPI onLoadMatrix(const GLfloat* m){
 // writes are switched off until the next frustum or the end of the frame. The game
 // itself never calls glColorMask, so nothing turns it back on in between.
 static void WINAPI onOrtho(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){
-    ortho(l,r,b,t,n,f);
-    if(frame3d.hideUi&&frameProj&&!uiMasked&&want()){glColorMask(0,0,0,0);uiMasked=true;}
+    ortho(l,r,b,t,n,f);mark('O');
+    if(frame3d.hideUi&&sawFrustum&&!uiMasked&&want()){glColorMask(0,0,0,0);uiMasked=true;mark('m');}
 }
 static void WINAPI onFrustum(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){
     if(uiMasked){glColorMask(1,1,1,1);uiMasked=false;}
-    frustum(l,r,b,t,n,f);
+    frustum(l,r,b,t,n,f);sawFrustum=true;mark('F');
     if(frameProj||!want()||t==b||r==l||f<=n||fabs((r-l)/(t-b)-aspect)>.05)return;
     float* m=frame3d.proj;memset(m,0,sizeof frame3d.proj);
     m[0]=float(2*n/(r-l));m[5]=float(2*n/(t-b));m[8]=float((r+l)/(r-l));m[9]=float((t+b)/(t-b));
@@ -144,7 +149,9 @@ static BOOL WINAPI onSwap(HDC dc){
             // keep color writes off through them while the UI is hidden.
             if(frame3d.hideUi&&want()&&!uiMasked){glColorMask(0,0,0,0);uiMasked=true;}
         }catch(...){}
-        frameProj=frameSun=false;
+        frameProj=frameSun=false;sawFrustum=false;
+        {static ULONGLONG nl;if(frame3d.hideUi&&GetTickCount64()>nl){nl=GetTickCount64()+3000;seq[seqN]=0;char b[128];sprintf_s(b,"loader: frame calls %s\n",seq);fx::write(b);}}
+        seqN=0;
     }
     BOOL ok=present(dc);
     if(uiMasked){glColorMask(1,1,1,1);uiMasked=false;}
