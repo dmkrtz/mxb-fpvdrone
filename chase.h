@@ -104,9 +104,9 @@ static float lineH(float s){
     int i=std::max(0,int(std::upper_bound(distances.begin(),distances.end(),s)-distances.begin())-1);
     int j=(i+1)%frame.segments;float f=line[i].length>0?(s-distances[i])/line[i].length:0;
     return line[i].height+(line[j].height-line[i].height)*std::clamp(f,0.f,1.f);}
-struct Ahead{float turn,apex,rise;bool ok;};
+struct Ahead{float turn,apex,rise,bend;bool ok;};
 static Ahead lookAhead(const race::Rider& r,float reach){
-    Ahead a{0,0,0,false};
+    Ahead a{0,0,0,0,false};
     if(!(total>10&&r.progress>=0&&r.progress<=1))return a;
     float s=r.progress*total;V pos=point(r).flat();if((at(s)-pos).len()>16)return a;
     float h0=lineHead(s),y0=lineH(s),best=0;
@@ -117,9 +117,12 @@ static Ahead lookAhead(const race::Rider& r,float reach){
         if(k>best){best=k;a.apex=d;}
         a.rise=std::max(a.rise,lineH(s+d)-y0-.08f*d);
     }
+    // Which side the track bends to, measured in the same 'right' convention the
+    // follower uses ({t.z,0,-t.x}): >0 = bends towards that right vector.
+    {V t=(at(s+2)-at(s-2)).unit(),r{t.z,0,-t.x};V q=at(s+15)-at(s);a.bend=(q.x*r.x+q.z*r.z)/15.f;}
     a.ok=true;return a;
 }
-static float antTurn,antApex=30;   // smoothed upcoming turn (+right) and distance to its apex
+static float antTurn,antApex=30,antBend;   // smoothed upcoming turn (+right) and distance to its apex
 static int mode,id;
 static bool heldA,heldY,heldX,heldB;
 // Follower options: centerline alignment and a user offset relative to the rider
@@ -275,12 +278,13 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // instead of chasing him round; before a jump he hangs back and climbs.
         float pre=0;
         if(useLine&&rider){Ahead A=lookAhead(*rider,std::max(15.f,pace*1.f));
-            if(A.ok){antTurn+=(A.turn-antTurn)*(1-expf(-2.5f*dt));antApex+=(A.apex-antApex)*(1-expf(-2.5f*dt));
+            if(A.ok){antBend+=(A.bend-antBend)*(1-expf(-2.5f*dt));antTurn+=(A.turn-antTurn)*(1-expf(-2.5f*dt));antApex+=(A.apex-antApex)*(1-expf(-2.5f*dt));
                 if(A.rise>1.2f)jumpAhead=std::max(jumpAhead,std::clamp((A.rise-1.2f)*.5f,0.f,1.f));}}
-        else antTurn*=expf(-2*dt);
-        pre=std::clamp(fabsf(antTurn)/1.2f,0.f,1.f)*std::clamp(1.4f-antApex/40.f,0.f,1.f);
-        V outside=right*(antTurn>0?-1.f:1.f);                         // + turn = right: outside is left
-        V goal=p-back*(gap+.4f*fabsf(wide)+tune::g("jumpback")*jumpAhead)+right*offSide-inside*wide+outside*(pre*tune::g("anticip")*2.5f);
+        else{antTurn*=expf(-2*dt);antBend*=expf(-2*dt);}
+        // Outside of the coming curve = against the side the centerline bends to.
+        pre=std::clamp(fabsf(antBend)/.35f,0.f,1.f);
+        V outside=right*(antBend>0?-1.f:1.f);
+        V goal=p-back*gap+right*offSide+outside*(pre*tune::g("anticip")*3.5f);
         // Standing rider: slowly orbit around him.
         idleT=pace<1.5f?idleT+dt:0;
         if(idleT>1.5f){
@@ -303,6 +307,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float target=surface+std::max(1.f,tune::g("height")+.015f*pace+offUp)+.5f*air+tune::g("jumpclimb")*jumpAhead;
         if(air>0)target=std::max(target,p.y-2.f+tune::g("airfollow"));
         baseY+=(target-baseY)*(1-expf(-(target>baseY?std::max(6.f,tune::g("jumpreact")*1.4f):5.f)*dt));
+        baseY+=((p.y-1.f+tune::g("height"))-baseY)*(1-expf(-6.f*dt));
         goal.y=baseY;
         // Clearance along the way: where the drone itself will be in the next
         // 0.9 s (jump faces, ramps) - climb before it gets there.
@@ -359,13 +364,19 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
         ground::move(eye,velocity,dt);
+        // Fixed distance band, no rubber-banding: 4.5 .. 6.5 m (3D) to the bike.
+        {V e{eye[0],eye[1],eye[2]},rel=e-p;float L=rel.len();
+         if(L>1e-3f&&(L<4.5f||L>6.5f)){V hz{rel.x,0,rel.z};float hl=hz.len(),dy=rel.y;
+            float want=sqrtf(std::max(0.f,std::clamp(L,4.5f,6.5f)*std::clamp(L,4.5f,6.5f)-dy*dy));
+            if(hl>1e-3f){eye[0]=p.x+hz.x/hl*want;eye[2]=p.z+hz.z/hl*want;}}}
         // Acro quad: the frame tilts into its acceleration (thrust only along the body
         // axis). Coordinated turn: roll from the sideways acceleration plus the yaw
         // turn; the nose dips when it speeds up and lifts when it brakes.
         {V f=dir(heading),r{f.z,0,-f.x};
          float aLat=force.x*r.x+force.z*r.z,aFwd=force.x*f.x+force.z*f.z;
-         float roll=std::clamp(-atanf(aLat/9.81f)*tune::g("bank"),-.25f,.25f);
-         bank+=(roll-bank)*(1-expf(-2.5f*dt));
+         float lean=atanf(pace*yawRate/9.81f);                 // the bike's lean into the turn
+         float roll=std::clamp(-lean*tune::g("bank"),-.5f,.5f);
+         bank+=(roll-bank)*(1-expf(-4.f*dt));
          tilt+=(std::clamp(-.012f*aFwd,-.09f,.09f)-tilt)*(1-expf(-3.f*dt));}
     }
     // Cinematic framing (MXGP FPV): aim a little ahead of the rider (room to ride
@@ -377,7 +388,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // real height, so a jumping rider never leaves the top of the frame.
     V vel3=speed;vel3.y=0;
     {static V lastP;static float vy;if(dt>0){float y=(p.y-lastP.y)/dt;if(fabsf(y)<30)vy+=(y-vy)*(1-expf(-8*dt));}lastP=p;vel3.y=vy;}
-    V look=p+V{0,.2f,0}+vel3*.25f;          // p is already 1 m above the bike
+    V look=p+V{0,.1f,0};                     // bike + 1.1 m (p is already 1 m up), no velocity lead
     V d=look-V{eye[0],eye[1],eye[2]};
     float k=1-expf(-tune::g("lookgain")*2.f*dt);
     float wantYaw=atan2f(d.x,d.z),wantPitch=atan2f(d.y,hypotf(d.x,d.z));
