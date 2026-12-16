@@ -137,12 +137,18 @@ static BOOL WINAPI onSwap(HDC dc){
             static ULONGLONG next;auto now=GetTickCount64();
             if(now>=next){next=now+1000;loadCore();}
             RECT rc{};if(GetClientRect(WindowFromDC(dc),&rc)&&rc.bottom>0)aspect=float(rc.right)/rc.bottom;
-            if(uiMasked){glColorMask(1,1,1,1);uiMasked=false;}
+            // Our own overlay sets its color mask itself (and restores it).
             if(core)core->frame(dc);
+            // Plugins further down the SwapBuffers chain draw their layers now
+            // (MXB-UI draws its HTML interface over the finished frame here):
+            // keep color writes off through them while the UI is hidden.
+            if(frame3d.hideUi&&want()&&!uiMasked){glColorMask(0,0,0,0);uiMasked=true;}
         }catch(...){}
         frameProj=frameSun=false;
     }
-    return present(dc);
+    BOOL ok=present(dc);
+    if(uiMasked){glColorMask(1,1,1,1);uiMasked=false;}
+    return ok;
 }
 
 struct Import{const char* lib;const char* name;void* hook;void** original;void** slot;};
