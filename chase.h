@@ -220,7 +220,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     }
     p=aim;
     float pace=speed.flat().len();
-    float gap=std::clamp(2.6f+.09f*pace,2.5f,6.f)*(mode==2?offFar:1.f);
+    float gap=std::clamp(2.6f+.09f*pace,2.5f,6.f)*tune::g("dist")*(mode==2?offFar:1.f);
     // Heights: the drone flies over the smoothed terrain, not the rider's jumps;
     // the view follows the rider's height only slowly.
     // Surface under the rider (learned / centerline), else the rider's own height.
@@ -245,8 +245,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         V right{back.z,0,-back.x};
         // dF/db points to the inside of the turn for a positive yaw rate: go the other way.
         V inside{cosf(riderHead),0,-sinf(riderHead)};
-        float wide=std::clamp(yawRate*std::min(pace,20.f)*.05f,-2.f,2.f);
-        V goal=p-back*(gap+.4f*fabsf(wide)+2.f*jumpAhead)+right*offSide-inside*wide;
+        float wide=std::clamp(yawRate*std::min(pace,20.f)*tune::g("swing"),-2.f,2.f);
+        V goal=p-back*(gap+.4f*fabsf(wide)+tune::g("jumpback")*jumpAhead)+right*offSide-inside*wide;
         // Standing rider: slowly orbit around him.
         idleT=pace<1.5f?idleT+dt:0;
         if(idleT>1.5f){
@@ -266,10 +266,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         if(ahead>-1e8f)surface=std::max(surface,ahead);
         // A jump coming up: hang back a little and climb, so the whole flight
         // stays in frame instead of chasing him through the air.
-        jumpAhead+=(((ahead>riderGround+1.f)||air>0?1.f:0.f)-jumpAhead)*(1-expf(-3.f*dt));
-        float target=surface+std::max(1.f,1.1f+.015f*pace+offUp)+.5f*air+.8f*jumpAhead;
-        if(air>0)target=std::max(target,p.y-1.2f);
-        baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:4.f)*dt));
+        jumpAhead+=(((ahead>riderGround+1.f)||air>0?1.f:0.f)-jumpAhead)*(1-expf(-tune::g("jumpreact")*dt));
+        float target=surface+std::max(1.f,tune::g("height")+.015f*pace+offUp)+.5f*air+tune::g("jumpclimb")*jumpAhead;
+        if(air>0)target=std::max(target,p.y-2.f+tune::g("airfollow"));
+        baseY+=(target-baseY)*(1-expf(-(target>baseY?std::max(6.f,tune::g("jumpreact")*1.4f):4.f)*dt));
         goal.y=baseY;
         // Clearance along the way: where the drone itself will be in the next
         // 0.9 s (jump faces, ramps) - climb before it gets there.
@@ -282,7 +282,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             if(clearance>-1e8f)goal.y=std::max(goal.y,std::min(p.y+3.5f,p.y+(clearance-p.y)/u));
         }
         V lead={speed.x,0,speed.z};
-        V desired=(lead+(goal-pos)*3.2f).cap(60);
+        V desired=(lead+(goal-pos)*tune::g("chase")).cap(tune::g("maxspeed"));
         // Sudden stop (crash): a real pilot can't stop in time - keep the drone's
         // own momentum, fly past and only then come back.
         // Surprise (slide, spin, crash, sudden stop): a human pilot cannot react
@@ -313,7 +313,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             V rel=desired-speed;float in=-(rel.x*n.x+rel.y*n.y+rel.z*n.z);
             if(in>0)desired=desired+n*in*std::clamp((R+1.5f-dist)/1.5f,0.f,1.f);
             if(dist<R)desired=desired+n*(R-dist)*3.f;}}
-        V force=((desired-v)*7.f).cap(40.f);
+        V force=((desired-v)*tune::g("accel")).cap(tune::g("accel")*5.7f);
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
         ground::move(eye,velocity,dt);
@@ -327,10 +327,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // A pilot turns the quad about its own axis: the yaw follows with a limited
     // turn rate, so the rider may drift off centre in quick direction changes.
     // After a surprise (crash, slide) the pilot needs a moment to re-find him.
-    float gain=crashT>0?2.5f:16.f,rate=crashT>0?2.f:8.f;
+    float gain=crashT>0?2.5f:tune::g("lookgain"),rate=crashT>0?2.f:tune::g("lookrate");
     float blend=1-expf(-gain*dt);
     heading+=std::clamp(wrap(atan2f(d.x,d.z)-heading)*blend,-rate*dt,rate*dt);
-    pitch+=std::clamp((atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend,-5.f*dt,5.f*dt);
+    pitch+=std::clamp((atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend,-.65f*rate*dt,.65f*rate*dt);
     return mode==2;
 }
 }

@@ -22,6 +22,7 @@ static void note(const char* format,...){
     char b[1024];va_list a;va_start(a,format);vsnprintf(b,sizeof b,format,a);va_end(a);H->log(b);
 }
 }
+#include "tune.h"
 #include "drone.h"
 #include "hud.h"
 #include "shadow.h"
@@ -82,6 +83,7 @@ static void overlay(HDC dc){
 static bool restorePending;
 #include "hwwatch.h"
 static void detach(){
+    tune::shutdown();
     hwwatch::arm(false);if(hwwatch::veh){RemoveVectoredExceptionHandler(hwwatch::veh);hwwatch::veh=nullptr;}
     auto& p=*H->persist;
     p.valid=true;p.enabled=drone::enabled;p.hideHud=drone::hideHud;
@@ -116,6 +118,7 @@ static void frame(HDC dc){
     LARGE_INTEGER a,b,f;QueryPerformanceCounter(&a);
     frameInner(dc);
     hwwatch::tick();
+    tune::tick();
     QueryPerformanceCounter(&b);QueryPerformanceFrequency(&f);
     static double spent,worst,since;static int n;
     double ms=double(b.QuadPart-a.QuadPart)*1000/f.QuadPart;spent+=ms;worst=std::max(worst,ms);n++;
@@ -154,7 +157,7 @@ static bool enabled(){return drone::enabled;}
 static const Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
     if(!host||host->abi!=CORE_ABI)return nullptr;
-    H=host;root=host->root;restorePending=true;ground::lineHeight=chase::lineHeight;
+    H=host;root=host->root;tune::load(root);restorePending=true;ground::lineHeight=chase::lineHeight;
     fx::note("core %s build %s %s\n",FPV_VERSION,__DATE__,__TIME__);
     return &core;
 }
