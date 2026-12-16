@@ -23,12 +23,14 @@ static float trigger(BYTE value){return std::max(0.f,(int(value)-12)/243.f);}
 // Replays / spectating: the game's replay overlay is hidden with Space; do that
 // for the player when the drone starts there, and bring it back on exit.
 static bool hidReplayUi;
-static void tapSpace(){
-    INPUT in[2]={};
-    for(auto& i:in){i.type=INPUT_KEYBOARD;i.ki.wVk=VK_SPACE;i.ki.wScan=0x39;i.ki.dwFlags=KEYEVENTF_SCANCODE;}
-    in[1].ki.dwFlags|=KEYEVENTF_KEYUP;
-    SendInput(2,in,sizeof(INPUT));
+// The game polls the keyboard once per frame, so hold the key for ~100 ms.
+static ULONGLONG spaceUp;
+static void sendSpace(bool up){
+    INPUT i={};i.type=INPUT_KEYBOARD;i.ki.wScan=0x39;i.ki.dwFlags=KEYEVENTF_SCANCODE|(up?KEYEVENTF_KEYUP:0);
+    SendInput(1,&i,sizeof i);
 }
+static void tapSpace(){sendSpace(false);spaceUp=GetTickCount64()+100;}
+static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true);spaceUp=0;}}
 static void toggle(bool on){
     int polls=H->padRoute(on);
     if(on && polls<0){fx::note("drone disabled: XInput routing unavailable\n");return;}
@@ -103,6 +105,7 @@ static void controls(HDC dc,bool track){
 }
 // Per frame, from the SwapBuffers hook.
 static void frame(HDC dc){
+    releaseSpace();
     chase::sample();
     // On track the race feed runs; in replays it may not, so a rendered 3D scene
     // (main camera pass seen in the last second) is enough for free flight.
