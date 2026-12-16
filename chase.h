@@ -227,7 +227,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     float riderGround=ground::floorAt(p.x,p.z);
     if(riderGround<-1e8f||riderGround>p.y)riderGround=p.y-1;
     float air=pace>4.f?std::max(0.f,p.y-1-riderGround-.6f):0.f;   // how far the rider is airborne
-    lookY+=(p.y-lookY)*(1-expf(-6.f*dt));
+    lookY+=(p.y-lookY)*(1-expf(-(air>0||p.y>lookY+.5f?25.f:8.f)*dt));   // jumps: keep him in frame vertically
     if(mode==2){
         V base=pace>1.5f?speed.flat().unit():dir(bearing);
         V path=useLine&&rider?course(*rider,base,gap):base;
@@ -330,7 +330,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     float gain=crashT>0?2.5f:tune::g("lookgain"),rate=crashT>0?2.f:tune::g("lookrate");
     float blend=1-expf(-gain*dt);
     heading+=std::clamp(wrap(atan2f(d.x,d.z)-heading)*blend,-rate*dt,rate*dt);
-    pitch+=std::clamp((atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend,-.65f*rate*dt,.65f*rate*dt);
+    pitch+=std::clamp((atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend,-(air>0?3.f:1.f)*rate*dt,(air>0?3.f:1.f)*rate*dt);
     return mode==2;
 }
 }
