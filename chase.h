@@ -105,23 +105,25 @@ static float lineH(float s){
     int j=(i+1)%frame.segments;float f=line[i].length>0?(s-distances[i])/line[i].length:0;
     return line[i].height+(line[j].height-line[i].height)*std::clamp(f,0.f,1.f);}
 struct Ahead{float turn,apex,rise,bend,ramp;bool ok;};
-static Ahead lookAhead(const race::Rider& r,float reach){
+static Ahead lookAhead(const race::Rider& r,float reach,V fwd,float rampReach){
     Ahead a{0,0,0,0,0,false};
     if(!(total>10&&r.progress>=0&&r.progress<=1))return a;
     float s=r.progress*total;V pos=point(r).flat();if((at(s)-pos).len()>16)return a;
-    float h0=lineHead(s),y0=lineH(s),best=0;
+    // The rider may ride the track against the centerline's direction: walk the
+    // line the way HE is going, and measure sides in his own frame.
+    V tl=(at(s+2)-at(s-2)).unit();float S=(fwd.len()>.5f&&tl.x*fwd.x+tl.z*fwd.z<0)?-1.f:1.f;
+    V f=fwd.len()>.5f?fwd:tl*S,rr{f.z,0,-f.x};
+    float y0=lineH(s),best=0;V prevT=f;
     for(float d=3;d<=reach;d+=3){
-        float t=atan2f(sinf(lineHead(s+d)-h0),cosf(lineHead(s+d)-h0));
-        if(fabsf(t)>fabsf(a.turn))a.turn=t;
-        float k=fabsf(atan2f(sinf(lineHead(s+d+3)-lineHead(s+d)),cosf(lineHead(s+d+3)-lineHead(s+d))));
+        V t=(at(s+S*(d+1))-at(s+S*(d-1))).unit();
+        float tr=atan2f(t.x*rr.x+t.z*rr.z,t.x*f.x+t.z*f.z);     // + = towards rr
+        if(fabsf(tr)>fabsf(a.turn))a.turn=tr;
+        float k=fabsf(atan2f(t.x*prevT.z-t.z*prevT.x,t.x*prevT.x+t.z*prevT.z));prevT=t;
         if(k>best){best=k;a.apex=d;}
-        a.rise=std::max(a.rise,lineH(s+d)-y0-.08f*d);
+        a.rise=std::max(a.rise,lineH(s+S*d)-y0-.08f*d);
     }
-    // Which side the track bends to, measured in the same 'right' convention the
-    // follower uses ({t.z,0,-t.x}): >0 = bends towards that right vector.
-    {V t=(at(s+2)-at(s-2)).unit(),r{t.z,0,-t.x};float L=std::max(18.f,reach);V q=at(s+L)-at(s);a.bend=(q.x*r.x+q.z*r.z)/L;}
-    // Take-off ramp in the next 18 m: steepest climb of the centerline profile.
-    for(float d=2;d<=18;d+=1){float sl=(lineH(s+d+2)-lineH(s+d))/2;a.ramp=std::max(a.ramp,sl);}
+    {float L=reach;V q=at(s+S*L)-at(s);a.bend=(q.x*rr.x+q.z*rr.z)/L;}   // >0: bends towards rr (rider's right)
+    for(float d=2;d<=rampReach;d+=1){float sl=(lineH(s+S*(d+2))-lineH(s+S*d))/2;a.ramp=std::max(a.ramp,sl);}
     a.ok=true;return a;
 }
 static float antTurn,antApex=30,antBend,rampAhead,jumpPrep,orbitA;   // smoothed upcoming turn (+right) and distance to its apex
@@ -279,7 +281,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // OUTSIDE of it, so through the apex he sees the rider from the side
         // instead of chasing him round; before a jump he hangs back and climbs.
         float pre=0;
-        if(useLine&&rider){Ahead A=lookAhead(*rider,std::max(18.f,pace*.9f));
+        if(useLine&&rider){Ahead A=lookAhead(*rider,std::max(22.f,pace*1.2f),speed.flat().len()>1?speed.flat().unit():V{},std::max(18.f,pace*1.f));
             if(A.ok){antBend+=(A.bend-antBend)*(1-expf(-4.f*dt));rampAhead=A.ramp;antTurn+=(A.turn-antTurn)*(1-expf(-2.5f*dt));antApex+=(A.apex-antApex)*(1-expf(-2.5f*dt));
                 if(A.rise>1.2f)jumpAhead=std::max(jumpAhead,std::clamp((A.rise-1.2f)*.5f,0.f,1.f));}}
         else{antTurn*=expf(-2*dt);antBend*=expf(-2*dt);}
@@ -324,7 +326,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float target=surface+std::max(1.f,tune::g("height")+.015f*pace+offUp)+.5f*air+tune::g("jumpclimb")*jumpAhead;
         if(air>0)target=std::max(target,p.y-2.f+tune::g("airfollow"));
         baseY+=(target-baseY)*(1-expf(-(target>baseY?std::max(6.f,tune::g("jumpreact")*1.4f):5.f)*dt));
-        baseY+=((p.y-1.f+tune::g("height")+1.1f*jumpPrep)-baseY)*(1-expf(-6.f*dt));
+        baseY+=((p.y-1.f+tune::g("height")+.8f*jumpPrep)-baseY)*(1-expf(-6.f*dt));
         goal.y=baseY;
         // Clearance along the way: where the drone itself will be in the next
         // 0.9 s (jump faces, ramps) - climb before it gets there.
