@@ -180,10 +180,11 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     float gap=std::clamp(3.4f+.12f*pace,3.f,8.f)*(mode==2?offFar:1.f);
     // Heights: the drone flies over the smoothed terrain, not the rider's jumps;
     // the view follows the rider's height only slowly.
-    {float ground=ground::floorAt(p.x,p.z);if(ground<-1e8f)ground=p.y-1;else ground+=.5f;
-     float rideY=p.y>ground+1.2f?ground+1.2f+.55f*(p.y-ground-1.2f):p.y;   // FPV pilots climb with the jump, but less   // airborne part of the rider ignored
-     baseY+=(rideY-baseY)*(1-expf(-2.5f*dt));
-     lookY+=(p.y-lookY)*(1-expf(-14.f*dt));}
+    // Surface under the rider (learned / centerline), else the rider's own height.
+    float riderGround=ground::floorAt(p.x,p.z);
+    if(riderGround<-1e8f||riderGround>p.y)riderGround=p.y-1;
+    float air=std::max(0.f,p.y-1-riderGround-.6f);   // how far the rider is airborne
+    lookY+=(p.y-lookY)*(1-expf(-14.f*dt));
     if(mode==2){
         V base=pace>1.5f?speed.flat().unit():dir(bearing);
         V path=useLine?course(*rider,base,gap):base;
@@ -198,16 +199,23 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             orbitAng+=.35f*dt;
             goal=p+V{sinf(orbitAng),0,cosf(orbitAng)}*std::max(4.5f,gap);
         }
-        goal.y=baseY+std::max(.6f,1.7f+.03f*pace+offUp);
-        // Check the line of sight over crests as well as the actual flight path.
+        // Height: terrain under the drone's own spot (so it drops into dips and
+        // climbs hills with the track), plus clearance, plus part of a jump.
+        float under=ground::floorAt(goal.x,goal.z);
+        float surface=under>-1e8f?std::max(under,riderGround-3.f):riderGround;
+        float target=surface+std::max(.6f,1.6f+.03f*pace+offUp)+.5f*air;
+        baseY+=(target-baseY)*(1-expf(-6.f*dt));
+        goal.y=baseY;
+        // Keep the rider visible over crests, but never climb far above him.
         for(int i=1;i<=10;i++){
             float u=i*.1f;V q=p+(goal-p)*u;
-            float clearance=ground::floorAt(q.x,q.z)+.45f;
-            goal.y=std::max(goal.y,std::min(p.y+12,p.y+(clearance-p.y)/u));
+            float clearance=ground::floorAt(q.x,q.z)+.3f;
+            if(clearance>-1e8f)goal.y=std::max(goal.y,std::min(p.y+3.5f,p.y+(clearance-p.y)/u));
         }
         V lead={speed.x,0,speed.z};
-        V desired=(lead+(goal-pos)*3.1f).cap(55);
-        V force=((desired-v)*6.f).cap(32.f);
+        V lead2=lead;lead2.y=speed.y*.6f;
+        V desired=(lead2+(goal-pos)*3.4f).cap(55);
+        V force=((desired-v)*7.f).cap(40.f);
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
         ground::move(eye,velocity,dt);
