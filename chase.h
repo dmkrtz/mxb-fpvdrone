@@ -216,7 +216,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         }
         V target=at+speed*float(delay);
         if((target-aim).len()>6)aim=target;
-        else aim=aim+(target-aim)*(1-expf(-20.f*dt));   // only removes residual steps
+        else aim=aim+(target-aim)*(1-expf(-10.f*dt));   // only removes residual steps
     }
     p=aim;
     float pace=speed.flat().len();
@@ -227,7 +227,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     float riderGround=ground::floorAt(p.x,p.z);
     if(riderGround<-1e8f||riderGround>p.y)riderGround=p.y-1;
     float air=pace>4.f?std::max(0.f,p.y-1-riderGround-.6f):0.f;   // how far the rider is airborne
-    lookY+=(p.y-lookY)*(1-expf(-14.f*dt));
+    lookY+=(p.y-lookY)*(1-expf(-6.f*dt));
     if(mode==2){
         V base=pace>1.5f?speed.flat().unit():dir(bearing);
         V path=useLine&&rider?course(*rider,base,gap):base;
@@ -240,12 +240,12 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         static float lastHead,yawRate;
         float dh=wrap(riderHead-lastHead);lastHead=riderHead;
         if(dt>0&&fabsf(dh)<1.f)yawRate+=(dh/dt-yawRate)*(1-expf(-3*dt));
-        bearing+=std::clamp(wrap(riderHead-bearing)*(1-expf(-1.2f*dt)),-1.1f*dt,1.1f*dt);
+        bearing+=std::clamp(wrap(riderHead-bearing)*(1-expf(-.9f*dt)),-.8f*dt,.8f*dt);
         V back=dir(bearing);
         V right{back.z,0,-back.x};
         // dF/db points to the inside of the turn for a positive yaw rate: go the other way.
         V inside{cosf(riderHead),0,-sinf(riderHead)};
-        float wide=std::clamp(yawRate*std::min(pace,20.f)*.22f,-5.f,5.f);
+        float wide=std::clamp(yawRate*std::min(pace,20.f)*.1f,-3.f,3.f);
         V goal=p-back*(gap+.4f*fabsf(wide))+right*offSide-inside*wide;
         // Standing rider: slowly orbit around him.
         idleT=pace<1.5f?idleT+dt:0;
@@ -272,7 +272,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             if(clearance>-1e8f)goal.y=std::max(goal.y,std::min(p.y+3.5f,p.y+(clearance-p.y)/u));
         }
         V lead={speed.x,0,speed.z};
-        V desired=(lead+(goal-pos)*3.4f).cap(55);
+        V desired=(lead+(goal-pos)*1.8f).cap(40);
         // Sudden stop (crash): a real pilot can't stop in time - keep the drone's
         // own momentum, fly past and only then come back.
         // Surprise (slide, spin, crash, sudden stop): a human pilot cannot react
@@ -302,19 +302,19 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
          if(dist<R+1.5f&&dist>1e-3f){V n=away*(1/dist);
             V rel=desired-speed;float in=-(rel.x*n.x+rel.y*n.y+rel.z*n.z);
             if(in>0)desired=desired+n*in*std::clamp((R+1.5f-dist)/1.5f,0.f,1.f);
-            if(dist<R)desired=desired+n*(R-dist)*6.f;}}
-        V force=((desired-v)*7.f).cap(40.f);
+            if(dist<R)desired=desired+n*(R-dist)*3.f;}}
+        V force=((desired-v)*3.5f).cap(18.f);
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
         ground::move(eye,velocity,dt);
-        float roll=std::clamp(-.01f*(force.x*back.z-force.z*back.x),-.3f,.3f);
-        bank+=(roll-bank)*(1-expf(-3.f*dt));
+        float roll=std::clamp(-.02f*(force.x*back.z-force.z*back.x),-.3f,.3f);
+        bank+=(roll-bank)*(1-expf(-2.f*dt));
     }
     V look=p;look.y=lookY;
     V d=look-V{eye[0],eye[1],eye[2]};
     // Keep the rider centred: the aim point is already smoothed, so the view
     // follows it closely (light damping only, no rate limit).
-    float blend=1-expf(-25.f*dt);
+    float blend=1-expf(-10.f*dt);
     heading+=wrap(atan2f(d.x,d.z)-heading)*blend;
     pitch+=(atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend;
     return mode==2;
