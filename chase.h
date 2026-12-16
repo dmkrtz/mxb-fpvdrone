@@ -186,13 +186,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         if(order.size()>1){
             int n=(int)order.size(),k=at<0?0:((at-cycle)%n+n)%n;auto& r=frame.riders[order[k]];   // left = the rider behind, right = ahead
             id=r.id;prev=point(r);aim=prev;lookY=aim.y;speed={};accel=0;
-            // Clean transition: far away -> appear 14 m from him (on our side) and
-            // 3.5 m up instead of racing across the track; then glide in braked.
-            {V e{eye[0],eye[1],eye[2]},rel=e-prev;rel.y=0;float D=rel.len();
-             if(D>35.f){V n=rel*(1/D);V s=prev+n*14.f;float fl=ground::floorAt(s.x,s.z);
-                eye[0]=s.x;eye[2]=s.z;eye[1]=std::max(prev.y-1.f+3.5f,fl>-1e8f?fl+2.f:prev.y+2.5f);
-                velocity[0]=velocity[1]=velocity[2]=0;baseY=eye[1];bearing=atan2f(-n.x,-n.z);}
-             switchT=2.f;}
+            // Transition: fly over the track to him (no teleport), braked - see switchT.
+            switchT=30.f;
             fx::note("chase switched id=%d\n",id);
         }
         cycle=0;
@@ -403,8 +398,14 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
                 desired=desired+rs*(s*k*6.f);}}
         // After a rider switch: approach speed proportional to the remaining
         // distance (brakes into place, never overshoots).
-        if(switchT>0){switchT-=dt;V rel=desired-lead;float lim=std::max(3.f,(goal-pos).len()*1.25f);
-            if(rel.len()>lim)desired=lead+rel*(lim/rel.len());}
+        // Rider switch: cruise over the track, high above it, with a speed that
+        // shrinks with the remaining distance (smooth arrival, no slingshot);
+        // ends once the drone is in place.
+        if(switchT>0){switchT-=dt;float D=(goal-pos).len();
+            if(D>10.f)desired.y=std::max(desired.y,(std::min(p.y+2.f+D*.15f,p.y+12.f)-pos.y)*2.f);
+            V rel=desired-lead;float lim=std::clamp(D*.9f,2.f,35.f);
+            if(rel.len()>lim)desired=lead+rel*(lim/rel.len());
+            if(D<2.f)switchT=0;}
         V force=((desired-v)*tune::g("accel")).cap(tune::g("accel")*5.7f);
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
