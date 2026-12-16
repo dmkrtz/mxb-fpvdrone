@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 namespace zbuf {
-static std::unordered_map<long long,float> surf;
+static std::unordered_map<long long,float> surf,top;   // lowest / highest surface seen per 1 m cell
 static int samples,hits;
 static float dbg[3][4];   // diagnostics: raw z, world y, distance for 3 centre samples
 static float riders[64][3];static int nRiders;
@@ -100,6 +100,7 @@ static void process(const float* row,const Slot& s){
         // lowest surface seen in the cell: a fence or tyre is hit at its face too,
         // so its cell settles at its foot - only the terrain stays
         auto k=key(x,zz);auto it=surf.find(k);
+        {auto t=top.find(k);if(t==top.end())top[k]=y;else if(y>t->second)t->second=y;}   // highest: fences, walls
         if(it==surf.end())surf[k]=y;else if(y<it->second)it->second=y;
         hits++;
     }
@@ -115,5 +116,12 @@ static bool at(float x,float z,float& y){
     }
     if(any)y=m;
     return any;
+}
+// A drawn obstacle (fence, wall, bank edge) stands in this cell and reaches up to
+// height y: the cell's highest seen point is well above its lowest.
+static bool wall(float x,float z,float y){
+    auto k=key(x,z);auto t=top.find(k);if(t==top.end())return false;
+    auto b=surf.find(k);if(b==surf.end())return false;
+    return t->second-b->second>1.2f&&y<t->second+.2f;
 }
 }

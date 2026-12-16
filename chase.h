@@ -138,7 +138,7 @@ static float offSide,offUp,offFar=1;
 struct Laps{int n;float last;bool seen;};
 static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
-static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;   // rider under the crosshair; d-pad request (-1/+1)
+static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;static bool blocked;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng,idleSide,manualT;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;
@@ -256,7 +256,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     }
     p=aim;
     float pace=speed.flat().len();
-    float gap=std::min(5.2f+.04f*pace,6.2f)*tune::g("dist")*(mode==2?offFar:1.f);
+    float gap=std::min(4.3f+.03f*pace,5.2f)*tune::g("dist")*(mode==2?offFar:1.f);
     // Heights: the drone flies over the smoothed terrain, not the rider's jumps;
     // the view follows the rider's height only slowly.
     // Surface under the rider (learned / centerline), else the rider's own height.
@@ -298,7 +298,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         V outside=right*(antBend>0?-1.f:1.f);
         // Jump coming (steep ramp ahead) or airborne: open the distance to ~5.8 m.
         jumpPrep+=(((rampAhead>.18f)||air>0?1.f:0.f)-jumpPrep)*(1-expf(-dt/(rampAhead>.18f||air>0?.12f:.5f)));
-        float g2=gap+(5.8f-gap)*jumpPrep;
+        float g2=gap+(5.0f-gap)*jumpPrep;
         // Fly-by orbit (FPV slingshot): the position is an ANGLE around the rider,
         // 0 = straight behind, -90 deg = left of him, +90 = right. Right-hander:
         // swing out left and up to level / slightly ahead of him; left-hander:
@@ -307,8 +307,12 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // own axis by itself. Orbit angle smoothed with 0.35 s.
         // Default: straight behind. Deadzone: track turning < 22 deg over the next
         // 14 m keeps the orbit at 0; real corners scale it up to 65 deg outside.
-        float tA=fabsf(antTurn14),dz=.175f;   // 10 deg; grows with the corner, full orbit only from 55 deg (hairpin)
-        float turnDir=tA<dz?0.f:(antTurn14>0?1.f:-1.f)*std::clamp((tA-dz)/.785f,0.f,1.f);
+        // Progressive curve: only marked corners get the full fly-by.
+        // track turn (deg): 10 -> 0, 20 -> .15, 30 -> .35, 40 -> .65, 50 -> .9, 60+ -> 1
+        float tA=fabsf(antTurn14)*57.3f,of=0;
+        {static const float X[]={10,20,30,40,50,60},Y[]={0,.15f,.35f,.65f,.9f,1};
+         if(tA>=60)of=1;else for(int i=0;i<5;i++)if(tA>=X[i]&&tA<X[i+1])of=Y[i]+(Y[i+1]-Y[i])*(tA-X[i])/10.f;}
+        float turnDir=(antTurn14>0?1.f:-1.f)*of;
         float wantOrbit=-turnDir*tune::g("orbit")*.01745f;
         if(jumpPrep>.01f){float side=orbitA!=0?(orbitA>0?1.f:-1.f):(turnDir>0?-1.f:1.f);
             wantOrbit=wantOrbit+(side*.96f-wantOrbit)*jumpPrep*(fabsf(turnDir)<.5f?1.f:0.f);}
@@ -316,8 +320,17 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // never the bike's rotation in the air.
         dbgAir=air;dbgOk=useLine&&rider?1:0;
         if(air<=1.f)orbitA+=(wantOrbit-orbitA)*(1-expf(-dt/(fabsf(wantOrbit)>fabsf(orbitA)?.35f:.22f)));   // in soft, back quick
-        float radius=g2+(5.75f-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
+        float radius=g2+(4.5f*tune::g("dist")-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
         V goal=p+(back*(-cosf(orbitA))+right*sinf(orbitA))*radius+right*offSide;
+        // Free line of sight first: if a drawn obstacle (catch fence, wall) stands
+        // between the rider and the wanted spot, stay on his side of it - shorten
+        // the distance instead of flying behind the fence.
+        {V rel=goal-p;rel.y=0;float L=rel.len();
+         if(L>2.6f){V n=rel*(1/L);float freeL=L;
+            for(float s=1.5f;s<=L+1.f;s+=.5f){V q=p+n*s;if(zbuf::wall(q.x,q.z,p.y+.3f)){freeL=s-1.2f;break;}}
+            static float cut=1;float want=std::clamp(freeL/L,2.6f/L,1.f);
+            cut+=(want-cut)*(1-expf(-(want<cut?10.f:2.f)*dt));blocked=cut<.97f;
+            goal=p+n*(L*std::min(cut,1.f));}}
         // Standing rider: slowly orbit around him.
         idleT=pace<1.5f?idleT+dt:0;
         if(idleT>1.5f){
@@ -423,8 +436,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         {V f=dir(heading),r{f.z,0,-f.x};
          float aLat=force.x*r.x+force.z*r.z,aFwd=force.x*f.x+force.z*f.z;
          float lean=atanf(pace*yawRate/9.81f);                 // the bike's lean into the turn
-         float roll=std::clamp(-lean*tune::g("bank"),-.5f,.5f);
-         bank+=(roll-bank)*(1-expf(-4.f*dt));
+         float roll=air>0?0.f:std::clamp(-lean*tune::g("bank"),-.314f,.314f);   // max 18 deg, level in the air
+         bank+=(roll-bank)*(1-expf(-(fabsf(roll)<fabsf(bank)?2.5f:4.f)*dt));   // rights itself gently
          tilt+=(std::clamp(-.012f*aFwd,-.09f,.09f)-tilt)*(1-expf(-3.f*dt));}
     }
     // Cinematic framing (MXGP FPV): aim a little ahead of the rider (room to ride
@@ -444,7 +457,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // Lead room in a corner orbit: aim up to 2.2 m ahead of him along his way,
     // so the camera looks into the corner and the rider sits on the far side.
     if(mode==2&&speed.flat().len()>2.f){float of=std::clamp(fabsf(orbitA)/std::max(.2f,tune::g("orbit")*.01745f),0.f,1.f);
-        look=look+speed.flat().unit()*(2.2f*of);}                  // bike + 1.1 m (point() is 1 m up)
+        look=look+speed.flat().unit()*(.8f*of);}                  // bike + 1.1 m (point() is 1 m up)
     {static V ls;static bool have;static float pan,lastSw;
      if(switchT>lastSw+1.f)pan=1.6f;lastSw=switchT;           // rider switch: a soft pan over ~1.5 s instead of snapping
      if(pan>0)pan-=dt;

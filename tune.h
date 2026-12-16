@@ -19,7 +19,7 @@ static P ps[]={
  {"airh","Airborne height","jumps",1.6f,.5f,3,.1f,"%.1f m",{1.8f,1.6f,1.4f}},
  {"jumpreact","Jump reaction","jumps",.45f,.1f,1.2f,.05f,"%.2f s",{.55f,.45f,.35f}},
  {"lookresp","Look response","look",.05f,.01f,.5f,.01f,"%.2f s",{.08f,.05f,.03f}},
- {"bank","Share of bike lean","look",.55f,0,1,.05f,"%.2f",{.45f,.55f,.65f}},
+ {"bank","Share of bike lean","look",.38f,0,1,.05f,"%.2f",{.3f,.38f,.5f}},
  {"manual","Free flight speed","free",18,5,60,1,"%.0f m/s",{12,18,25}},
  {"boost","Boost speed","free",45,10,120,5,"%.0f m/s",{35,45,60}},
 };
@@ -31,7 +31,7 @@ static const MXBUI_Api* ui;static int handle;
 static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\n",preset);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
 static void apply(int k){preset=k;if(k<3)for(auto&p:ps)p.v=p.def[k];}
 static void load(const fs::path& root){
-    file=root/L"fpvdrone_settings6.ini";apply(1);
+    file=root/L"fpvdrone_settings7.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
         if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
 }
