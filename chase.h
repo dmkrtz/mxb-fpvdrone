@@ -258,7 +258,14 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // climbs hills with the track), plus clearance, plus part of a jump.
         float under=ground::floorAt(goal.x,goal.z);
         float surface=under>-1e8f?std::max(under,riderGround-3.f):riderGround;
-        float target=surface+std::max(1.f,1.6f+.03f*pace+offUp)+.5f*air;
+        // Read the track ahead of the rider (where he will be in the next 1.4 s):
+        // a jump face or a crest raises the drone in time, before he takes off.
+        float ahead=-1e9f;
+        for(int i=1;i<=7;i++){float tt=i*.2f;V q=p+V{speed.x,0,speed.z}*tt;
+            float fl=ground::floorAt(q.x,q.z);if(fl>-1e8f)ahead=std::max(ahead,fl-.25f*i);}   // nearer counts more
+        if(ahead>-1e8f)surface=std::max(surface,ahead);
+        float target=surface+std::max(1.f,1.6f+.03f*pace+offUp)+.85f*air;
+        if(air>0)target=std::max(target,p.y-1.2f);
         baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:4.f)*dt));
         goal.y=baseY;
         // Clearance along the way: where the drone itself will be in the next
@@ -314,9 +321,13 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     V d=look-V{eye[0],eye[1],eye[2]};
     // Keep the rider centred: the aim point is already smoothed, so the view
     // follows it closely (light damping only, no rate limit).
-    float blend=1-expf(-10.f*dt);
-    heading+=wrap(atan2f(d.x,d.z)-heading)*blend;
-    pitch+=(atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend;
+    // A pilot turns the quad about its own axis: the yaw follows with a limited
+    // turn rate, so the rider may drift off centre in quick direction changes.
+    // After a surprise (crash, slide) the pilot needs a moment to re-find him.
+    float gain=crashT>0?1.5f:5.f,rate=crashT>0?1.2f:2.6f;
+    float blend=1-expf(-gain*dt);
+    heading+=std::clamp(wrap(atan2f(d.x,d.z)-heading)*blend,-rate*dt,rate*dt);
+    pitch+=std::clamp((atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend,-1.8f*dt,1.8f*dt);
     return mode==2;
 }
 }
