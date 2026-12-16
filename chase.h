@@ -307,8 +307,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // own axis by itself. Orbit angle smoothed with 0.35 s.
         // Default: straight behind. Deadzone: track turning < 22 deg over the next
         // 14 m keeps the orbit at 0; real corners scale it up to 65 deg outside.
-        float tA=fabsf(antTurn14),dz=.105f;   // 6 deg; full orbit from 18 deg
-        float turnDir=tA<dz?0.f:(antTurn14>0?1.f:-1.f)*std::clamp((tA-dz)/.209f,0.f,1.f);
+        float tA=fabsf(antTurn14),dz=.175f;   // 10 deg; grows with the corner, full orbit only from 55 deg (hairpin)
+        float turnDir=tA<dz?0.f:(antTurn14>0?1.f:-1.f)*std::clamp((tA-dz)/.785f,0.f,1.f);
         float wantOrbit=-turnDir*tune::g("orbit")*.01745f;
         if(jumpPrep>.01f){float side=orbitA!=0?(orbitA>0?1.f:-1.f):(turnDir>0?-1.f:1.f);
             wantOrbit=wantOrbit+(side*.96f-wantOrbit)*jumpPrep*(fabsf(turnDir)<.5f?1.f:0.f);}
