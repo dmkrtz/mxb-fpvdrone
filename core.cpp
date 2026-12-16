@@ -86,10 +86,10 @@ static bool restorePending;
 // Removed again in detach() (the core is replaced on hot reload).
 namespace frust {
 using Fn=void(APIENTRY*)(GLdouble,GLdouble,GLdouble,GLdouble,GLdouble,GLdouble);
-static Fn* slot;static Fn orig;static bool taken;static float aspect=16.f/9;
+static Fn* slot;static Fn orig;static bool taken,dead;static float aspect=16.f/9;
 static void APIENTRY hook(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){
     orig(l,r,b,t,n,f);
-    if(taken||!drone::enabled||t==b||r==l||f<=n)return;
+    if(dead||taken||!drone::enabled||t==b||r==l||f<=n)return;
     if(fabs((r-l)/(t-b)-aspect)>.05)return;
     float* m=H->frame3d->proj;memset(m,0,64);
     m[0]=float(2*n/(r-l));m[5]=float(2*n/(t-b));m[8]=float((r+l)/(r-l));m[9]=float((t+b)/(t-b));
@@ -97,6 +97,10 @@ static void APIENTRY hook(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n
     H->frame3d->haveProj=true;taken=true;
 }
 static void install(){
+    // Another plugin may hook glFrustum after us and keep calling this function:
+    // pin the core so it is never unloaded (a few hundred KB per reload) and turn
+    // the hook into a plain pass-through when this core is replaced.
+    HMODULE self;GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,(LPCWSTR)&hook,&self);
     auto base=(BYTE*)GetModuleHandleW(nullptr);
     auto nt=(IMAGE_NT_HEADERS*)(base+((IMAGE_DOS_HEADER*)base)->e_lfanew);
     auto& dir=nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
@@ -112,7 +116,7 @@ static void install(){
         }
     }
 }
-static void remove(){if(slot&&*slot==hook){DWORD o;VirtualProtect(slot,8,PAGE_READWRITE,&o);*slot=orig;VirtualProtect(slot,8,o,&o);}}
+static void remove(){dead=true;if(slot&&*slot==hook){DWORD o;VirtualProtect(slot,8,PAGE_READWRITE,&o);*slot=orig;VirtualProtect(slot,8,o,&o);}}
 }
 static void detach(){
     frust::remove();

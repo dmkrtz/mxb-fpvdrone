@@ -72,6 +72,9 @@ static void sample(const float* view,const float* proj,int w,int h,const float* 
 }
 // Highest known surface in the 1 m cell and its neighbours (the drone has a size).
 static bool at(float x,float z,float& y){
+    // own cell first (lets the drone get right down to the ground); the
+    // neighbours only where the own cell was never seen
+    auto own=surf.find(key(x,z));if(own!=surf.end()){y=own->second;return true;}
     bool any=false;float m=-1e9f;
     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
         auto it=surf.find(key(x+i,z+j));if(it!=surf.end()){m=std::max(m,it->second);any=true;}
