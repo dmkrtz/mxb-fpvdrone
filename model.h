@@ -1,58 +1,66 @@
 #pragma once
 // Third-person view: a small FPV quad drawn where the drone really is, the camera
 // sits a little behind and above it - as if we were flying it over the track.
+// A slim black 5-inch camera quad. No textures: every vertex is lit in software
+// (sun diffuse + sky/ground ambient + specular highlight + rim), with a material
+// per part - matte carbon, glossy plastic, anodised metal, glass.
 namespace model {
-static float B[4][3];   // origin, right, up, forward (world)
+static float O[3],U[3][3],S=1;      // origin; unit right / up / forward (world); scale
+static float Ld[3],Vd[3],Hd[3];     // to the sun, to the camera, half vector (world)
+static float base[3],specK,shin,alpha=1;
+static void mat(float r,float g,float b,float spec,float shininess){base[0]=r;base[1]=g;base[2]=b;specK=spec;shin=shininess;}
 static void vtx(float x,float y,float z){
-    glVertex3f(B[0][0]+B[1][0]*x+B[2][0]*y+B[3][0]*z,B[0][1]+B[1][1]*x+B[2][1]*y+B[3][1]*z,B[0][2]+B[1][2]*x+B[2][2]*y+B[3][2]*z);}
-// Flat shading by face direction (no GL lighting): top bright, sides medium, bottom dark.
-static void col(const float* c,float k,float a=1){glColor4f(c[0]*k,c[1]*k,c[2]*k,a);}
-static void box(float cx,float cy,float cz,float sx,float sy,float sz,const float* c){
+    glVertex3f(O[0]+(U[0][0]*x+U[1][0]*y+U[2][0]*z)*S,O[1]+(U[0][1]*x+U[1][1]*y+U[2][1]*z)*S,O[2]+(U[0][2]*x+U[1][2]*y+U[2][2]*z)*S);}
+// Normal in body axes -> colour of the following vertices.
+static void nrm(float x,float y,float z){
+    float n[3];for(int i=0;i<3;i++)n[i]=U[0][i]*x+U[1][i]*y+U[2][i]*z;
+    float l=sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);if(l<1e-6f)l=1;for(int i=0;i<3;i++)n[i]/=l;
+    float ndl=std::max(0.f,n[0]*Ld[0]+n[1]*Ld[1]+n[2]*Ld[2]);
+    float ndh=std::max(0.f,n[0]*Hd[0]+n[1]*Hd[1]+n[2]*Hd[2]);
+    float ndv=std::max(0.f,n[0]*Vd[0]+n[1]*Vd[1]+n[2]*Vd[2]);
+    float h=n[1]*.5f+.5f;                                   // 0 facing the ground, 1 facing the sky
+    static const float sky[3]={.55f,.66f,.82f},gnd[3]={.42f,.33f,.24f},sun[3]={1.f,.95f,.86f};
+    float sp=specK*powf(ndh,shin)*(ndl>0?1.f:0.f),rim=powf(1-ndv,3.f)*(.05f+.25f*specK);
+    float c[3];for(int i=0;i<3;i++){float amb=(gnd[i]+(sky[i]-gnd[i])*h)*.62f;
+        c[i]=std::min(1.f,base[i]*(amb+sun[i]*ndl*.95f)+sun[i]*sp+sky[i]*rim);}
+    glColor4f(c[0],c[1],c[2],alpha);
+}
+static void box(float cx,float cy,float cz,float sx,float sy,float sz){
     float x0=cx-sx,x1=cx+sx,y0=cy-sy,y1=cy+sy,z0=cz-sz,z1=cz+sz;
     glBegin(GL_QUADS);
-    col(c,1.f);  vtx(x0,y1,z0);vtx(x1,y1,z0);vtx(x1,y1,z1);vtx(x0,y1,z1);
-    col(c,.45f); vtx(x0,y0,z0);vtx(x1,y0,z0);vtx(x1,y0,z1);vtx(x0,y0,z1);
-    col(c,.8f);  vtx(x0,y0,z1);vtx(x1,y0,z1);vtx(x1,y1,z1);vtx(x0,y1,z1);
-    col(c,.6f);  vtx(x0,y0,z0);vtx(x1,y0,z0);vtx(x1,y1,z0);vtx(x0,y1,z0);
-    col(c,.7f);  vtx(x0,y0,z0);vtx(x0,y0,z1);vtx(x0,y1,z1);vtx(x0,y1,z0);
-    col(c,.7f);  vtx(x1,y0,z0);vtx(x1,y0,z1);vtx(x1,y1,z1);vtx(x1,y1,z0);
+    nrm(0,1,0); vtx(x0,y1,z0);vtx(x1,y1,z0);vtx(x1,y1,z1);vtx(x0,y1,z1);
+    nrm(0,-1,0);vtx(x0,y0,z0);vtx(x1,y0,z0);vtx(x1,y0,z1);vtx(x0,y0,z1);
+    nrm(0,0,1); vtx(x0,y0,z1);vtx(x1,y0,z1);vtx(x1,y1,z1);vtx(x0,y1,z1);
+    nrm(0,0,-1);vtx(x0,y0,z0);vtx(x1,y0,z0);vtx(x1,y1,z0);vtx(x0,y1,z0);
+    nrm(-1,0,0);vtx(x0,y0,z0);vtx(x0,y0,z1);vtx(x0,y1,z1);vtx(x0,y1,z0);
+    nrm(1,0,0); vtx(x1,y0,z0);vtx(x1,y0,z1);vtx(x1,y1,z1);vtx(x1,y1,z0);
     glEnd();
 }
-static void cyl(float cx,float cy,float cz,float r,float h,const float* c){
-    const int N=12;
+// Upright cylinder / cone frustum (r0 at the bottom, r1 at the top), smooth shaded.
+static void cyl(float cx,float cy,float cz,float r0,float r1,float h,int N=16){
+    float sl=(r0-r1)/std::max(h,1e-5f);
     glBegin(GL_QUAD_STRIP);
-    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),z=sinf(t);col(c,.6f+.3f*x);vtx(cx+r*x,cy,cz+r*z);vtx(cx+r*x,cy+h,cz+r*z);}
+    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),z=sinf(t);nrm(x,sl,z);vtx(cx+r0*x,cy,cz+r0*z);vtx(cx+r1*x,cy+h,cz+r1*z);}
     glEnd();
-    glBegin(GL_TRIANGLE_FAN);col(c,1);vtx(cx,cy+h,cz);for(int i=0;i<=N;i++){float t=i*6.2831853f/N;vtx(cx+r*cosf(t),cy+h,cz+r*sinf(t));}glEnd();
+    glBegin(GL_TRIANGLE_FAN);nrm(0,1,0);vtx(cx,cy+h,cz);for(int i=0;i<=N;i++){float t=i*6.2831853f/N;vtx(cx+r1*cosf(t),cy+h,cz+r1*sinf(t));}glEnd();
+    glBegin(GL_TRIANGLE_FAN);nrm(0,-1,0);vtx(cx,cy,cz);for(int i=0;i<=N;i++){float t=i*6.2831853f/N;vtx(cx+r0*cosf(t),cy,cz+r0*sinf(t));}glEnd();
 }
-static void disc(float cx,float cy,float cz,float r,const float* c,float a){
-    glBegin(GL_TRIANGLE_FAN);col(c,1,a*.6f);vtx(cx,cy,cz);
-    for(int i=0;i<=20;i++){float t=i*6.2831853f/20;col(c,1,a);vtx(cx+r*cosf(t),cy,cz+r*sinf(t));}glEnd();
-}
-// Prop guard (duct): a hollow ring with outer and inner wall and a flat rim on top.
-static void duct(float cx,float cy,float cz,float r0,float r1,float h,const float* c,const float* rim){
-    const int N=24;
+// Cylinder lying along the forward axis (lens barrel).
+static void barrel(float cx,float cy,float cz,float r,float len,int N=14){
     glBegin(GL_QUAD_STRIP);
-    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),z=sinf(t);col(c,.72f+.25f*x);vtx(cx+r1*x,cy,cz+r1*z);vtx(cx+r1*x,cy+h,cz+r1*z);}
+    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),y=sinf(t);nrm(x,y,0);vtx(cx+r*x,cy+r*y,cz);vtx(cx+r*x,cy+r*y,cz+len);}
     glEnd();
-    glBegin(GL_QUAD_STRIP);
-    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),z=sinf(t);col(c,.55f-.2f*x);vtx(cx+r0*x,cy,cz+r0*z);vtx(cx+r0*x,cy+h,cz+r0*z);}
-    glEnd();
-    glBegin(GL_QUAD_STRIP);col(rim,1);
-    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),z=sinf(t);vtx(cx+r0*x,cy+h,cz+r0*z);vtx(cx+r1*x,cy+h,cz+r1*z);}
-    glEnd();
-    glBegin(GL_QUAD_STRIP);col(c,.45f);
-    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),z=sinf(t);vtx(cx+r0*x,cy,cz+r0*z);vtx(cx+r1*x,cy,cz+r1*z);}
-    glEnd();
+    glBegin(GL_TRIANGLE_FAN);nrm(0,0,1);vtx(cx,cy,cz+len);for(int i=0;i<=N;i++){float t=i*6.2831853f/N;vtx(cx+r*cosf(t),cy+r*sinf(t),cz+len);}glEnd();
 }
-// Bar between two points in the body plane (arms of the X frame).
-static void bar(float x0,float z0,float x1,float z1,float w,float y,float t,const float* c){
-    float dx=x1-x0,dz=z1-z0,L=hypotf(dx,dz);if(L<1e-5f)return;float nx=-dz/L*w,nz=dx/L*w;
+// Tapered arm between two points in the body plane.
+static void arm(float x0,float z0,float x1,float z1,float w0,float w1,float y,float t){
+    float dx=x1-x0,dz=z1-z0,L=hypotf(dx,dz);if(L<1e-5f)return;float nx=-dz/L,nz=dx/L;
+    float ax=x0+nx*w0,az=z0+nz*w0,bx=x1+nx*w1,bz=z1+nz*w1,cx=x1-nx*w1,cz=z1-nz*w1,ex=x0-nx*w0,ez=z0-nz*w0;
     glBegin(GL_QUADS);
-    col(c,1);   vtx(x0+nx,y+t,z0+nz);vtx(x1+nx,y+t,z1+nz);vtx(x1-nx,y+t,z1-nz);vtx(x0-nx,y+t,z0-nz);
-    col(c,.45f);vtx(x0+nx,y,z0+nz);vtx(x1+nx,y,z1+nz);vtx(x1-nx,y,z1-nz);vtx(x0-nx,y,z0-nz);
-    col(c,.7f); vtx(x0+nx,y,z0+nz);vtx(x1+nx,y,z1+nz);vtx(x1+nx,y+t,z1+nz);vtx(x0+nx,y+t,z0+nz);
-    col(c,.7f); vtx(x0-nx,y,z0-nz);vtx(x1-nx,y,z1-nz);vtx(x1-nx,y+t,z1-nz);vtx(x0-nx,y+t,z0-nz);
+    nrm(0,1,0);  vtx(ax,y+t,az);vtx(bx,y+t,bz);vtx(cx,y+t,cz);vtx(ex,y+t,ez);
+    nrm(0,-1,0); vtx(ax,y,az);vtx(bx,y,bz);vtx(cx,y,cz);vtx(ex,y,ez);
+    nrm(nx,0,nz);vtx(ax,y,az);vtx(bx,y,bz);vtx(bx,y+t,bz);vtx(ax,y+t,az);
+    nrm(-nx,0,-nz);vtx(ex,y,ez);vtx(cx,y,cz);vtx(cx,y+t,cz);vtx(ex,y+t,ez);
     glEnd();
 }
 static void draw(){
@@ -61,47 +69,79 @@ static void draw(){
     const float* d=drone::drawn;   // eye xyz, heading, bank, nose-down tilt - of the image on screen
     float s=sinf(d[3]),c=cosf(d[3]),a=d[5],b=d[4]*1.6f;
     float f0[3]={s,0,c},r0[3]={c,0,-s};
-    float fw[3],up[3],rt[3],u2[3];
+    float fw[3],up[3];
     for(int i=0;i<3;i++){float u0=i==1?1.f:0.f;fw[i]=f0[i]*cosf(a)-u0*sinf(a);up[i]=u0*cosf(a)+f0[i]*sinf(a);}
-    for(int i=0;i<3;i++){rt[i]=r0[i]*cosf(b)+up[i]*sinf(b);u2[i]=up[i]*cosf(b)-r0[i]*sinf(b);}
-    const float S=1.5f;   // a 5-inch quad, slightly enlarged to read on screen
-    for(int i=0;i<3;i++){B[0][i]=d[i];B[1][i]=rt[i]*S;B[2][i]=u2[i]*S;B[3][i]=fw[i]*S;}
+    for(int i=0;i<3;i++){U[0][i]=r0[i]*cosf(b)+up[i]*sinf(b);U[1][i]=up[i]*cosf(b)-r0[i]*sinf(b);U[2][i]=fw[i];O[i]=d[i];}
+    S=1.2f;   // a 5-inch quad, slightly enlarged to read on screen
+    // Light: the game's sun if known, else a high sun from the front left.
+    {float L[3]={.35f,.85f,.4f};if(f.haveSun)for(int i=0;i<3;i++)L[i]=f.sun[i];
+     if(L[1]<.15f)L[1]=.15f;
+     float l=sqrtf(L[0]*L[0]+L[1]*L[1]+L[2]*L[2]);for(int i=0;i<3;i++)Ld[i]=L[i]/l;
+     float v[3];for(int i=0;i<3;i++)v[i]=drone::camEye[i]-d[i];
+     l=sqrtf(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);if(l<1e-4f){v[1]=1;l=1;}for(int i=0;i<3;i++)Vd[i]=v[i]/l;
+     float h[3];for(int i=0;i<3;i++)h[i]=Ld[i]+Vd[i];
+     l=sqrtf(h[0]*h[0]+h[1]*h[1]+h[2]*h[2]);if(l<1e-4f){h[1]=1;l=1;}for(int i=0;i<3;i++)Hd[i]=h[i]/l;}
     glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);
     glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);
-    glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
-    // Broadcast cinewhoop: four white prop guards, slim grey body, battery slung
-    // underneath, an action camera on a tilted mount at the nose, two antennas and a
-    // red tally light at the tail.
-    static const float carbon[]={.12f,.12f,.13f},motor[]={.30f,.31f,.34f},shell[]={.90f,.91f,.93f},rim[]={.16f,.17f,.19f},body[]={.78f,.79f,.82f},
-                       batt[]={.17f,.17f,.19f},camc[]={.13f,.13f,.15f},lens[]={.06f,.16f,.34f},glass[]={.45f,.62f,.85f},
-                       tally[]={1,.07f,.05f},accent[]={.05f,.42f,.95f},prop[]={.80f,.83f,.86f};
-    const float A=.078f,RI=.064f,RO=.072f;   // motor offset (x and z), guard radii
-    for(int i=0;i<4;i++){float x=i&1?A:-A,z=i&2?A:-A;bar(0,0,x,z,.008f,0,.006f,carbon);}
-    for(int i=0;i<4;i++){float x=i&1?A:-A,z=i&2?A:-A;
-        duct(x,.002f,z,RI,RO,.030f,shell,rim);
-        // three struts from the motor to the guard
-        for(int k=0;k<3;k++){float t=k*2.0944f+.5f;bar(x,z,x+RI*cosf(t),z+RI*sinf(t),.003f,.003f,.004f,carbon);}
-        cyl(x,.004f,z,.012f,.015f,motor);}
-    box(0,.016f,-.004f,.024f,.010f,.062f,body);            // body shell
-    box(0,.0265f,-.004f,.010f,.0008f,.055f,accent);         // colour stripe along the top
-    box(0,-.012f,-.006f,.019f,.012f,.040f,batt);           // battery underneath
-    box(0,.030f,.050f,.012f,.006f,.010f,carbon);           // camera mount
-    box(0,.052f,.062f,.024f,.017f,.013f,camc);             // action camera
-    box(-.008f,.055f,.0765f,.011f,.011f,.002f,lens);       // lens surround
-    box(-.008f,.055f,.079f,.007f,.007f,.001f,glass);       // glass
-    box(.015f,.063f,.0755f,.003f,.003f,.0008f,tally);      // record light on the camera
-    box(0,.029f,-.062f,.010f,.004f,.004f,tally);           // tally light, tail
-    glBegin(GL_LINES);col(carbon,1);                       // two antennas, V at the tail
-    vtx(-.010f,.026f,-.060f);vtx(-.030f,.075f,-.085f);vtx(.010f,.026f,-.060f);vtx(.030f,.075f,-.085f);glEnd();
-    box(-.030f,.077f,-.086f,.003f,.004f,.003f,carbon);box(.030f,.077f,-.086f,.003f,.004f,.003f,carbon);
-    // Spinning props: translucent discs with two blurred blades.
+    glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
+    alpha=1;
+    auto carbon=[]{mat(.045f,.045f,.05f,.22f,28);};      // satin carbon
+    auto plastic=[]{mat(.03f,.03f,.035f,.45f,60);};      // glossy black plastic
+    auto rubber=[]{mat(.05f,.05f,.055f,.04f,8);};        // matte (TPU, battery wrap)
+    auto metal=[]{mat(.20f,.21f,.23f,.9f,90);};          // gunmetal
+    auto anod=[]{mat(.55f,.06f,.05f,.9f,70);};           // red anodised accents
+    const float AX=.082f,AZ=.074f;                         // motor positions (slightly wide X)
+    // Arms: thin, tapered carbon.
+    carbon();
+    for(int i=0;i<4;i++){float x=i&1?AX:-AX,z=i&2?AZ:-AZ;arm(x*.12f,z*.25f,x,z,.0085f,.0055f,-.002f,.005f);}
+    // Body: two slim carbon plates on standoffs, the stack in between.
+    box(0,.0005f,0,.017f,.0012f,.066f);                    // bottom plate
+    box(0,.0235f,-.002f,.015f,.0010f,.060f);               // top plate
+    anod();
+    for(int i=0;i<6;i++){float x=i&1?.0135f:-.0135f,z=(i/2-1)*.050f-.002f;cyl(x,.0017f,z,.0022f,.0022f,.0208f,8);}
+    plastic();
+    box(0,.010f,-.004f,.011f,.007f,.020f);                 // flight controller stack
+    box(0,.009f,-.040f,.009f,.005f,.010f);                 // video transmitter
+    rubber();
+    box(0,-.012f,-.004f,.015f,.009f,.036f);                // battery slung underneath
+    mat(.5f,.5f,.52f,.1f,10);box(0,-.012f,-.004f,.0155f,.0095f,.004f);   // strap
+    // FPV camera between the plates at the nose.
+    plastic();box(0,.012f,.060f,.0095f,.0095f,.007f);
+    metal();barrel(0,.012f,.066f,.006f,.006f);
+    mat(.04f,.10f,.22f,1.2f,140);barrel(0,.012f,.0722f,.0045f,.0006f);
+    // Action camera on a tilted mount (25 deg up) at the nose.
+    {float keepU[3][3],keepO[3];memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
+     const float t=.44f,ct=cosf(t),st=sinf(t);
+     for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*.026f+keepU[2][i]*.040f)*S;
+        U[1][i]=keepU[1][i]*ct-keepU[2][i]*st;U[2][i]=keepU[2][i]*ct+keepU[1][i]*st;}
+     rubber();box(0,.003f,0,.013f,.003f,.012f);            // mount
+     plastic();box(0,.022f,0,.021f,.0155f,.0105f);         // camera body
+     metal();barrel(-.008f,.025f,.0105f,.0085f,.004f);     // lens ring
+     mat(.03f,.07f,.16f,1.4f,160);barrel(-.008f,.025f,.0146f,.0068f,.0006f);   // glass
+     mat(1,.05f,.04f,0,1);box(.014f,.033f,.0108f,.0015f,.0015f,.0004f);       // record light
+     memcpy(U,keepU,sizeof U);memcpy(O,keepO,sizeof O);}
+    // Motors: dark base, metal bell with a red ring, prop nut.
+    for(int i=0;i<4;i++){float x=i&1?AX:-AX,z=i&2?AZ:-AZ;
+        plastic();cyl(x,.003f,z,.0125f,.0125f,.005f);
+        metal();cyl(x,.008f,z,.0128f,.0118f,.010f);
+        anod();cyl(x,.018f,z,.0118f,.0060f,.002f);
+        metal();cyl(x,.020f,z,.0032f,.0026f,.006f,8);}
+    // Tail: antenna stalks, tally light.
+    rubber();
+    glBegin(GL_LINES);nrm(0,1,0);vtx(-.008f,.024f,-.058f);vtx(-.022f,.062f,-.082f);vtx(.008f,.024f,-.058f);vtx(.022f,.062f,-.082f);glEnd();
+    plastic();cyl(-.022f,.060f,-.082f,.0028f,.0028f,.010f,8);cyl(.022f,.060f,-.082f,.0028f,.0028f,.010f,8);
+    glColor4f(1,.08f,.05f,1);
+    glBegin(GL_QUADS);vtx(-.008f,.006f,-.0665f);vtx(.008f,.006f,-.0665f);vtx(.008f,.011f,-.0665f);vtx(-.008f,.011f,-.0665f);glEnd();
+    // Spinning props: a faint smoked disc with three blurred blades.
     glEnable(GL_BLEND);glDepthMask(GL_FALSE);
-    static float spin;spin+=.9f;
-    for(int i=0;i<4;i++){float x=i&1?A:-A,z=i&2?A:-A;
-        disc(x,.021f,z,.060f,prop,.14f);
+    static float spin;spin+=.9f;const float R=.063f,py=.0245f;
+    for(int i=0;i<4;i++){float x=i&1?AX:-AX,z=i&2?AZ:-AZ;
+        glBegin(GL_TRIANGLE_FAN);glColor4f(.08f,.08f,.09f,.03f);vtx(x,py,z);
+        for(int k=0;k<=24;k++){float t=k*6.2831853f/24;glColor4f(.10f,.10f,.11f,.13f);vtx(x+R*cosf(t),py,z+R*sinf(t));}glEnd();
         float t=spin*(i==0||i==3?1.f:-1.f)+i;
-        glBegin(GL_TRIANGLES);col(prop,1,.30f);
-        for(int k=0;k<2;k++){float u=t+k*3.14159f;vtx(x,.0215f,z);vtx(x+.060f*cosf(u-.22f),.0215f,z+.060f*sinf(u-.22f));vtx(x+.060f*cosf(u+.22f),.0215f,z+.060f*sinf(u+.22f));}
+        glBegin(GL_TRIANGLES);
+        for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(.05f,.05f,.06f,.30f);vtx(x,py+.0003f,z);
+            glColor4f(.05f,.05f,.06f,.12f);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
         glEnd();}
     glDepthMask(GL_TRUE);glDisable(GL_DEPTH_TEST);
 }
