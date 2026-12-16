@@ -11,6 +11,34 @@ static bool moving,owned;
 static void (*defer)(),(*commit)();
 static char (*queryFlag)(int);
 static unsigned overrides,interrupted;
+// Focus on near sound sources: on top of OpenAL's distance model, sources further
+// from the drone are turned down (near: full, 60 m+: 20 %). The game rewrites a
+// source's gain itself at times; we keep its base value and only scale it.
+static float base[512],mine[512];
+static void focus(bool on){
+    auto lib=GetModuleHandleW(L"soft_oal.dll");if(!lib)return;
+    static auto isSrc=(char(*)(unsigned))GetProcAddress(lib,"alIsSource");
+    static auto getf=(void(*)(unsigned,int,float*))GetProcAddress(lib,"alGetSourcef");
+    static auto getfv=(void(*)(unsigned,int,float*))GetProcAddress(lib,"alGetSourcefv");
+    static auto geti=(void(*)(unsigned,int,int*))GetProcAddress(lib,"alGetSourcei");
+    static auto setf=(void(*)(unsigned,int,float))GetProcAddress(lib,"alSourcef");
+    if(!isSrc||!getf||!getfv||!geti||!setf)return;
+    int playing=0,scaled=0;
+    for(unsigned s=1;s<512;s++){
+        if(!isSrc(s))continue;
+        float g;getf(s,0x100A,&g);
+        if(g!=mine[s]||mine[s]==0)base[s]=g;            // the game set a new gain
+        if(!on){if(mine[s]!=0&&g==mine[s])setf(s,0x100A,base[s]);mine[s]=0;continue;}
+        int st=0,rel=0;geti(s,0x1010,&st);geti(s,0x202,&rel);
+        if(st!=0x1012)continue;playing++;
+        float f=1;
+        if(!rel){float p[3];getfv(s,0x1004,p);
+            float d=sqrtf((p[0]-last[0])*(p[0]-last[0])+(p[1]-last[1])*(p[1]-last[1])+(p[2]-last[2])*(p[2]-last[2]));
+            f=std::clamp(1.f-(d-12.f)/48.f*.8f,.2f,1.f);scaled+=f<1;}
+        mine[s]=base[s]*f;setf(s,0x100A,mine[s]);
+    }
+    static ULONGLONG n;if(on&&GetTickCount64()>n){n=GetTickCount64()+5000;fx::note("audio focus: %d playing, %d turned down\n",playing,scaled);}
+}
 static void flush(){
     if(owned&&commit)commit();
     owned=false;
@@ -23,6 +51,7 @@ static void restore(){
         float p[3];get(0x1004,p);
         if(!memcmp(p,last,sizeof p))apply(prior);
         flush();
+        focus(false);
         fx::note("audio returned to game, listener rewrites=%u interrupted batches=%u\n",overrides,interrupted);
     }
     moving=owned=false;
@@ -61,6 +90,7 @@ static void fly(const float* eye,const float* camera,const float* velocity){
         last[6+i]=sign*camera[i*4+1];last[9+i]=0; // no artificial Doppler while changing camera speeds
     }
     apply(last);
+    focus(true);
     // Between frames hold the game's listener writes until replaced with
     // one coherent drone pose. Never defer when the rider camera is active.
     flush();defer();owned=true;
