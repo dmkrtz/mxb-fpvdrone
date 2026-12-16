@@ -104,9 +104,9 @@ static float lineH(float s){
     int i=std::max(0,int(std::upper_bound(distances.begin(),distances.end(),s)-distances.begin())-1);
     int j=(i+1)%frame.segments;float f=line[i].length>0?(s-distances[i])/line[i].length:0;
     return line[i].height+(line[j].height-line[i].height)*std::clamp(f,0.f,1.f);}
-struct Ahead{float turn,apex,rise,bend,ramp;bool ok;};
+struct Ahead{float turn,apex,rise,bend,ramp,turn14;bool ok;};
 static Ahead lookAhead(const race::Rider& r,float reach,V fwd,float rampReach){
-    Ahead a{0,0,0,0,0,false};
+    Ahead a{0,0,0,0,0,0,false};
     if(!(total>10&&r.progress>=0&&r.progress<=1))return a;
     float s=r.progress*total;V pos=point(r).flat();if((at(s)-pos).len()>16)return a;
     // The rider may ride the track against the centerline's direction: walk the
@@ -122,11 +122,13 @@ static Ahead lookAhead(const race::Rider& r,float reach,V fwd,float rampReach){
         if(k>best){best=k;a.apex=d;}
         a.rise=std::max(a.rise,lineH(s+S*d)-y0-.08f*d);
     }
-    {float L=reach;V q=at(s+S*L)-at(s);a.bend=(q.x*rr.x+q.z*rr.z)/L;}   // >0: bends towards rr (rider's right)
+    {float L=reach;V q=at(s+S*L)-at(s);a.bend=(q.x*rr.x+q.z*rr.z)/L;}
+    // Direction change of the track from here to 14 m ahead (+ = to the rider's right).
+    {V t=(at(s+S*15)-at(s+S*13)).unit();a.turn14=atan2f(t.x*rr.x+t.z*rr.z,t.x*f.x+t.z*f.z);}   // >0: bends towards rr (rider's right)
     for(float d=2;d<=rampReach;d+=1){float sl=(lineH(s+S*(d+2))-lineH(s+S*d))/2;a.ramp=std::max(a.ramp,sl);}
     a.ok=true;return a;
 }
-static float antTurn,antApex=30,antBend,rampAhead,jumpPrep,orbitA;   // smoothed upcoming turn (+right) and distance to its apex
+static float antTurn,antApex=30,antBend,rampAhead,jumpPrep,orbitA,antTurn14;   // smoothed upcoming turn (+right) and distance to its apex
 static int mode,id;
 static bool heldA,heldY,heldX,heldB;
 // Follower options: centerline alignment and a user offset relative to the rider
@@ -282,7 +284,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // instead of chasing him round; before a jump he hangs back and climbs.
         float pre=0;
         if(useLine&&rider){Ahead A=lookAhead(*rider,std::max(22.f,pace*1.2f),speed.flat().len()>1?speed.flat().unit():V{},std::max(18.f,pace*1.f));
-            if(A.ok){antBend+=(A.bend-antBend)*(1-expf(-4.f*dt));rampAhead=A.ramp;antTurn+=(A.turn-antTurn)*(1-expf(-2.5f*dt));antApex+=(A.apex-antApex)*(1-expf(-2.5f*dt));
+            if(A.ok){antTurn14+=(A.turn14-antTurn14)*(1-expf(-6.f*dt));antBend+=(A.bend-antBend)*(1-expf(-4.f*dt));rampAhead=A.ramp;antTurn+=(A.turn-antTurn)*(1-expf(-2.5f*dt));antApex+=(A.apex-antApex)*(1-expf(-2.5f*dt));
                 if(A.rise>1.2f)jumpAhead=std::max(jumpAhead,std::clamp((A.rise-1.2f)*.5f,0.f,1.f));}}
         else{antTurn*=expf(-2*dt);antBend*=expf(-2*dt);}
         // Outside of the coming curve = against the side the centerline bends to.
@@ -297,11 +299,14 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // the right side. Before a jump: +-55 deg to the side and higher. The
         // camera always looks at the bike, so the drone yaws 90+ deg about its
         // own axis by itself. Orbit angle smoothed with 0.35 s.
-        float turnDir=std::clamp(antBend/.25f,-1.f,1.f);
-        float wantOrbit=-turnDir*1.57f*std::min(tune::g("anticip"),1.15f);   // up to ~105 deg at 1.15
+        // Default: straight behind. Deadzone: track turning < 22 deg over the next
+        // 14 m keeps the orbit at 0; real corners scale it up to 65 deg outside.
+        float tA=fabsf(antTurn14),dz=.384f;
+        float turnDir=tA<dz?0.f:(antTurn14>0?1.f:-1.f)*std::clamp((tA-dz)/(1.57f-dz),0.f,1.f);
+        float wantOrbit=-turnDir*1.134f*tune::g("anticip");
         if(jumpPrep>.01f){float side=orbitA!=0?(orbitA>0?1.f:-1.f):(turnDir>0?-1.f:1.f);
             wantOrbit=wantOrbit+(side*.96f-wantOrbit)*jumpPrep*(fabsf(turnDir)<.5f?1.f:0.f);}
-        orbitA+=(wantOrbit-orbitA)*(1-expf(-dt/.35f));
+        orbitA+=(wantOrbit-orbitA)*(1-expf(-dt/(fabsf(wantOrbit)>fabsf(orbitA)?.35f:.2f)));   // in soft, back quick
         float radius=g2+(6.f-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
         V goal=p+(back*(-cosf(orbitA))+right*sinf(orbitA))*radius+right*offSide;
         // Standing rider: slowly orbit around him.
