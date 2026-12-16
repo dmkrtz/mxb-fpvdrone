@@ -373,10 +373,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
         ground::move(eye,velocity,dt);
         // Fixed distance band, no rubber-banding: 4.5 .. 6.5 m (3D) to the bike.
-        {V e{eye[0],eye[1],eye[2]},rel=e-p;float L=rel.len();
+        {V lp=rider?point(*rider):p;V e{eye[0],eye[1],eye[2]},rel=e-lp;float L=rel.len();
          if(L>1e-3f&&(L<4.5f||L>6.5f)){V hz{rel.x,0,rel.z};float hl=hz.len(),dy=rel.y;
             float want=sqrtf(std::max(0.f,std::clamp(L,4.5f,6.5f)*std::clamp(L,4.5f,6.5f)-dy*dy));
-            if(hl>1e-3f){eye[0]=p.x+hz.x/hl*want;eye[2]=p.z+hz.z/hl*want;}}}
+            if(hl>1e-3f){eye[0]=lp.x+hz.x/hl*want;eye[2]=lp.z+hz.z/hl*want;}}}
         // Acro quad: the frame tilts into its acceleration (thrust only along the body
         // axis). Coordinated turn: roll from the sideways acceleration plus the yaw
         // turn; the nose dips when it speeds up and lifts when it brakes.
@@ -396,7 +396,11 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // real height, so a jumping rider never leaves the top of the frame.
     V vel3=speed;vel3.y=0;
     {static V lastP;static float vy;if(dt>0){float y=(p.y-lastP.y)/dt;if(fabsf(y)<30)vy+=(y-vy)*(1-expf(-8*dt));}lastP=p;vel3.y=vy;}
-    V look=p+V{0,.1f,0};                     // bike + 1.1 m (p is already 1 m up), no velocity lead
+    // Aim at where the game DRAWS the bike right now (the live feed position), not
+    // at the smoothed/extrapolated follow point - at 3-5 m range a 1-2 m mismatch
+    // between the two put the rider at the frame edge.
+    V live=rider?point(*rider):p;
+    V look=live+V{0,.1f,0};                  // bike + 1.1 m (point() is 1 m up)
     {static V ls;static bool have;if(!have||(look-ls).len()>8)ls=look;have=true;
      ls=ls+(look-ls)*(1-expf(-dt/.06f));look=ls;}   // 0.06 s gimbal-like smoothing against network jitter
     V d=look-V{eye[0],eye[1],eye[2]};
