@@ -434,8 +434,12 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // between the two put the rider at the frame edge.
     V live=rider?point(*rider):p;
     V look=live;                  // bike + 1.1 m (point() is 1 m up)
-    {static V ls;static bool have;if(!have||(look-ls).len()>8)ls=look;have=true;
-     ls=ls+(look-ls)*(1-expf(-dt/tune::g("lookresp")));look=ls;}   // 0.06 s gimbal-like smoothing against network jitter
+    {static V ls;static bool have;static float pan;
+     if(switchT>0&&pan<=0)pan=1.6f;           // rider switch: a soft pan over ~1.5 s instead of snapping
+     if(pan>0)pan-=dt;
+     if(!have||(pan<=0&&(look-ls).len()>8))ls=look;have=true;
+     float tau=pan>0?std::max(tune::g("lookresp"),.45f*std::min(pan,1.f)+.05f):tune::g("lookresp");
+     ls=ls+(look-ls)*(1-expf(-dt/tau));look=ls;}   // 0.06 s gimbal-like smoothing against network jitter
     V d=look-V{eye[0],eye[1],eye[2]};
     // No delay, no cap: the camera points straight at the bike every frame
     // (the aim point itself is already smoothed); never steeper than -25 deg.
