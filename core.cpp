@@ -110,6 +110,18 @@ static void restore(){
 }
 static void frame(HDC dc){
     if(restorePending){chase::sample();restore();restorePending=false;}
+    // The depth buffer now holds the frame drawn with last frame's drone camera.
+    if(drone::enabled&&H->frame3d->haveProj){
+        static BindFb bindFb=(BindFb)wglGetProcAddress("glBindFramebuffer");
+        RECT rc{};
+        if(bindFb&&GetClientRect(WindowFromDC(dc),&rc)){
+            GLint fb=0;glGetIntegerv(0x8CA6,&fb);bindFb(0x8CA8,0);   // read from the default framebuffer
+            zbuf::sample(drone::camera,H->frame3d->proj,rc.right,rc.bottom,drone::eye);
+            bindFb(0x8CA8,fb);
+            static ULONGLONG next;if(GetTickCount64()>next){next=GetTickCount64()+5000;
+                fx::note("depth: %d/%d hits, %zu cells\n",zbuf::hits,zbuf::samples,zbuf::surf.size());}
+        }
+    }
     drone::frame(dc);
     if(drone::enabled){checkBlocked();overlay(dc);}
 }

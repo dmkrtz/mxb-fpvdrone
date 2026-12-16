@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
 #include <unordered_map>
+#include "depth.h"
 namespace ground {
 static std::vector<unsigned short> heights;
 static int dim;
@@ -32,6 +33,7 @@ static float heightAt(int x,int z){
 }
 static float floorAt(float x,float z){
     if(!std::isfinite(x)||!std::isfinite(z))return -1e9f;
+    {float s;if(zbuf::at(x,z,s))return s+.3f;}         // what the game really drew
     if(heights.empty())return learnedAt(x,z);
     float u=std::clamp((x-ox)/width,0.f,1.f)*(dim-1),v=std::clamp((z-oz)/depth,0.f,1.f)*(dim-1);
     int ix=int(u),iz=int(v);
@@ -50,7 +52,7 @@ static void soft(float* pos,float* vel,float y){
 }
 static void constrain(float* pos,float* vel){
     if(heights.empty()){
-        float y=learnedAt(pos[0],pos[2])+.45f;
+        float y=floorAt(pos[0],pos[2]);if(y>-1e8f)y+=.2f;
         soft(pos,vel,y);
         return;
     }
