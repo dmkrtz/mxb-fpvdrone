@@ -214,7 +214,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             float u=b>a?float(std::clamp((t-a)/(b-a),0.0,1.0)):1.f;
             at=hist[i].p+(hist[i+1].p-hist[i].p)*u;
         }
-        V target=at+speed*float(delay);
+        V target=at+speed*float(delay+.1);   // +0.1 s: the smoothing below lags by about that
         if((target-aim).len()>6)aim=target;
         else aim=aim+(target-aim)*(1-expf(-10.f*dt));   // only removes residual steps
     }
