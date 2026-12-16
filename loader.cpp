@@ -40,6 +40,7 @@ using Swap=BOOL(WINAPI*)(HDC);
 using LoadMatrix=void(WINAPI*)(const GLfloat*);
 using MatrixMode=void(WINAPI*)(GLenum);
 using Lightfv=void(WINAPI*)(GLenum,GLenum,const GLfloat*);
+using Ortho=void(WINAPI*)(GLdouble,GLdouble,GLdouble,GLdouble,GLdouble,GLdouble);static Ortho ortho;static bool uiMasked;
 using Frustum=void(WINAPI*)(GLdouble,GLdouble,GLdouble,GLdouble,GLdouble,GLdouble);static Frustum frustum;
 static Swap present;static LoadMatrix loadMatrix;static MatrixMode matrixMode;static Lightfv lightfv;
 static GLenum mode=GL_MODELVIEW;
@@ -62,7 +63,16 @@ static void WINAPI onLoadMatrix(const GLfloat* m){
 }
 // MX Bikes builds its 3D projection with glFrustum: first one of the frame with the
 // screen aspect = main view (the core needs it for the depth-buffer collision).
+// Hide the game's UI (pit menu, replay overlay) in drone mode: the UI is drawn with
+// glOrtho after the 3D view; from the first glOrtho after the main frustum, color
+// writes are switched off until the next frustum or the end of the frame. The game
+// itself never calls glColorMask, so nothing turns it back on in between.
+static void WINAPI onOrtho(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){
+    ortho(l,r,b,t,n,f);
+    if(frame3d.hideUi&&frameProj&&!uiMasked&&want()){glColorMask(0,0,0,0);uiMasked=true;}
+}
 static void WINAPI onFrustum(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){
+    if(uiMasked){glColorMask(1,1,1,1);uiMasked=false;}
     frustum(l,r,b,t,n,f);
     if(frameProj||!want()||t==b||r==l||f<=n||fabs((r-l)/(t-b)-aspect)>.05)return;
     float* m=frame3d.proj;memset(m,0,sizeof frame3d.proj);
@@ -127,6 +137,7 @@ static BOOL WINAPI onSwap(HDC dc){
             static ULONGLONG next;auto now=GetTickCount64();
             if(now>=next){next=now+1000;loadCore();}
             RECT rc{};if(GetClientRect(WindowFromDC(dc),&rc)&&rc.bottom>0)aspect=float(rc.right)/rc.bottom;
+            if(uiMasked){glColorMask(1,1,1,1);uiMasked=false;}
             if(core)core->frame(dc);
         }catch(...){}
         frameProj=frameSun=false;
@@ -139,6 +150,7 @@ static Import imports[]={
     {"gdi32.dll","SwapBuffers",(void*)onSwap,(void**)&present},
     {"opengl32.dll","glLoadMatrixf",(void*)onLoadMatrix,(void**)&loadMatrix},
     {"opengl32.dll","glMatrixMode",(void*)onMatrixMode,(void**)&matrixMode},
+    {"opengl32.dll","glOrtho",(void*)onOrtho,(void**)&ortho},
     {"opengl32.dll","glFrustum",(void*)onFrustum,(void**)&frustum},
     {"opengl32.dll","glLightfv",(void*)onLightfv,(void**)&lightfv},
 };

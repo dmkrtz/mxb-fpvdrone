@@ -46,8 +46,6 @@ static void toggle(bool on){
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
     if(!on){spatial::restore();H->camera->override_=false;}
     else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
-    if(on&&*H->stage!=2&&GetForegroundWindow()){tapSpace();hidReplayUi=true;fx::note("drone in replay/spectate: replay UI hidden\n");}
-    else if(!on&&hidReplayUi){tapSpace();hidReplayUi=false;}
     chase::reset();enabled=on;init=false;bank=0;memset(velocity,0,sizeof velocity);
     fx::note("drone on=%d suppressed=%d\n",int(on),polls);
 }
@@ -116,6 +114,8 @@ static void controls(HDC dc,bool track){
 // Per frame, from the SwapBuffers hook.
 static void frame(HDC dc){
     releaseSpace();
+    // Off the track (pit menu, replay, spectate) the game's UI is made invisible by the loader.
+    H->frame3d->hideUi=enabled&&*H->stage!=2;
     {static int lastStage=-1;int st=*H->stage;
      if(enabled&&lastStage>=0&&st!=lastStage){fx::note("drone off: session changed (%d -> %d)\n",lastStage,st);toggle(false);}
      lastStage=st;}

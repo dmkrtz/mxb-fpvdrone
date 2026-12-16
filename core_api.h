@@ -4,7 +4,7 @@
 // outlive a reload: game hooks, the camera code hook, controller routing and the
 // race data from the plugin interface. Bump CORE_ABI on any change here.
 #include "race_feed.h"
-static constexpr unsigned CORE_ABI=2;
+static constexpr unsigned CORE_ABI=3;
 struct Camera {                 // shared with the camhook code hook (main pass)
     float world[16];            // drone camera world matrix, game layout
     float game[16];             // last game camera (written while not overriding)
@@ -13,6 +13,7 @@ struct Camera {                 // shared with the camhook code hook (main pass)
 struct Frame3D {                // captured from the game's GL calls each frame
     float proj[16],sun[3];
     bool haveProj,haveSun;
+    bool hideUi;                // core -> loader: make the game's 2D UI invisible this frame
 };
 struct Persist {                // drone state carried across a core reload
     bool valid,enabled,hideHud;
