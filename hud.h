@@ -6,12 +6,12 @@
 namespace hud {
 static bool hidden;   // Space toggles the whole overlay
 static GLuint tex;static std::wstring shown;
-static const int W=2400,H=200;
+static const int TW=2400,TH=200;
 struct Hint{const wchar_t* key;std::wstring label;};
 static std::wstring rider(int id){
     std::wstring w=L"#"+std::to_wstring(id);
     char n[128];
-    if(riderName(id,n,sizeof n)){wchar_t b[128];MultiByteToWideChar(CP_UTF8,0,n,-1,b,128);w+=L" ";w+=b;}
+    if(H->riderName(id,n,sizeof n)){wchar_t b[128];MultiByteToWideChar(CP_UTF8,0,n,-1,b,128);w+=L" ";w+=b;}
     return w;
 }
 static std::vector<Hint> hints(){
@@ -32,20 +32,20 @@ static COLORREF glyphColor(const wchar_t* k){
 static void build(const std::wstring& title,const std::vector<Hint>& list,const std::wstring& id){
     HDC dc=CreateCompatibleDC(nullptr);if(!dc)return;
     BITMAPINFO info={};auto& h=info.bmiHeader;
-    h.biSize=sizeof h;h.biWidth=W;h.biHeight=-H;h.biPlanes=1;h.biBitCount=32;
+    h.biSize=sizeof h;h.biWidth=TW;h.biHeight=-TH;h.biPlanes=1;h.biBitCount=32;
     void* bits=nullptr;
     auto bmp=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);
     auto font=CreateFontW(-30,0,0,0,600,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Segoe UI");
     auto small=CreateFontW(-22,0,0,0,800,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Segoe UI");
     if(bmp&&font&&small){
         auto oldBmp=SelectObject(dc,bmp),oldFont=SelectObject(dc,font);
-        memset(bits,0,size_t(W)*H*4);
+        memset(bits,0,size_t(TW)*TH*4);
         SetBkMode(dc,TRANSPARENT);
         const COLORREF bg=RGB(16,20,26);const int top=64;   // pill row above the band
         auto bgBrush=CreateSolidBrush(bg);
         // Title pill.
         SIZE ts{};GetTextExtentPoint32W(dc,title.c_str(),int(title.size()),&ts);
-        int pw=int(ts.cx)+70,px=(W-pw)/2;
+        int pw=int(ts.cx)+70,px=(TW-pw)/2;
         {auto ob=SelectObject(dc,bgBrush);auto op=SelectObject(dc,GetStockObject(NULL_PEN));
          RoundRect(dc,px,4,px+pw,top-8,22,22);SelectObject(dc,ob);SelectObject(dc,op);}
         {auto dot=CreateSolidBrush(RGB(60,240,180));auto ob=SelectObject(dc,dot);auto op=SelectObject(dc,GetStockObject(NULL_PEN));
@@ -59,19 +59,19 @@ static void build(const std::wstring& title,const std::vector<Hint>& list,const 
             SIZE g{};SelectObject(dc,small);GetTextExtentPoint32W(dc,it.key,int(wcslen(it.key)),&g);
             int gw=std::max(40,int(g.cx)+20);items.push_back({gw+10+int(t.cx),gw});
         }
-        const int gap=44,band=H-top,rowH=band/2;
+        const int gap=44,band=TH-top,rowH=band/2;
         std::vector<std::pair<size_t,size_t>> rows;size_t start=0;int width=0,widest=0;
         for(size_t i=0;i<items.size();i++){
             int add=items[i].w+(i>start?gap:0);
-            if(i>start&&width+add>W-80){rows.push_back({start,i});widest=std::max(widest,width);start=i;width=items[i].w;}else width+=add;
+            if(i>start&&width+add>TW-80){rows.push_back({start,i});widest=std::max(widest,width);start=i;width=items[i].w;}else width+=add;
         }
         rows.push_back({start,items.size()});widest=std::max(widest,width);
-        int bw=std::min(W,widest+80),bx=(W-bw)/2,bh=int(rows.size())*rowH+16,by=top+(band-bh)/2;
+        int bw=std::min(TW,widest+80),bx=(TW-bw)/2,bh=int(rows.size())*rowH+16,by=top+(band-bh)/2;
         {auto ob=SelectObject(dc,bgBrush);auto op=SelectObject(dc,GetStockObject(NULL_PEN));
          RoundRect(dc,bx,by,bx+bw,by+bh,40,40);SelectObject(dc,ob);SelectObject(dc,op);}
         for(size_t r=0;r<rows.size();r++){
             int w=0;for(size_t i=rows[r].first;i<rows[r].second;i++)w+=items[i].w+(i>rows[r].first?gap:0);
-            int x=(W-w)/2,cy=by+8+int(r)*rowH+rowH/2;
+            int x=(TW-w)/2,cy=by+8+int(r)*rowH+rowH/2;
             for(size_t i=rows[r].first;i<rows[r].second;i++){
                 auto& it=list[i];int gw=items[i].gw;bool face=wcslen(it.key)==1;
                 auto brush=CreateSolidBrush(glyphColor(it.key));auto pen=CreatePen(PS_SOLID,2,RGB(230,232,236));
@@ -81,14 +81,14 @@ static void build(const std::wstring& title,const std::vector<Hint>& list,const 
                 SelectObject(dc,small);SetTextColor(dc,RGB(255,255,255));
                 RECT g={x,cy-20,x+(face?40:gw),cy+20};DrawTextW(dc,it.key,-1,&g,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
                 SelectObject(dc,font);SetTextColor(dc,RGB(236,238,242));
-                RECT t={x+(face?40:gw)+10,cy-24,W,cy+24};DrawTextW(dc,it.label.c_str(),-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
+                RECT t={x+(face?40:gw)+10,cy-24,TW,cy+24};DrawTextW(dc,it.label.c_str(),-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
                 x+=items[i].w+gap;
             }
         }
         GdiFlush();DeleteObject(bgBrush);
         // GDI leaves alpha at 0: untouched pixels stay clear, panels translucent, glyphs/text opaque.
         auto px8=(BYTE*)bits;
-        for(size_t i=0;i<size_t(W)*H;i++){
+        for(size_t i=0;i<size_t(TW)*TH;i++){
             BYTE* q=px8+i*4;
             bool empty=!q[0]&&!q[1]&&!q[2];
             bool panel=q[0]==GetBValue(bg)&&q[1]==GetGValue(bg)&&q[2]==GetRValue(bg);
@@ -101,7 +101,7 @@ static void build(const std::wstring& title,const std::vector<Hint>& list,const 
         glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
         glPixelStorei(GL_UNPACK_ALIGNMENT,4);glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
         glPixelStorei(GL_UNPACK_SKIP_ROWS,0);glPixelStorei(GL_UNPACK_SKIP_PIXELS,0);
-        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,W,H,0,GL_BGRA_EXT,GL_UNSIGNED_BYTE,bits);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,TW,TH,0,GL_BGRA_EXT,GL_UNSIGNED_BYTE,bits);
         glPopClientAttrib();
         SelectObject(dc,oldBmp);SelectObject(dc,oldFont);
         shown=id;
@@ -116,7 +116,7 @@ static void draw(const GLint* vp){
     std::wstring id=title+L"\n";for(auto& it:list){id+=it.key;id+=L'|';id+=it.label;id+=L';';}
     if(id!=shown||!tex)build(title,list,id);
     if(!tex||shown!=id)return;
-    int ww=std::min(vp[2]*52/100,int(vp[3]*.95f)),hh=ww*H/W;
+    int ww=std::min(vp[2]*52/100,int(vp[3]*.95f)),hh=ww*TH/TW;
     glViewport(vp[0]+(vp[2]-ww)/2,vp[1]+vp[3]/60,ww,hh);
     glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
     glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,tex);

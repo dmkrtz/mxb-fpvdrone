@@ -1,9 +1,8 @@
-// MXB FPV Drone: free-flight / lock / follower camera for MX Bikes.
-// Standalone plugin. The game renders the main pass from the drone through a
-// code hook on its view setup (camhook.h); this plugin only adds input, the HUD
-// and a simple drone shadow.
+// MXB FPV Drone loader (mxb_fpvdrone.dlo). Resident part: plugin interface,
+// race data, GL import hooks, the camera code hook and controller routing.
+// The drone itself lives in mxb_fpvdrone/fpvdrone_core.dll and is reloaded
+// while the game runs whenever that file changes.
 #include <windows.h>
-#include <psapi.h>
 #include <gl/GL.h>
 #include <filesystem>
 #include <algorithm>
@@ -16,19 +15,23 @@
 #include <string>
 namespace fs=std::filesystem;
 #define API extern "C" __declspec(dllexport)
-static const char* VERSION="0.1.0";
+static const char* VERSION="0.2.0";
 static fs::path root;   // plugins\mxb_fpvdrone
 namespace fx {
-static void note(const char* format,...){
-    static std::mutex m;std::lock_guard lock(m);
+static std::mutex logLock;
+static void write(const char* text){
+    std::lock_guard lock(logLock);
     if(root.empty())return;
-    FILE* f=_wfopen((root/L"fpvdrone.log").c_str(),L"a");if(!f)return;
-    va_list a;va_start(a,format);vfprintf(f,format,a);va_end(a);fclose(f);
+    if(FILE* f=_wfopen((root/L"fpvdrone.log").c_str(),L"a")){fputs(text,f);fclose(f);}
+}
+static void note(const char* format,...){
+    char b[1024];va_list a;va_start(a,format);vsnprintf(b,sizeof b,format,a);va_end(a);write(b);
 }
 }
-#include "drone.h"
-#include "hud.h"
-#include "shadow.h"
+#include "core_api.h"
+#include "race_host.h"
+#include "camhook.h"
+namespace pad { int route(int enable); }
 
 // ---- GL imports of the game executable ----------------------------------
 using Swap=BOOL(WINAPI*)(HDC);
@@ -40,83 +43,77 @@ static GLenum mode=GL_MODELVIEW;
 static std::atomic<bool> live;
 static float aspect=16.f/9;
 static bool frameProj,frameSun;
+static Frame3D frame3d;
+static Persist persist;
+static const Core* core;
 
+static bool want(){return live&&core&&core->enabled();}
 static void WINAPI onMatrixMode(GLenum m){mode=m;matrixMode(m);}
 static void WINAPI onLoadMatrix(const GLfloat* m){
     loadMatrix(m);
     // First perspective projection of the frame with the screen aspect = main pass.
-    if(live&&drone::enabled&&!frameProj&&mode==GL_PROJECTION&&m&&m[11]==-1&&m[15]==0&&m[0]!=0&&fabsf(m[5]/m[0]-aspect)<.05f){
-        memcpy(shadow::proj,m,sizeof shadow::proj);shadow::haveProj=frameProj=true;
+    if(!frameProj&&mode==GL_PROJECTION&&m&&m[11]==-1&&m[15]==0&&m[0]!=0&&fabsf(m[5]/m[0]-aspect)<.05f&&want()){
+        memcpy(frame3d.proj,m,sizeof frame3d.proj);frame3d.haveProj=frameProj=true;
     }
 }
 static void WINAPI onLightfv(GLenum light,GLenum name,const GLfloat* p){
     lightfv(light,name,p);
-    if(live&&drone::enabled&&!frameSun&&light==GL_LIGHT0&&name==GL_POSITION&&p&&p[3]==0){
+    if(!frameSun&&light==GL_LIGHT0&&name==GL_POSITION&&p&&p[3]==0&&want()){
         float v[16];glGetFloatv(GL_MODELVIEW_MATRIX,v);
         float w[3];for(int c=0;c<3;c++)w[c]=v[c*4]*p[0]+v[c*4+1]*p[1]+v[c*4+2]*p[2];
         float l=sqrtf(w[0]*w[0]+w[1]*w[1]+w[2]*w[2]);
-        if(l>1e-4f&&std::isfinite(l)){for(int c=0;c<3;c++)shadow::sun[c]=w[c]/l;shadow::haveSun=frameSun=true;}
+        if(l>1e-4f&&std::isfinite(l)){for(int c=0;c<3;c++)frame3d.sun[c]=w[c]/l;frame3d.haveSun=frameSun=true;}
     }
 }
 
-// Another graphics plugin that replaces shadows (ray traced or shadow mapped)?
-static void checkBlocked(){
-    static ULONGLONG next;auto now=GetTickCount64();if(now<next)return;next=now+3000;
-    bool b=false;
-    if(auto g=GetModuleHandleW(L"mxb_graphics.dlo"))
-        if(auto rt=(int(*)())GetProcAddress(g,"MXBGRtActive"))b=rt()!=0;
-    HMODULE mods[512];DWORD bytes=0;
-    if(!b&&EnumProcessModules(GetCurrentProcess(),mods,sizeof mods,&bytes)){
-        for(DWORD i=0;i<bytes/sizeof(HMODULE)&&!b;i++){
-            wchar_t n[MAX_PATH];if(!GetModuleBaseNameW(GetCurrentProcess(),mods[i],n,MAX_PATH))continue;
-            _wcslwr_s(n);if(wcsstr(n,L"overhaul")||wcsstr(n,L"dirtworks"))b=true;
-        }
-    }
-    if(!b){
-        // Graphics Overhaul writes its log at startup of this game process.
-        FILETIME created,x1,x2,x3;WIN32_FILE_ATTRIBUTE_DATA a;
-        if(GetProcessTimes(GetCurrentProcess(),&created,&x1,&x2,&x3)&&
-           GetFileAttributesExW((root.parent_path()/L"overhaul"/L"overhaul.log").c_str(),GetFileExInfoStandard,&a))
-            b=CompareFileTime(&a.ftLastWriteTime,&created)>0;
-    }
-    if(b!=shadow::blocked)fx::note("simple shadow %s\n",b?"off (graphics plugin with own shadows)":"on");
-    shadow::blocked=b;
+// ---- Core loading / hot reload -------------------------------------------
+static HMODULE coreModule;
+static fs::file_time_type coreStamp;
+static unsigned generation;
+static const Host host={
+    CORE_ABI,nullptr,fx::write,readRace,riderName,pad::route,camhook::install,camhook::remove,
+    &camhook::cam,&frame3d,&persist
+};
+static Host hostCopy;
+static void unloadCore(bool keepFlying){
+    if(!core)return;
+    try{if(keepFlying)core->detach();else core->shutdown();}catch(...){}
+    core=nullptr;
+    FreeLibrary(coreModule);coreModule=nullptr;
 }
-
-using UseProgram=void(APIENTRY*)(GLuint);using BindFb=void(APIENTRY*)(GLenum,GLuint);
-using ActiveTex=void(APIENTRY*)(GLenum);using BindSampler=void(APIENTRY*)(GLuint,GLuint);
-static void overlay(HDC dc){
-    static UseProgram useProgram=(UseProgram)wglGetProcAddress("glUseProgram");
-    static BindFb bindFb=(BindFb)wglGetProcAddress("glBindFramebuffer");
-    static ActiveTex activeTex=(ActiveTex)wglGetProcAddress("glActiveTexture");
-    static BindSampler bindSampler=(BindSampler)wglGetProcAddress("glBindSampler");
-    if(!useProgram||!bindFb||!activeTex)return;
-    RECT rc{};if(!GetClientRect(WindowFromDC(dc),&rc)||rc.right<=0||rc.bottom<=0)return;
-    GLint vp[4]={0,0,rc.right,rc.bottom};
-    GLint prog=0,fb=0,tex=0,sampler=0,unit=0;
-    glGetIntegerv(0x8B8D,&prog);glGetIntegerv(0x8CA6,&fb);glGetIntegerv(0x84E0,&unit);
-    activeTex(0x84C0);glGetIntegerv(GL_TEXTURE_BINDING_2D,&tex);if(bindSampler)glGetIntegerv(0x8919,&sampler);
-    glPushAttrib(GL_ALL_ATTRIB_BITS);
-    glMatrixMode(GL_PROJECTION);glPushMatrix();glMatrixMode(GL_MODELVIEW);glPushMatrix();
-    useProgram(0);bindFb(0x8D40,0);if(bindSampler)bindSampler(0,0);
-    glViewport(0,0,rc.right,rc.bottom);
-    glDisable(GL_LIGHTING);glDisable(GL_FOG);glDisable(GL_ALPHA_TEST);glDisable(GL_CULL_FACE);
-    glDisable(GL_STENCIL_TEST);glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDisable(GL_TEXTURE_2D);
-    glDepthMask(0);glColorMask(1,1,1,0);glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
-    glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-    try{shadow::draw();}catch(...){}
-    if(!drone::hideHud)try{hud::draw(vp);}catch(...){}
-    glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();
-    glPopAttrib();
-    glBindTexture(GL_TEXTURE_2D,tex);if(bindSampler)bindSampler(0,sampler);activeTex(unit);
-    bindFb(0x8D40,fb);useProgram(prog);
+static void loadCore(){
+    std::error_code ec;
+    auto source=root/L"fpvdrone_core.dll";
+    auto stamp=fs::last_write_time(source,ec);
+    if(ec||(core&&stamp==coreStamp))return;
+    // Load a private copy so the build can overwrite the original at any time.
+    auto copy=root/(L"core-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(++generation)+L".dll");
+    if(!CopyFileW(source.c_str(),copy.c_str(),FALSE))return;
+    auto module=LoadLibraryW(copy.c_str());
+    auto get=module?(GetCoreFn)GetProcAddress(module,"GetCore"):nullptr;
+    const Core* next=get?get(&hostCopy):nullptr;
+    if(!next||next->abi!=CORE_ABI){
+        fx::note("core %d rejected (abi %u)\n",generation,next?next->abi:0);
+        if(module)FreeLibrary(module);
+        coreStamp=stamp;return;
+    }
+    bool reload=core!=nullptr;
+    unloadCore(true);
+    core=next;coreModule=module;coreStamp=stamp;
+    fx::note("core %d %s\n",generation,reload?"reloaded":"loaded");
+    // Old private copies of earlier sessions/generations.
+    for(auto& e:fs::directory_iterator(root,ec)){
+        auto n=e.path().filename().wstring();
+        if(n.rfind(L"core-",0)==0&&e.path()!=copy)fs::remove(e.path(),ec);
+    }
 }
 static BOOL WINAPI onSwap(HDC dc){
     if(live){
         try{
+            static ULONGLONG next;auto now=GetTickCount64();
+            if(now>=next){next=now+1000;loadCore();}
             RECT rc{};if(GetClientRect(WindowFromDC(dc),&rc)&&rc.bottom>0)aspect=float(rc.right)/rc.bottom;
-            drone::frame(dc);
-            if(drone::enabled){checkBlocked();overlay(dc);}
+            if(core)core->frame(dc);
         }catch(...){}
         frameProj=frameSun=false;
     }
@@ -177,16 +174,19 @@ API int Startup(char*){
         root=fs::path(path).parent_path()/L"mxb_fpvdrone";
         std::error_code ec;fs::create_directories(root,ec);
         if(auto f=_wfopen((root/L"fpvdrone.log").c_str(),L"w"))fclose(f);
-        ground::lineHeight=chase::lineHeight;
+        static std::wstring rootText=root.wstring();
+        hostCopy=host;hostCopy.root=rootText.c_str();
+        persist.savedMode=-1;
         bool ok=attach();
-        fx::note("MXB FPV Drone %s hooks=%d\n",VERSION,int(ok));
+        fx::note("MXB FPV Drone loader %s hooks=%d\n",VERSION,int(ok));
         live=ok;
     }catch(...){}
     return 3;    // 10 Hz telemetry: local rider position when no race feed
 }
 API void Shutdown(){
     if(!live.exchange(false))return;
-    drone::shutdown();
+    unloadCore(false);
+    camhook::remove();
     for(auto& i:imports)if(i.slot)replace(i.slot,i.hook,*i.original);
 }
 API void EventInit(void*,int){}

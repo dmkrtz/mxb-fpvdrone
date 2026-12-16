@@ -2,7 +2,6 @@
 #include <vector>
 #pragma once
 #include "race_feed.h"
-#include "race_host.h"
 namespace chase {
 static race::Segment line[8192];
 static race::Frame frame;
@@ -10,14 +9,14 @@ static unsigned revision=~0u;
 static void buildPath();
 static void reset();
 static void sample(){
-    if(!::readRace(&frame,line,revision,8192)){frame.count=0;return;}
+    if(!H->readRace(&frame,line,revision,8192)){frame.count=0;return;}
     {static unsigned long long learned;
      if(frame.stamp!=learned){learned=frame.stamp;
         for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];
             if(std::isfinite(r.x)&&std::isfinite(r.y)&&std::isfinite(r.z)&&fabsf(r.x)<20000&&fabsf(r.z)<20000)ground::learn(r.x,r.y,r.z);}}}
     static int last=-1;
     if(revision!=frame.revision||last!=frame.count){
-        if(revision!=frame.revision){reset();buildPath();}
+        if(revision!=frame.revision){reset();buildPath();ground::seen.clear();}
         revision=frame.revision;last=frame.count;
         auto& r=frame.riders[0];
         fx::note("race feed n=%d segments=%d id=%d xyz=%.2f %.2f %.2f yaw=%.2f progress=%.5f\n",last,frame.segments,r.id,r.x,r.y,r.z,r.yaw,r.progress);

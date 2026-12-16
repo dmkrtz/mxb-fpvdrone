@@ -3,10 +3,8 @@
 #include "spatial.h"
 #include "ground.h"
 #include "chase.h"
-#include "camhook.h"
 // Free flight, lock and follower. The game renders the main pass from the drone
 // through camhook; this file only moves the drone and builds its camera matrix.
-namespace pad { int route(int enable); }
 namespace drone {
 static float lens[16];
 static bool enabled,init,hideHud;
@@ -23,22 +21,20 @@ static float axis(SHORT value){
 }
 static float trigger(BYTE value){return std::max(0.f,(int(value)-12)/243.f);}
 static void toggle(bool on){
-    int polls=pad::route(on);
+    int polls=H->padRoute(on);
     if(on && polls<0){fx::note("drone disabled: XInput routing unavailable\n");return;}
     // Camera mode exe+0x3df798: 0 static onboard, 1 helmet, 2 external.
     // Onboard modes skip body, helmet, swingarm, chain and rear wheel, so force external.
-    {static int savedMode=-1;auto mode=(int*)((BYTE*)GetModuleHandleW(nullptr)+0x3df798);
+    {int& savedMode=H->persist->savedMode;auto mode=(int*)((BYTE*)GetModuleHandleW(nullptr)+0x3df798);
      if(on&&savedMode<0&&*mode>=0&&*mode<=2){savedMode=*mode;*mode=2;fx::note("drone camera mode %d -> 2\n",savedMode);}
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
-    if(!on){spatial::restore();camhook::remove();}
-    else if(camhook::install()){camhook::overrideOn=false;camhook::gameValid=false;}
-    else {pad::route(0);fx::note("drone disabled: camera hook unavailable\n");return;}
+    if(!on){spatial::restore();H->camRemove();}
+    else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
     chase::reset();enabled=on;init=false;bank=0;memset(velocity,0,sizeof velocity);
     fx::note("drone on=%d suppressed=%d\n",int(on),polls);
 }
 static void shutdown(){
     if(enabled)toggle(false);
-    camhook::remove();
     if(input)FreeLibrary(input);
 }
 static void controls(HDC dc,bool track){
@@ -99,12 +95,12 @@ static void frame(HDC dc){
     chase::sample();
     controls(dc,chase::frame.count>0);
     if(!enabled)return;
-    if(!camhook::installed){toggle(false);return;}
+    if(!H->camera->installed){toggle(false);return;}
     {GLint vp[4];glGetIntegerv(GL_VIEWPORT,vp);memset(lens,0,sizeof lens);
      lens[5]=1.73f;lens[0]=vp[2]>0?lens[5]*vp[3]/vp[2]:lens[5];lens[11]=-1;}
     if(!init){
-        if(!camhook::gameValid)return;
-        auto W=camhook::gameWorld;
+        if(!H->camera->gameValid)return;
+        auto W=H->camera->game;
         eye[0]=W[3];eye[1]=W[7]+2.5f;eye[2]=W[11];
         heading=atan2f(W[2],W[10]);pitch=asinf(std::clamp(W[6],-1.f,1.f));
         if(!(std::isfinite(eye[0])&&std::isfinite(eye[1])&&std::isfinite(eye[2])&&std::isfinite(heading)&&std::isfinite(pitch)))return;
@@ -124,9 +120,9 @@ static void frame(HDC dc){
         camera[i*4+2]=z[i];
         for(int j=0;j<3;j++)camera[12+j]-=camera[i*4+j]*eye[i];
     }
-    auto& w=camhook::world;
+    auto& w=H->camera->world;
     for(int r=0;r<3;r++){for(int c2=0;c2<3;c2++)w[r*4+c2]=camera[r*4+c2];w[r*4+3]=eye[r];}
-    w[12]=w[13]=w[14]=0;w[15]=1;camhook::overrideOn=true;
+    w[12]=w[13]=w[14]=0;w[15]=1;H->camera->override_=true;
     spatial::fly(eye,camera,velocity);
 }
 }
