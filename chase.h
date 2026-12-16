@@ -217,10 +217,22 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     if(mode==2){
         V base=pace>1.5f?speed.flat().unit():dir(bearing);
         V path=useLine&&rider?course(*rider,base,gap):base;
-        bearing+=std::clamp(wrap(atan2f(path.x,path.z)-bearing)*(1-expf(-4*dt)),-2.8f*dt,2.8f*dt);
+        // Like a real FPV pilot (MXGP reference): the drone keeps its momentum into a
+        // corner instead of copying the rider's line. Its bearing turns later and
+        // slower than the rider, so in a corner it swings wide to the OUTSIDE and
+        // sees the rider from the side, yawing to keep him in frame; out of the
+        // corner it falls back in behind him.
+        float riderHead=atan2f(path.x,path.z);
+        static float lastHead,yawRate;
+        float dh=wrap(riderHead-lastHead);lastHead=riderHead;
+        if(dt>0&&fabsf(dh)<1.f)yawRate+=(dh/dt-yawRate)*(1-expf(-3*dt));
+        bearing+=std::clamp(wrap(riderHead-bearing)*(1-expf(-1.8f*dt)),-1.4f*dt,1.4f*dt);
         V back=dir(bearing);
         V right{back.z,0,-back.x};
-        V goal=p-back*gap+right*offSide;
+        // dF/db points to the inside of the turn for a positive yaw rate: go the other way.
+        V inside{cosf(riderHead),0,-sinf(riderHead)};
+        float wide=std::clamp(yawRate*std::min(pace,20.f)*.12f,-3.5f,3.5f);
+        V goal=p-back*gap+right*offSide-inside*wide;
         // Standing rider: slowly orbit around him.
         idleT=pace<1.5f?idleT+dt:0;
         if(idleT>1.5f){
