@@ -67,12 +67,15 @@ static void tick(){
 }
 // MXB-UI 1.1.13+ (API 3): its interface switch hides menus, pause, replay bar and
 // the riding HUD while the drone flies. Only undone if we were the one hiding it.
-static bool weHid;
-inline bool uiSwitch(){return ui&&ui->version>=3&&ui->SetUiHidden;}
+// Hide the MXB-UI interface while the drone flies, show it again when it ends.
+// The interface always comes back on exit - also after a core reload in flight,
+// when this module no longer knows who hid it. Only if it was already hidden
+// when the drone was switched on (by the user) it stays hidden.
+static int before=-1;   // -1 unknown, 0 visible, 1 hidden before the drone
 static void hideUi(bool on){
     if(!uiSwitch())return;
-    if(on){if(!ui->GetUiHidden()){ui->SetUiHidden(handle>0?handle:0,1);weHid=true;fx::note("MXB-UI interface hidden\n");}}
-    else if(weHid){if(ui->GetUiHidden())ui->SetUiHidden(handle>0?handle:0,0);weHid=false;fx::note("MXB-UI interface shown\n");}
+    if(on){before=ui->GetUiHidden()?1:0;if(!before){ui->SetUiHidden(handle>0?handle:0,1);fx::note("MXB-UI interface hidden\n");}}
+    else{if(before!=1&&ui->GetUiHidden()){ui->SetUiHidden(handle>0?handle:0,0);fx::note("MXB-UI interface shown\n");}before=-1;}
 }
 static void shutdown(){hideUi(false);if(ui&&handle>0)ui->Unregister(handle);ui=nullptr;handle=0;}
 }
