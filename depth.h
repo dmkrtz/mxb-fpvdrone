@@ -9,6 +9,7 @@
 #include <cmath>
 #include <algorithm>
 #include <unordered_map>
+#include <vector>
 namespace zbuf {
 static std::unordered_map<long long,float> surf;
 static int samples,hits;
@@ -45,13 +46,15 @@ static void sample(const float* view,const float* proj,int w,int h,const float* 
     float vp[16];
     for(int c=0;c<4;c++)for(int r=0;r<4;r++){float s=0;for(int k=0;k<4;k++)s+=proj[k*4+r]*view[c*4+k];vp[c*4+r]=s;}
     float iv[16];if(!inv4(vp,iv))return;
-    const int GX=16,GY=10;samples=hits=0;static int phase;phase=(phase+1)&3;
-    for(int gy=0;gy<GY;gy++)for(int gx=0;gx<GX;gx++){
-        if(((gy*GX+gx)&3)!=phase&&!(gx==GX/2&&(gy==0||gy==GY/2||gy==GY-1)))continue;   // 1/4 per frame: readbacks stall the GPU
-        // lower 80 % of the screen: the HUD bar and the sky give nothing
-        float u=(gx+.5f)/GX,v=.08f+.72f*(gy+.5f)/GY;
-        int px=int(u*w),py=int(v*h);
-        float z=1;glReadPixels(px,py,1,1,GL_DEPTH_COMPONENT,GL_FLOAT,&z);samples++;
+    // One readback per frame (each glReadPixels waits for the GPU): a single
+    // screen row, the rows taken in turn.
+    const int GX=16,GY=10;samples=hits=0;static int phase;phase=(phase+1)%GY;
+    static std::vector<float> row;row.resize(size_t(w));
+    int gy=phase;float v=.08f+.72f*(gy+.5f)/GY;int py=int(v*h);
+    glReadPixels(0,py,w,1,GL_DEPTH_COMPONENT,GL_FLOAT,row.data());
+    for(int gx=0;gx<GX;gx++){
+        float u=(gx+.5f)/GX;int px=std::min(w-1,int(u*w));
+        float z=row[px];samples++;
         if(!(z>0&&z<.99999f))continue;
         float n[4]={u*2-1,v*2-1,z*2-1,1},p[4]={};
         for(int r=0;r<4;r++)for(int k=0;k<4;k++)p[r]+=iv[k*4+r]*n[k];
