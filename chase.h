@@ -170,11 +170,32 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         accel+=(std::clamp((speed.flat().len()-before)/t,-12.f,12.f)-accel)*(1-expf(-5*t));
         stamp=frame.stamp;prev=p;
     }
-    // Dead-reckon with the filtered speed, then pull gently towards the reported
-    // position. Large gaps (reset, teleport) snap instead of sliding.
-    aim=aim+speed*dt;
-    if((p-aim).len()>6)aim=p;
-    else aim=aim+(p-aim)*(1-expf(-8.f*dt));
+    // Positions arrive in steps (network / plugin callback rate) and with uneven
+    // timing. Keep a short history stamped with a precise local clock and play it
+    // back 100 ms late, interpolated, like the game does for remote riders; then
+    // extrapolate the delay away with the filtered speed.
+    {
+        static struct{double t;V p;}hist[32];static int n;static int lastId=-1;
+        LARGE_INTEGER q,f;QueryPerformanceCounter(&q);QueryPerformanceFrequency(&f);
+        double now=double(q.QuadPart)/double(f.QuadPart);
+        if(lastId!=id){n=0;lastId=id;}
+        if(!n||(hist[n-1].p-p).len()>1e-4f){
+            if(n&&(hist[n-1].p-p).len()>6)n=0;             // teleport / reset
+            if(n==32){memmove(hist,hist+1,sizeof hist[0]*31);n=31;}
+            hist[n++]={now,p};
+        }
+        const double delay=.1;double t=now-delay;
+        V at=hist[n-1].p;
+        if(n>=2&&t<=hist[n-1].t){
+            int i=n-2;while(i>0&&hist[i].t>t)--i;
+            double a=hist[i].t,b=hist[i+1].t;
+            float u=b>a?float(std::clamp((t-a)/(b-a),0.0,1.0)):1.f;
+            at=hist[i].p+(hist[i+1].p-hist[i].p)*u;
+        }
+        V target=at+speed*float(delay);
+        if((target-aim).len()>6)aim=target;
+        else aim=aim+(target-aim)*(1-expf(-20.f*dt));   // only removes residual steps
+    }
     p=aim;
     float pace=speed.flat().len();
     float gap=std::clamp(3.4f+.12f*pace,3.f,8.f)*(mode==2?offFar:1.f);

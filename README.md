@@ -8,7 +8,7 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 
 | Pad | Keyboard | Action |
 |---|---|---|
-| F6 | F6 | Drone on/off (Esc also exits); in replays it also hides the replay overlay |
+| F6 / Options | F6 | Drone on/off (Options exits) (Esc also exits); in replays it also hides the replay overlay |
 | | H | Hide / show the drone HUD |
 | LS / RS | W A S D / arrows | Move / look |
 | LT / RT | Q / E | Down / up |

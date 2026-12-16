@@ -78,6 +78,8 @@ static void controls(HDC dc,bool track){
     if(!focused)state={};
     {static bool heldSpace;bool sp=kb&&down('H');if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
     const auto& g=state.Gamepad;
+    {static bool heldStart=true;bool st=g.wButtons&XINPUT_GAMEPAD_START;
+     if(st&&!heldStart){heldStart=st;toggle(false);return;}heldStart=st;}   // Options/Menu = F6
     float climb=trigger(g.bRightTrigger)-trigger(g.bLeftTrigger)+(!kb?0:down('E')-down('Q'));
     float turn=axis(g.sThumbRX)+(!kb?0:down(VK_RIGHT)-down(VK_LEFT));
     float forward=axis(g.sThumbLY)+(!kb?0:down('W')-down('S'));
