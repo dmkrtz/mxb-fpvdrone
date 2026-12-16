@@ -29,6 +29,22 @@ static void disc(float cx,float cy,float cz,float r,const float* c,float a){
     glBegin(GL_TRIANGLE_FAN);col(c,1,a*.6f);vtx(cx,cy,cz);
     for(int i=0;i<=20;i++){float t=i*6.2831853f/20;col(c,1,a);vtx(cx+r*cosf(t),cy,cz+r*sinf(t));}glEnd();
 }
+// Prop guard (duct): a hollow ring with outer and inner wall and a flat rim on top.
+static void duct(float cx,float cy,float cz,float r0,float r1,float h,const float* c,const float* rim){
+    const int N=24;
+    glBegin(GL_QUAD_STRIP);
+    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),z=sinf(t);col(c,.72f+.25f*x);vtx(cx+r1*x,cy,cz+r1*z);vtx(cx+r1*x,cy+h,cz+r1*z);}
+    glEnd();
+    glBegin(GL_QUAD_STRIP);
+    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),z=sinf(t);col(c,.55f-.2f*x);vtx(cx+r0*x,cy,cz+r0*z);vtx(cx+r0*x,cy+h,cz+r0*z);}
+    glEnd();
+    glBegin(GL_QUAD_STRIP);col(rim,1);
+    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),z=sinf(t);vtx(cx+r0*x,cy+h,cz+r0*z);vtx(cx+r1*x,cy+h,cz+r1*z);}
+    glEnd();
+    glBegin(GL_QUAD_STRIP);col(c,.45f);
+    for(int i=0;i<=N;i++){float t=i*6.2831853f/N,x=cosf(t),z=sinf(t);vtx(cx+r0*x,cy,cz+r0*z);vtx(cx+r1*x,cy,cz+r1*z);}
+    glEnd();
+}
 // Bar between two points in the body plane (arms of the X frame).
 static void bar(float x0,float z0,float x1,float z1,float w,float y,float t,const float* c){
     float dx=x1-x0,dz=z1-z0,L=hypotf(dx,dz);if(L<1e-5f)return;float nx=-dz/L*w,nz=dx/L*w;
@@ -53,26 +69,39 @@ static void draw(){
     glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);
     glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);
-    static const float carbon[]={.10f,.10f,.11f},motor[]={.55f,.56f,.6f},batt[]={.95f,.55f,.08f},camc[]={.2f,.2f,.22f},lens[]={.05f,.2f,.5f},
-                       led[]={1,.08f,.05f},strap[]={.85f,.85f,.85f},prop[]={.75f,.78f,.8f};
-    const float A=.085f;   // motor offset (x and z)
-    for(int i=0;i<4;i++){float x=i&1?A:-A,z=i&2?A:-A;bar(0,0,x,z,.011f,-.004f,.008f,carbon);}
-    box(0,.012f,0,.022f,.012f,.075f,carbon);              // body stack
-    box(0,.040f,-.012f,.019f,.014f,.045f,batt);           // battery on top
-    box(0,.040f,-.012f,.0205f,.0145f,.006f,strap);        // battery strap
-    box(0,.020f,.085f,.016f,.016f,.012f,camc);            // camera pod, nose
-    box(0,.022f,.099f,.008f,.008f,.003f,lens);
-    box(0,.012f,-.080f,.016f,.004f,.003f,led);            // tail LED
-    {float y0=.024f,y1=.075f,z=-.070f;glBegin(GL_LINES);col(carbon,1);vtx(0,y0,z);vtx(0,y1,z-.01f);glEnd();}   // antenna
-    for(int i=0;i<4;i++){float x=i&1?A:-A,z=i&2?A:-A;cyl(x,.004f,z,.013f,.016f,motor);}
+    // Broadcast cinewhoop: four white prop guards, slim grey body, battery slung
+    // underneath, an action camera on a tilted mount at the nose, two antennas and a
+    // red tally light at the tail.
+    static const float carbon[]={.12f,.12f,.13f},motor[]={.30f,.31f,.34f},shell[]={.90f,.91f,.93f},rim[]={.16f,.17f,.19f},body[]={.78f,.79f,.82f},
+                       batt[]={.17f,.17f,.19f},camc[]={.13f,.13f,.15f},lens[]={.06f,.16f,.34f},glass[]={.45f,.62f,.85f},
+                       tally[]={1,.07f,.05f},accent[]={.05f,.42f,.95f},prop[]={.80f,.83f,.86f};
+    const float A=.078f,RI=.064f,RO=.072f;   // motor offset (x and z), guard radii
+    for(int i=0;i<4;i++){float x=i&1?A:-A,z=i&2?A:-A;bar(0,0,x,z,.008f,0,.006f,carbon);}
+    for(int i=0;i<4;i++){float x=i&1?A:-A,z=i&2?A:-A;
+        duct(x,.002f,z,RI,RO,.030f,shell,rim);
+        // three struts from the motor to the guard
+        for(int k=0;k<3;k++){float t=k*2.0944f+.5f;bar(x,z,x+RI*cosf(t),z+RI*sinf(t),.003f,.003f,.004f,carbon);}
+        cyl(x,.004f,z,.012f,.015f,motor);}
+    box(0,.016f,-.004f,.024f,.010f,.062f,body);            // body shell
+    box(0,.0265f,-.004f,.010f,.0008f,.055f,accent);         // colour stripe along the top
+    box(0,-.012f,-.006f,.019f,.012f,.040f,batt);           // battery underneath
+    box(0,.030f,.050f,.012f,.006f,.010f,carbon);           // camera mount
+    box(0,.052f,.062f,.024f,.017f,.013f,camc);             // action camera
+    box(-.008f,.055f,.0765f,.011f,.011f,.002f,lens);       // lens surround
+    box(-.008f,.055f,.079f,.007f,.007f,.001f,glass);       // glass
+    box(.015f,.063f,.0755f,.003f,.003f,.0008f,tally);      // record light on the camera
+    box(0,.029f,-.062f,.010f,.004f,.004f,tally);           // tally light, tail
+    glBegin(GL_LINES);col(carbon,1);                       // two antennas, V at the tail
+    vtx(-.010f,.026f,-.060f);vtx(-.030f,.075f,-.085f);vtx(.010f,.026f,-.060f);vtx(.030f,.075f,-.085f);glEnd();
+    box(-.030f,.077f,-.086f,.003f,.004f,.003f,carbon);box(.030f,.077f,-.086f,.003f,.004f,.003f,carbon);
     // Spinning props: translucent discs with two blurred blades.
     glEnable(GL_BLEND);glDepthMask(GL_FALSE);
     static float spin;spin+=.9f;
     for(int i=0;i<4;i++){float x=i&1?A:-A,z=i&2?A:-A;
-        disc(x,.023f,z,.064f,prop,.16f);
+        disc(x,.021f,z,.060f,prop,.14f);
         float t=spin*(i==0||i==3?1.f:-1.f)+i;
         glBegin(GL_TRIANGLES);col(prop,1,.30f);
-        for(int k=0;k<2;k++){float u=t+k*3.14159f;vtx(x,.0235f,z);vtx(x+.064f*cosf(u-.22f),.0235f,z+.064f*sinf(u-.22f));vtx(x+.064f*cosf(u+.22f),.0235f,z+.064f*sinf(u+.22f));}
+        for(int k=0;k<2;k++){float u=t+k*3.14159f;vtx(x,.0215f,z);vtx(x+.060f*cosf(u-.22f),.0215f,z+.060f*sinf(u-.22f));vtx(x+.060f*cosf(u+.22f),.0215f,z+.060f*sinf(u+.22f));}
         glEnd();}
     glDepthMask(GL_TRUE);glDisable(GL_DEPTH_TEST);
 }
