@@ -267,7 +267,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // A jump coming up: hang back a little and climb, so the whole flight
         // stays in frame instead of chasing him through the air.
         jumpAhead+=(((ahead>riderGround+1.f)||air>0?1.f:0.f)-jumpAhead)*(1-expf(-3.f*dt));
-        float target=surface+std::max(1.f,1.6f+.03f*pace+offUp)+.85f*air+1.5f*jumpAhead;
+        float target=surface+std::max(1.f,1.1f+.015f*pace+offUp)+.5f*air+.8f*jumpAhead;
         if(air>0)target=std::max(target,p.y-1.2f);
         baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:4.f)*dt));
         goal.y=baseY;
