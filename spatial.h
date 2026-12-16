@@ -40,10 +40,14 @@ static void fly(const float* eye,const float* camera,const float* velocity){
         get=(Query)GetProcAddress(lib,"alGetListenerfv");
         context=(void*(*)())GetProcAddress(lib,"alcGetCurrentContext");
     }
-    if(!context||!set||!get||!context())return;
+    static ULONGLONG why;auto say=[&](const char* m){if(GetTickCount64()>why){why=GetTickCount64()+5000;fx::note("audio: %s\n",m);}};
+    if(!context||!set||!get){say("soft_oal not found");return;}
+    if(!context()){say("no current OpenAL context");return;}
     if(owner!=context()){owner=context();moving=owned=false;}
-    if(!defer||!commit||!queryFlag)return;
-    if(!moving&&queryFlag(0xC002))return;
+    if(!defer||!commit||!queryFlag){say("no deferred updates");return;}
+    // The game may hold its own batch open (replays do all the time): take over
+    // anyway - our pose goes out with the next commit.
+    if(!moving&&queryFlag(0xC002))say("game batch open - taking over");
     if(owned&&!queryFlag(0xC002)){owned=false;++interrupted;}
     if(!owned){defer();owned=true;}
     float pos[3];get(0x1004,pos);

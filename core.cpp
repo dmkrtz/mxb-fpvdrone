@@ -123,6 +123,9 @@ static void frame(HDC dc){
 static void frameInner(HDC dc){
     if(restorePending){chase::sample();restore();restorePending=false;}
     // The depth buffer now holds the frame drawn with last frame's drone camera.
+    if(drone::enabled){static ULONGLONG n3;if(GetTickCount64()>n3){n3=GetTickCount64()+3000;auto& g=H->camera->game;
+        fx::note("cams: drone %.3f %.3f %.3f game %.3f %.3f %.3f\n",drone::eye[0],drone::eye[1],drone::eye[2],g[3],g[7],g[11]);
+        for(int i=0;i<chase::frame.count&&i<6;i++){auto& r=chase::frame.riders[i];fx::note("rider %d %.4f %.4f %.4f\n",r.id,r.x,r.y,r.z);}}}
     if(drone::enabled){static ULONGLONG n2;if(GetTickCount64()>n2){n2=GetTickCount64()+5000;
         const float* p=H->frame3d->proj;fx::note("depth: proj=%d p0=%.3f p5=%.3f p10=%.4f p14=%.4f\n",H->frame3d->haveProj,p[0],p[5],p[10],p[14]);}}
     if(drone::enabled&&H->frame3d->haveProj){
