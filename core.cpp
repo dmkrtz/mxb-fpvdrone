@@ -80,7 +80,9 @@ static void overlay(HDC dc){
 }
 // State handed over across a reload.
 static bool restorePending;
+#include "hwwatch.h"
 static void detach(){
+    hwwatch::arm(false);if(hwwatch::veh){RemoveVectoredExceptionHandler(hwwatch::veh);hwwatch::veh=nullptr;}
     auto& p=*H->persist;
     p.valid=true;p.enabled=drone::enabled;p.hideHud=drone::hideHud;
     memcpy(p.eye,drone::eye,sizeof p.eye);p.heading=drone::heading;p.pitch=drone::pitch;p.bank=drone::bank;
@@ -113,6 +115,7 @@ static void frameInner(HDC dc);
 static void frame(HDC dc){
     LARGE_INTEGER a,b,f;QueryPerformanceCounter(&a);
     frameInner(dc);
+    hwwatch::tick();
     QueryPerformanceCounter(&b);QueryPerformanceFrequency(&f);
     static double spent,worst,since;static int n;
     double ms=double(b.QuadPart-a.QuadPart)*1000/f.QuadPart;spent+=ms;worst=std::max(worst,ms);n++;
