@@ -15,7 +15,7 @@
 #include <string>
 namespace fs=std::filesystem;
 #define API extern "C" __declspec(dllexport)
-static const char* VERSION="0.2.0";
+static const char* VERSION="0.3.0";
 static fs::path root;   // plugins\mxb_fpvdrone
 namespace fx {
 static std::mutex logLock;
@@ -46,6 +46,7 @@ static bool frameProj,frameSun;
 static Frame3D frame3d;
 static Persist persist;
 static const Core* core;
+static volatile int stage;
 
 static bool want(){return live&&core&&core->enabled();}
 static void WINAPI onMatrixMode(GLenum m){mode=m;matrixMode(m);}
@@ -72,7 +73,7 @@ static fs::file_time_type coreStamp;
 static unsigned generation;
 static const Host host={
     CORE_ABI,nullptr,fx::write,readRace,riderName,pad::route,camhook::install,camhook::remove,
-    &camhook::cam,&frame3d,&persist
+    &camhook::cam,&frame3d,&persist,&stage
 };
 static Host hostCopy;
 static void unloadCore(bool keepFlying){
@@ -189,11 +190,11 @@ API void Shutdown(){
     camhook::remove();
     for(auto& i:imports)if(i.slot)replace(i.slot,i.hook,*i.original);
 }
-API void EventInit(void*,int){}
-API void EventDeinit(){race::reset(true);}
+API void EventInit(void*,int){stage=1;}
+API void EventDeinit(){race::reset(true);stage=0;}
 API void RunInit(void*,int){}
-API void RunDeinit(){}
-API void RunStart(){}
-API void RunStop(){race::reset(false);}
+API void RunDeinit(){stage=1;}
+API void RunStart(){stage=2;}
+API void RunStop(){race::reset(false);stage=1;}
 API void RunLap(void*,int){}
 API void RunSplit(void*,int){}

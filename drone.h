@@ -20,6 +20,15 @@ static float axis(SHORT value){
     return copysignf(mag*(.35f+.65f*mag),x);
 }
 static float trigger(BYTE value){return std::max(0.f,(int(value)-12)/243.f);}
+// Replays / spectating: the game's replay overlay is hidden with Space; do that
+// for the player when the drone starts there, and bring it back on exit.
+static bool hidReplayUi;
+static void tapSpace(){
+    INPUT in[2]={};
+    for(auto& i:in){i.type=INPUT_KEYBOARD;i.ki.wVk=VK_SPACE;i.ki.wScan=0x39;i.ki.dwFlags=KEYEVENTF_SCANCODE;}
+    in[1].ki.dwFlags|=KEYEVENTF_KEYUP;
+    SendInput(2,in,sizeof(INPUT));
+}
 static void toggle(bool on){
     int polls=H->padRoute(on);
     if(on && polls<0){fx::note("drone disabled: XInput routing unavailable\n");return;}
@@ -30,6 +39,8 @@ static void toggle(bool on){
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
     if(!on){spatial::restore();H->camera->override_=false;}
     else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
+    if(on&&*H->stage!=2&&GetForegroundWindow()){tapSpace();hidReplayUi=true;fx::note("drone in replay/spectate: replay UI hidden\n");}
+    else if(!on&&hidReplayUi){tapSpace();hidReplayUi=false;}
     chase::reset();enabled=on;init=false;bank=0;memset(velocity,0,sizeof velocity);
     fx::note("drone on=%d suppressed=%d\n",int(on),polls);
 }
@@ -63,7 +74,7 @@ static void controls(HDC dc,bool track){
     // Without focus keep flying (follower keeps tracking), but ignore pad and keyboard.
     bool kb=focused;
     if(!focused)state={};
-    {static bool heldSpace;bool sp=kb&&down(VK_SPACE);if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
+    {static bool heldSpace;bool sp=kb&&down('H');if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
     const auto& g=state.Gamepad;
     float climb=trigger(g.bRightTrigger)-trigger(g.bLeftTrigger)+(!kb?0:down('E')-down('Q'));
     float turn=axis(g.sThumbRX)+(!kb?0:down(VK_RIGHT)-down(VK_LEFT));
