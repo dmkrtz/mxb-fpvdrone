@@ -47,7 +47,7 @@ static float stepDt=.016f;
 static void soft(float* pos,float* vel,float y){
     if(y<-1e8f||pos[1]>=y)return;
     float depth=y-pos[1];
-    vel[1]=std::max(vel[1],depth*10.f);
+    vel[1]=std::max(vel[1],std::min(depth*6.f,4.f));   // gentle: never a launch
     if(depth>.5f)pos[1]=y-.5f;
 }
 static void constrain(float* pos,float* vel){

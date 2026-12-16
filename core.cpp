@@ -155,6 +155,9 @@ static void frame(HDC dc){
         RECT rc{};
         if(bindFb&&GetClientRect(WindowFromDC(dc),&rc)){
             GLint fb=0;glGetIntegerv(0x8CA6,&fb);bindFb(0x8CA8,0);   // read from the default framebuffer
+            zbuf::nRiders=0;
+            for(int i=0;i<chase::frame.count&&zbuf::nRiders<64;i++){auto q=chase::point(chase::frame.riders[i]);
+                zbuf::riders[zbuf::nRiders][0]=q.x;zbuf::riders[zbuf::nRiders][1]=q.y;zbuf::riders[zbuf::nRiders][2]=q.z;zbuf::nRiders++;}
             zbuf::sample(drone::camera,H->frame3d->proj,rc.right,rc.bottom,drone::eye);
             bindFb(0x8CA8,fb);
             static ULONGLONG next;if(GetTickCount64()>next){next=GetTickCount64()+5000;

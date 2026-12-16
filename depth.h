@@ -12,6 +12,7 @@
 namespace zbuf {
 static std::unordered_map<long long,float> surf;
 static int samples,hits;
+static float riders[64][3];static int nRiders;
 static long long key(float x,float z){return (long long)(int(floorf(x))+1000000)*2000003+(int(floorf(z))+1000000);}
 static bool inv4(const float* m,float* o){
     float i[16];
@@ -58,7 +59,15 @@ static void sample(const float* view,const float* proj,int w,int h,const float* 
         if(!std::isfinite(y)||dx*dx+dy*dy+dz*dz>120*120)continue;   // far: too coarse
         // far above the eye: canopies / roofs seen from below, not a floor
         if(y>eye[1]+3.f)continue;
-        surf[key(x,zz)]=y;hits++;
+        // riders and bikes are drawn too: never take them for ground
+        bool rider=false;
+        for(int i=0;i<nRiders;i++){float ax=x-riders[i][0],az=zz-riders[i][2];if(ax*ax+az*az<3.f*3.f&&y>riders[i][1]-1.5f){rider=true;break;}}
+        if(rider)continue;
+        // lowest surface seen in the cell: a fence or tyre is hit at its face too,
+        // so its cell settles at its foot - only the terrain stays
+        auto k=key(x,zz);auto it=surf.find(k);
+        if(it==surf.end())surf[k]=y;else if(y<it->second)it->second=y;
+        hits++;
     }
 }
 // Highest known surface in the 1 m cell and its neighbours (the drone has a size).
