@@ -23,7 +23,7 @@ static std::vector<Hint> hints(){
      if(me)for(int i=0;i<F.count;i++){auto& r=F.riders[i];if(!chase::valid(r))continue;n++;if(chase::raceDist(r)>chase::raceDist(*me))pos++;}
      if(me&&n>1)who+=L"P"+std::to_wstring(pos+1)+L"/"+std::to_wstring(n)+L"  ";}
     who+=rider(chase::id);
-    if(chase::mode==2){wchar_t b[96];swprintf(b,96,L"   Curv %+.0f\u00b0 | Orbit %+.0f\u00b0 | Air %d%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE");who+=b;}if(chase::mode==2&&chase::blocked)who+=L" | WALL";
+    if(chase::mode==2){wchar_t b[96];swprintf(b,96,L"   Curv %+.0f\u00b0 | Orbit %+.0f/%+.0f\u00b0 | %.1f m | Air %d%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgWant*57.3f,chase::dbgDist,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE");who+=b;}if(chase::mode==2&&chase::blocked)who+=L" | WALL";
     if(chase::mode==1)return {{L"D-PAD",who},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"F6",L"Exit"}};
     return {{L"D-PAD",who},{L"A",L"Release"},{L"Y",L"Aim only"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
             {L"LS",L"Side/Dist"},{L"LT",L"Lower"},{L"RT",L"Higher"},{L"F6",L"Exit"}};

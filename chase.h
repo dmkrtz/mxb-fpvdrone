@@ -138,7 +138,7 @@ static float offSide,offUp,offFar=1;
 struct Laps{int n;float last;bool seen;};
 static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
-static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;static bool blocked;   // rider under the crosshair; d-pad request (-1/+1)
+static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng,idleSide,manualT;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;
@@ -276,7 +276,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         static float lastHead,yawRate;
         float dh=wrap(riderHead-lastHead);lastHead=riderHead;
         if(dt>0&&fabsf(dh)<1.f)yawRate+=(dh/dt-yawRate)*(1-expf(-3*dt));
-        bearing+=std::clamp(wrap(riderHead-bearing)*(1-expf(-1.6f*dt)),-1.4f*dt,1.4f*dt);
+        bearing+=std::clamp(wrap(riderHead-bearing)*(1-expf(-3.f*dt)),-2.09f*dt,2.09f*dt);   // rate 3/s, max 120 deg/s
         V back=dir(bearing);
         V right{back.z,0,-back.x};
         // dF/db points to the inside of the turn for a positive yaw rate: go the other way.
@@ -313,15 +313,33 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         {static const float X[]={10,20,30,40,50,60},Y[]={0,.15f,.35f,.65f,.9f,1};
          if(tA>=60)of=1;else for(int i=0;i<5;i++)if(tA>=X[i]&&tA<X[i+1])of=Y[i]+(Y[i+1]-Y[i])*(tA-X[i])/10.f;}
         float turnDir=(antTurn14>0?1.f:-1.f)*of;
-        float wantOrbit=-turnDir*tune::g("orbit")*.01745f;
+        // Very tight 180s: a smaller orbit (40 deg) - no room for a wide fly-by.
+        float maxOrbit=tune::g("orbit");
+        if(tA>120.f)maxOrbit=std::min(maxOrbit,maxOrbit+(40.f-maxOrbit)*std::clamp((tA-120.f)/50.f,0.f,1.f));
+        float wantOrbit=-turnDir*maxOrbit*.01745f;
+        // Change of side only after 0.30 s of a stable opposite corner.
+        {static float flipT;bool opposite=wantOrbit*orbitA<0&&fabsf(orbitA)>.05f&&fabsf(wantOrbit)>.05f;
+         flipT=opposite?flipT+dt:0;if(opposite&&flipT<.3f)wantOrbit=0;}
         if(jumpPrep>.01f){float side=orbitA!=0?(orbitA>0?1.f:-1.f):(turnDir>0?-1.f:1.f);
             wantOrbit=wantOrbit+(side*.96f-wantOrbit)*jumpPrep*(fabsf(turnDir)<.5f?1.f:0.f);}
         // Airborne (whip, scrub): the orbit is frozen - only the track decides it,
         // never the bike's rotation in the air.
         dbgAir=air;dbgOk=useLine&&rider?1:0;
-        if(air<=1.f)orbitA+=(wantOrbit-orbitA)*(1-expf(-dt/(fabsf(wantOrbit)>fabsf(orbitA)?.35f:.22f)));   // in soft, back quick
+        // Calm, predictable orbit: in 0.75 s / out 0.95 s, at most 55 deg/s and
+        // 110 deg/s^2 - no sudden change of perspective.
+        dbgWant=wantOrbit;
+        if(air<=1.f){float tau=fabsf(wantOrbit)>fabsf(orbitA)?.75f:.95f;
+            float wr=std::clamp((wantOrbit-orbitA)/tau*2.2f,-.96f,.96f);
+            orbitRate+=std::clamp(wr-orbitRate,-1.92f*dt,1.92f*dt);
+            orbitA+=orbitRate*dt;}
+        else orbitRate=0;
         float radius=g2+(4.5f*tune::g("dist")-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
         V goal=p+(back*(-cosf(orbitA))+right*sinf(orbitA))*radius+right*offSide;
+        // The real position angle (lagging bearing + orbit) never more than 75 deg
+        // off the line straight behind his direction of travel.
+        {V fw=dir(riderHead),rs{fw.z,0,-fw.x};V rel=goal-p;rel.y=0;float L=rel.len();
+         if(L>1e-3f){float a=atan2f(rel.x*rs.x+rel.z*rs.z,-(rel.x*fw.x+rel.z*fw.z));
+            if(fabsf(a)>1.309f){a=a>0?1.309f:-1.309f;goal=p+(fw*(-cosf(a))+rs*sinf(a))*L;}}}
         // Free line of sight first: if a drawn obstacle (catch fence, wall) stands
         // between the rider and the wanted spot, stay on his side of it - shorten
         // the distance instead of flying behind the fence.
@@ -387,7 +405,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
          float yr=fabsf(yawRate);yawAvg+=(yr-yawAvg)*(1-expf(-1.5f*dt));
          bool stop=paceAvg>8.f&&pace<.55f*paceAvg;          // lost speed suddenly
          bool spin=yr>1.8f&&yr>2.5f*yawAvg+.6f;             // turned far quicker than he was turning
-         if((stop||spin)&&crashT<=0&&v.flat().len()>6.f){
+         dbgCrash=stop||spin;
+         if(false&&(stop||spin)&&crashT<=0&&v.flat().len()>6.f){   // surprise overshoot off for this test
              crashT=stop&&pace<2.5f?1.6f:.9f;
              fx::note("chase: surprise (%s) - overshoot\n",stop?"stop":"spin");}}
         if(crashT>0){crashT-=dt;
@@ -426,6 +445,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             V rel=desired-lead;float lim=std::clamp(D*.9f,2.f,35.f);
             if(rel.len()>lim)desired=lead+rel*(lim/rel.len());
             if(D<2.f)switchT=0;}
+        {dbgDist=(pos-p).len();static float lt;lt+=dt;if(lt>.25f){lt=0;
+            fx::note("flw orbit=%+.0f want=%+.0f rate=%+.0f dist=%.1f curv=%+.0f air=%.1f crash=%d wall=%d\n",orbitA*57.3f,dbgWant*57.3f,orbitRate*57.3f,dbgDist,antTurn14*57.3f,air,dbgCrash?1:0,blocked?1:0);}}
         V force=((desired-v)*tune::g("accel")).cap(tune::g("accel")*5.7f);
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
@@ -436,7 +457,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         {V f=dir(heading),r{f.z,0,-f.x};
          float aLat=force.x*r.x+force.z*r.z,aFwd=force.x*f.x+force.z*f.z;
          float lean=atanf(pace*yawRate/9.81f);                 // the bike's lean into the turn
-         float roll=air>0?0.f:std::clamp(-lean*tune::g("bank"),-.314f,.314f);   // max 18 deg, level in the air
+         float roll=air>0?0.f:std::clamp(-lean*tune::g("bank"),-.209f,.209f);   // max 12 deg, level in the air
          bank+=(roll-bank)*(1-expf(-(fabsf(roll)<fabsf(bank)?2.5f:4.f)*dt));   // rights itself gently
          tilt+=(std::clamp(-.012f*aFwd,-.09f,.09f)-tilt)*(1-expf(-3.f*dt));}
     }
@@ -457,7 +478,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // Lead room in a corner orbit: aim up to 2.2 m ahead of him along his way,
     // so the camera looks into the corner and the rider sits on the far side.
     if(mode==2&&speed.flat().len()>2.f){float of=std::clamp(fabsf(orbitA)/std::max(.2f,tune::g("orbit")*.01745f),0.f,1.f);
-        look=look+speed.flat().unit()*(.8f*of);}                  // bike + 1.1 m (point() is 1 m up)
+        look=look+speed.flat().unit()*((.25f+.4f*std::clamp(speed.flat().len()/25.f,0.f,1.f))*of);}                  // bike + 1.1 m (point() is 1 m up)
     {static V ls;static bool have;static float pan,lastSw;
      if(switchT>lastSw+1.f)pan=1.6f;lastSw=switchT;           // rider switch: a soft pan over ~1.5 s instead of snapping
      if(pan>0)pan-=dt;

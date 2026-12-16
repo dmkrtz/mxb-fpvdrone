@@ -10,16 +10,16 @@ struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;cons
 static P ps[]={
  {"dist","Follow distance","follow",1,.5f,2,.05f,"%.2fx",{1.1f,1.f,.95f}},
  {"height","Follow height","follow",1.15f,.5f,3,.05f,"%.2f m",{1.3f,1.15f,1.f}},
- {"chase","Catch-up strength","follow",4.5f,1,8,.1f,"%.1f",{3.8f,4.5f,5.5f}},
- {"accel","Acceleration","follow",14,2,20,.5f,"%.1f",{11,14,17}},
+ {"chase","Catch-up strength","follow",3.4f,1,8,.1f,"%.1f",{2.9f,3.4f,4.2f}},
+ {"accel","Acceleration","follow",10.5f,2,20,.5f,"%.1f",{9,10.5f,13}},
  {"maxspeed","Max speed","follow",75,20,100,5,"%.0f m/s",{65,75,85}},
  {"anticip","Corner anticipation","follow",1,0,2,.05f,"%.2f",{.85f,1,1.2f}},
- {"orbit","Orbit angle in corners","follow",100,0,120,5,"%.0f deg",{80,100,110}},
+ {"orbit","Orbit angle in corners","follow",65,0,120,5,"%.0f deg",{50,65,80}},
  {"jumpclimb","Climb before jumps","jumps",1.2f,0,3,.1f,"%.1f m",{1.4f,1.2f,1.f}},
  {"airh","Airborne height","jumps",1.6f,.5f,3,.1f,"%.1f m",{1.8f,1.6f,1.4f}},
  {"jumpreact","Jump reaction","jumps",.45f,.1f,1.2f,.05f,"%.2f s",{.55f,.45f,.35f}},
  {"lookresp","Look response","look",.05f,.01f,.5f,.01f,"%.2f s",{.08f,.05f,.03f}},
- {"bank","Share of bike lean","look",.38f,0,1,.05f,"%.2f",{.3f,.38f,.5f}},
+ {"bank","Share of bike lean","look",.25f,0,1,.05f,"%.2f",{.2f,.25f,.35f}},
  {"manual","Free flight speed","free",18,5,60,1,"%.0f m/s",{12,18,25}},
  {"boost","Boost speed","free",45,10,120,5,"%.0f m/s",{35,45,60}},
 };
@@ -31,7 +31,7 @@ static const MXBUI_Api* ui;static int handle;
 static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\n",preset);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
 static void apply(int k){preset=k;if(k<3)for(auto&p:ps)p.v=p.def[k];}
 static void load(const fs::path& root){
-    file=root/L"fpvdrone_settings7.ini";apply(1);
+    file=root/L"fpvdrone_settings8.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
         if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
 }
