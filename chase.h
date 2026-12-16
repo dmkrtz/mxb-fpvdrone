@@ -1,3 +1,4 @@
+#include <unordered_map>
 #include <algorithm>
 #include <vector>
 #pragma once
@@ -101,6 +102,9 @@ static bool heldA,heldY,heldX,heldB;
 // (side +right, height, distance factor). Kept across lock/release.
 static bool useLine=true;
 static float offSide,offUp,offFar=1;
+struct Laps{int n;float last;bool seen;};
+static std::unordered_map<int,Laps> laps;
+static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
 static int aimId=-1,cycle;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
@@ -135,13 +139,18 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         offFar=std::clamp(offFar*expf(-closer*.9f*dt),.45f,3.f);
     }
     if(!mode){int i=pick(camera,proj);aimId=i<0?-1:frame.riders[i].id;}
+    // Race distance = laps + lap progress (the feed only gives the lap fraction):
+    // count a lap when a rider's progress wraps from the end to the start.
+    for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];auto& L=laps[r.id];
+        if(L.seen&&L.last>.8f&&r.progress<.2f)L.n++;else if(L.seen&&L.last<.2f&&r.progress>.8f)L.n--;
+        L.last=r.progress;L.seen=true;}
     if(mode&&cycle){
         // Next/previous rider in race order (by lap progress).
         std::vector<int> order;for(int i=0;i<frame.count;i++)if(valid(frame.riders[i]))order.push_back(i);
-        std::sort(order.begin(),order.end(),[](int a,int b){return frame.riders[a].progress>frame.riders[b].progress;});
+        std::sort(order.begin(),order.end(),[](int a,int b){return raceDist(frame.riders[a])>raceDist(frame.riders[b]);});
         int at=-1;for(int k=0;k<(int)order.size();k++)if(frame.riders[order[k]].id==id)at=k;
         if(order.size()>1){
-            int n=(int)order.size(),k=at<0?0:((at+cycle)%n+n)%n;auto& r=frame.riders[order[k]];
+            int n=(int)order.size(),k=at<0?0:((at-cycle)%n+n)%n;auto& r=frame.riders[order[k]];   // left = the rider behind, right = ahead
             id=r.id;prev=point(r);aim=prev;lookY=aim.y;speed={};accel=0;
             fx::note("chase switched id=%d\n",id);
         }
