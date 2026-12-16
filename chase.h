@@ -11,6 +11,10 @@ static void buildPath();
 static void reset();
 static void sample(){
     if(!::readRace(&frame,line,revision,8192)){frame.count=0;return;}
+    {static unsigned long long learned;
+     if(frame.stamp!=learned){learned=frame.stamp;
+        for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];
+            if(std::isfinite(r.x)&&std::isfinite(r.y)&&std::isfinite(r.z)&&fabsf(r.x)<20000&&fabsf(r.z)<20000)ground::learn(r.x,r.y,r.z);}}}
     static int last=-1;
     if(revision!=frame.revision||last!=frame.count){
         if(revision!=frame.revision){reset();buildPath();}
@@ -171,16 +175,16 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // position. Large gaps (reset, teleport) snap instead of sliding.
     aim=aim+speed*dt;
     if((p-aim).len()>6)aim=p;
-    else aim=aim+(p-aim)*(1-expf(-5.f*dt));
+    else aim=aim+(p-aim)*(1-expf(-8.f*dt));
     p=aim;
     float pace=speed.flat().len();
     float gap=std::clamp(3.4f+.12f*pace,3.f,8.f)*(mode==2?offFar:1.f);
     // Heights: the drone flies over the smoothed terrain, not the rider's jumps;
     // the view follows the rider's height only slowly.
-    {float ground=ground::heights.empty()?p.y-1:ground::floorAt(p.x,p.z)+.5f;
+    {float ground=ground::floorAt(p.x,p.z);if(ground<-1e8f)ground=p.y-1;else ground+=.5f;
      float rideY=p.y>ground+1.2f?ground+1.2f+.55f*(p.y-ground-1.2f):p.y;   // FPV pilots climb with the jump, but less   // airborne part of the rider ignored
      baseY+=(rideY-baseY)*(1-expf(-2.5f*dt));
-     lookY+=(p.y-lookY)*(1-expf(-8.f*dt));}
+     lookY+=(p.y-lookY)*(1-expf(-14.f*dt));}
     if(mode==2){
         V base=pace>1.5f?speed.flat().unit():dir(bearing);
         V path=useLine?course(*rider,base,gap):base;
@@ -212,11 +216,12 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         bank+=(roll-bank)*(1-expf(-3.f*dt));
     }
     V look=p;look.y=lookY;
-    V d=look+V{speed.x,0,speed.z}*(mode==2?.09f:.028f)-V{eye[0],eye[1],eye[2]};
-    float blend=1-expf(-12.f*dt);
-    float yaw=wrap(atan2f(d.x,d.z)-heading);
-    heading+=std::clamp(yaw*blend,-5*dt,5*dt);
-    pitch+=std::clamp((atan2f(d.y,hypotf(d.x,d.z))-pitch)*(1-expf(-9.f*dt)),-3.f*dt,3.f*dt);
+    V d=look-V{eye[0],eye[1],eye[2]};
+    // Keep the rider centred: the aim point is already smoothed, so the view
+    // follows it closely (light damping only, no rate limit).
+    float blend=1-expf(-25.f*dt);
+    heading+=wrap(atan2f(d.x,d.z)-heading)*blend;
+    pitch+=(atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend;
     return mode==2;
 }
 }

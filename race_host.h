@@ -11,7 +11,7 @@ static ULONGLONG localTime;
 static void reset(bool track){
     std::lock_guard lock(guard);
     data.count=0;localTime=data.stamp=0;
-    if(track){++data.revision;data.segments=0;}
+    if(track){++data.revision;data.segments=0;ground::seen.clear();}
 }
 }
 API void TrackCenterline(int n,race::Segment* segments,void*){

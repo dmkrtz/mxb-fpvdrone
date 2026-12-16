@@ -105,7 +105,7 @@ static void overlay(HDC dc){
     glDepthMask(0);glColorMask(1,1,1,0);glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     try{shadow::draw();}catch(...){}
-    try{hud::draw(vp);}catch(...){}
+    if(!drone::hideHud)try{hud::draw(vp);}catch(...){}
     glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();
     glPopAttrib();
     glBindTexture(GL_TEXTURE_2D,tex);if(bindSampler)bindSampler(0,sampler);activeTex(unit);
@@ -177,6 +177,7 @@ API int Startup(char*){
         root=fs::path(path).parent_path()/L"mxb_fpvdrone";
         std::error_code ec;fs::create_directories(root,ec);
         if(auto f=_wfopen((root/L"fpvdrone.log").c_str(),L"w"))fclose(f);
+        ground::lineHeight=chase::lineHeight;
         bool ok=attach();
         fx::note("MXB FPV Drone %s hooks=%d\n",VERSION,int(ok));
         live=ok;

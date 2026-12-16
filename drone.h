@@ -9,7 +9,7 @@
 namespace pad { int route(int enable); }
 namespace drone {
 static float lens[16];
-static bool enabled,init;
+static bool enabled,init,hideHud;
 static float eye[3],heading,pitch,bank,velocity[3],camera[16];
 static HMODULE input;
 using Read=DWORD(WINAPI*)(DWORD,XINPUT_STATE*);
@@ -67,6 +67,7 @@ static void controls(HDC dc,bool track){
     // Without focus keep flying (follower keeps tracking), but ignore pad and keyboard.
     bool kb=focused;
     if(!focused)state={};
+    {static bool heldSpace;bool sp=kb&&down(VK_SPACE);if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
     const auto& g=state.Gamepad;
     float climb=trigger(g.bRightTrigger)-trigger(g.bLeftTrigger)+(!kb?0:down('E')-down('Q'));
     float turn=axis(g.sThumbRX)+(!kb?0:down(VK_RIGHT)-down(VK_LEFT));

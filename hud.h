@@ -4,6 +4,7 @@
 // Bottom HUD: mode pill plus up to two rows of [glyph] label, rasterized with GDI
 // into one texture (only when the content changes) and drawn fixed-function.
 namespace hud {
+static bool hidden;   // Space toggles the whole overlay
 static GLuint tex;static std::wstring shown;
 static const int W=2400,H=200;
 struct Hint{const wchar_t* key;std::wstring label;};
@@ -17,8 +18,8 @@ static std::vector<Hint> hints(){
     if(chase::mode==0)return {{L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)},{L"Y",L"Follow"},{L"LS",L"Move"},{L"RS",L"Look"},
                               {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"F6",L"Exit"}};
     std::wstring who=(chase::mode==1?L"Watching ":L"Following ")+rider(chase::id);
-    if(chase::mode==1)return {{L"◀▶",who},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"F6",L"Exit"}};
-    return {{L"◀▶",who},{L"A",L"Release"},{L"Y",L"Aim only"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
+    if(chase::mode==1)return {{L"D-PAD",who},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"F6",L"Exit"}};
+    return {{L"D-PAD",who},{L"A",L"Release"},{L"Y",L"Aim only"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
             {L"LS",L"Side/Dist"},{L"LT",L"Lower"},{L"RT",L"Higher"},{L"F6",L"Exit"}};
 }
 static COLORREF glyphColor(const wchar_t* k){
