@@ -288,7 +288,11 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         if(useLine&&rider){Ahead A=lookAhead(*rider,16.f*std::max(tune::g("anticip"),.3f),speed.flat().len()>1?speed.flat().unit():V{},std::clamp(pace*(tune::g("jumpreact")+.4f),14.f,24.f));
             if(A.ok){antTurn14+=(A.turn14-antTurn14)*(1-expf(-6.f*dt));antBend+=(A.bend-antBend)*(1-expf(-4.f*dt));rampAhead=A.ramp;antTurn+=(A.turn-antTurn)*(1-expf(-2.5f*dt));antApex+=(A.apex-antApex)*(1-expf(-2.5f*dt));
                 if(A.rise>1.2f)jumpAhead=std::max(jumpAhead,std::clamp((A.rise-1.2f)*.5f,0.f,1.f));}}
-        else{antTurn*=expf(-2*dt);antBend*=expf(-2*dt);}
+        else{antTurn*=expf(-2*dt);antBend*=expf(-2*dt);rampAhead=0;
+            // No centerline: no look-ahead possible - take the corner from the
+            // rider's own turning (his path over the next ~0.8 s), on the ground only.
+            float t=air>0?0.f:std::clamp(yawRate*.8f,-1.2f,1.2f);
+            antTurn14+=(t-antTurn14)*(1-expf(-5.f*dt));}
         // Outside of the coming curve = against the side the centerline bends to.
         pre=std::clamp(fabsf(antBend)/.25f,0.f,1.f);
         V outside=right*(antBend>0?-1.f:1.f);
