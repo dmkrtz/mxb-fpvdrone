@@ -26,6 +26,7 @@ static void note(const char* format,...){
 #include "drone.h"
 #include "hud.h"
 #include "shadow.h"
+#include "model.h"
 
 // Another graphics plugin that replaces shadows (ray traced or shadow mapped)?
 static void checkBlocked(){
@@ -73,6 +74,8 @@ static void overlay(HDC dc){
     glDepthMask(0);glColorMask(1,1,1,0);glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     try{shadow::draw();}catch(...){}
+    try{model::draw();}catch(...){}
+    glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     if(!drone::hideHud)try{hud::draw(vp);}catch(...){}
     glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();
     glPopAttrib();
@@ -149,6 +152,7 @@ static void frameInner(HDC dc){
         }
     }
     memcpy(drone::drawnView,drone::glView,sizeof drone::drawnView);   // what is on screen now
+    memcpy(drone::drawn,drone::eye,12);drone::drawn[3]=drone::heading;drone::drawn[4]=drone::bank;drone::drawn[5]=drone::bodyTilt;
     drone::frame(dc);
     if(drone::enabled){checkBlocked();overlay(dc);}
 }

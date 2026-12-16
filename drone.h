@@ -7,7 +7,10 @@
 // through camhook; this file only moves the drone and builds its camera matrix.
 namespace drone {
 static float lens[16];
-static bool enabled,init,hideHud;
+static bool enabled,init,hideHud,thirdPerson,wpOn;
+static int wpAt;static float wpPos[3],wpHead,wpPitch;
+struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
+static float drawn[6],bodyTilt,camEye[3];   // drawn: drone pose of the image on screen (model.h)
 static float eye[3],heading,pitch,bank,velocity[3],camera[16];
 // camera[] is in the game's convention (row 2 = forward). OpenGL looks down -z:
 // glView = camera with row 2 negated - for unprojecting the depth buffer and for
@@ -88,6 +91,10 @@ static void controls(HDC dc,bool track){
     bool kb=focused;
     if(!focused)state={};
     {static bool heldSpace;bool sp=kb&&down('H');if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
+    // Select / V: first person <-> third person (camera behind a small drone model).
+    {static bool held;bool b=(state.Gamepad.wButtons&XINPUT_GAMEPAD_BACK)||(kb&&down('V'));if(b&&!held){thirdPerson=!thirdPerson;fx::note("view: %s person\n",thirdPerson?"third":"first");}held=b;}
+    // Ctrl+D: debug values in the HUD and the follow log.
+    {static bool held;bool b=kb&&down(VK_CONTROL)&&down('D');if(b&&!held)chase::debug=!chase::debug;held=b;}
     const auto& g=state.Gamepad;
     {static bool heldStart=true;bool st=g.wButtons&XINPUT_GAMEPAD_START;
      if(st&&!heldStart){heldStart=st;toggle(false);return;}heldStart=st;}   // Options/Menu = F6
@@ -98,6 +105,22 @@ static void controls(HDC dc,bool track){
     {static bool heldL,heldR;bool l=g.wButtons&XINPUT_GAMEPAD_DPAD_LEFT,r=g.wButtons&XINPUT_GAMEPAD_DPAD_RIGHT;
      l=l||(kb&&down(VK_OEM_COMMA));r=r||(kb&&down(VK_OEM_PERIOD));
      if(l&&!heldL)chase::cycle=-1;if(r&&!heldR)chase::cycle=1;heldL=l;heldR=r;}
+    // Viewpoints: R3 steps through them (overview over the middle of the track, then
+    // the saved ones); keys 0 = overview, 1-4 = fly to a saved point, Ctrl+1-4 = save
+    // the current position and view there. Any stick input takes over again.
+    {static bool hR,hK[5];bool r3=g.wButtons&XINPUT_GAMEPAD_RIGHT_THUMB;
+     auto go=[&](int i){
+        if(i==0){float c[3],ext;if(!chase::center(c,ext)){fx::note("viewpoint: no track centre\n");return;}
+            wpPos[0]=c[0];wpPos[2]=c[2];wpPos[1]=c[1]+std::clamp(ext*.45f,25.f,90.f);wpHead=heading;wpPitch=-1.35f;}
+        else{if(!saved[i].set)return;memcpy(wpPos,saved[i].p,12);wpHead=saved[i].h;wpPitch=saved[i].pt;}
+        wpOn=true;wpAt=i;if(chase::mode==2)chase::mode=1;   // keep watching the rider from there
+        fx::note("viewpoint %d: fly to %.0f %.0f %.0f\n",i,wpPos[0],wpPos[1],wpPos[2]);};
+     if(r3&&!hR){int n=wpOn?wpAt:-1;for(int k=0;k<5;k++){n=(n+1)%5;if(n==0||saved[n].set)break;}go(n);}hR=r3;
+     for(int i=0;i<5;i++){bool k=kb&&down('0'+i);
+        if(k&&!hK[i]){if(i>0&&down(VK_CONTROL)){saved[i].set=true;memcpy(saved[i].p,eye,12);saved[i].h=heading;saved[i].pt=pitch;fx::note("viewpoint %d saved\n",i);}
+                      else go(i);}
+        hK[i]=k;}
+     if(wpOn&&fabsf(forward)+fabsf(strafe)+fabsf(climb)>.3f)wpOn=false;}
     if(chase::update((g.wButtons&XINPUT_GAMEPAD_A)||(kb&&down('L')),
         (g.wButtons&XINPUT_GAMEPAD_Y)||(kb&&down('F')),
         (g.wButtons&XINPUT_GAMEPAD_X)||(kb&&down('C')),
@@ -113,6 +136,10 @@ static void controls(HDC dc,bool track){
     float speed=(g.wButtons&XINPUT_GAMEPAD_LEFT_THUMB)||(kb&&down(VK_SHIFT))?tune::g("boost"):tune::g("manual");
     float target[]={speed*(sinf(heading)*forward+cosf(heading)*strafe),speed*.66f*climb,
                     speed*(cosf(heading)*forward-sinf(heading)*strafe)};
+    if(wpOn){float dx=wpPos[0]-eye[0],dy=wpPos[1]-eye[1],dz=wpPos[2]-eye[2],D=sqrtf(dx*dx+dy*dy+dz*dz);
+        float sp=std::min(tune::g("boost"),D*1.1f);   // slows down as it arrives
+        if(D>.05f){target[0]=dx/D*sp;target[1]=dy/D*sp;target[2]=dz/D*sp;}else target[0]=target[1]=target[2]=0;
+        if(chase::mode==0){float k=1-expf(-1.8f*dt);heading+=chase::wrap(wpHead-heading)*k;pitch+=(wpPitch-pitch)*k;}}
     for(int i=0;i<3;i++)velocity[i]+=blend*(target[i]-velocity[i]);
     ground::move(eye,velocity,dt);
 }
@@ -157,15 +184,21 @@ static void frame(HDC dc){
     float c=cosf(heading),s=sinf(heading),cp=cosf(pitch),sp=sinf(pitch);
     float x[]={c,0,-s},y[]={-s*sp,cp,-c*sp},z[]={s*cp,sp,c*cp};
     memset(camera,0,sizeof camera);camera[15]=1;
+    // Third person: the camera hangs 1.5 m behind and 0.5 m above the drone (blended in),
+    // never under the ground; everything else (physics, audio, follow) stays at the drone.
+    {static float tp;float dtp=ground::stepDt;tp+=((thirdPerson?1.f:0.f)-tp)*(1-expf(-6.f*dtp));
+     for(int i=0;i<3;i++)camEye[i]=eye[i]-z[i]*1.5f*tp+y[i]*.5f*tp;
+     if(tp>.01f){float fl=ground::floorAt(camEye[0],camEye[2]);if(fl>-1e8f)camEye[1]=std::max(camEye[1],fl+.25f);}
+     float hv=hypotf(velocity[0],velocity[2]);bodyTilt+=(std::clamp(hv*.018f,0.f,.6f)-bodyTilt)*(1-expf(-4.f*dtp));}
     for(int i=0;i<3;i++){
         camera[i*4]=x[i]*cosf(bank)+y[i]*sinf(bank);
         camera[i*4+1]=y[i]*cosf(bank)-x[i]*sinf(bank);
         camera[i*4+2]=z[i];
-        for(int j=0;j<3;j++)camera[12+j]-=camera[i*4+j]*eye[i];
+        for(int j=0;j<3;j++)camera[12+j]-=camera[i*4+j]*camEye[i];
     }
     memcpy(glView,camera,sizeof glView);for(int c2=0;c2<4;c2++)glView[c2*4+2]=-camera[c2*4+2];
     auto& w=H->camera->world;
-    for(int r=0;r<3;r++){for(int c2=0;c2<3;c2++)w[r*4+c2]=camera[r*4+c2];w[r*4+3]=eye[r];}
+    for(int r=0;r<3;r++){for(int c2=0;c2<3;c2++)w[r*4+c2]=camera[r*4+c2];w[r*4+3]=camEye[r];}
     w[12]=w[13]=w[14]=0;w[15]=1;H->camera->override_=true;
     spatial::fly(eye,camera,velocity);
 }

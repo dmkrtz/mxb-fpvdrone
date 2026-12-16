@@ -16,17 +16,17 @@ static std::wstring rider(int id){
 }
 static std::vector<Hint> hints(){
     if(chase::mode==0)return {{L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)},{L"Y",L"Follow"},{L"LS",L"Move"},{L"RS",L"Look"},
-                              {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"F6",L"Exit"}};
+                              {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},{L"F6",L"Exit"}};
     std::wstring who=(chase::mode==1?L"Watching ":L"Following ");
     {int pos=0,n=0;auto& F=chase::frame;const race::Rider* me=nullptr;
      for(int i=0;i<F.count;i++)if(F.riders[i].id==chase::id)me=&F.riders[i];
      if(me)for(int i=0;i<F.count;i++){auto& r=F.riders[i];if(!chase::valid(r))continue;n++;if(chase::raceDist(r)>chase::raceDist(*me))pos++;}
      if(me&&n>1)who+=L"P"+std::to_wstring(pos+1)+L"/"+std::to_wstring(n)+L"  ";}
     who+=rider(chase::id);
-    if(chase::mode==2){wchar_t b[96];swprintf(b,96,L"   Curv %+.0f\u00b0 | Orbit %+.0f/%+.0f\u00b0 | %.1f m | Air %d%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgWant*57.3f,chase::dbgDist,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE");who+=b;}if(chase::mode==2&&chase::blocked)who+=L" | WALL";
-    if(chase::mode==1)return {{L"D-PAD",who},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"F6",L"Exit"}};
+    if(chase::mode==2&&chase::debug){wchar_t b[96];swprintf(b,96,L"   Curv %+.0f\u00b0 | Orbit %+.0f/%+.0f\u00b0 | %.1f m | Air %d%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgWant*57.3f,chase::dbgDist,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE");who+=b;}if(chase::mode==2&&chase::debug&&chase::blocked)who+=L" | WALL";
+    if(chase::mode==1)return {{L"D-PAD",who},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},{L"F6",L"Exit"}};
     return {{L"D-PAD",who},{L"A",L"Release"},{L"Y",L"Aim only"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
-            {L"LS",L"Side/Dist"},{L"LT",L"Lower"},{L"RT",L"Higher"},{L"F6",L"Exit"}};
+            {L"LS",L"Side/Dist"},{L"LT",L"Lower"},{L"RT",L"Higher"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},{L"F6",L"Exit"}};
 }
 static COLORREF glyphColor(const wchar_t* k){
     if(!wcscmp(k,L"A"))return RGB(92,180,40);

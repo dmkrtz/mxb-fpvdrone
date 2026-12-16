@@ -104,6 +104,16 @@ static float lineH(float s){
     int i=std::max(0,int(std::upper_bound(distances.begin(),distances.end(),s)-distances.begin())-1);
     int j=(i+1)%frame.segments;float f=line[i].length>0?(s-distances[i])/line[i].length:0;
     return line[i].height+(line[j].height-line[i].height)*std::clamp(f,0.f,1.f);}
+// Middle of the track (centerline, else the riders) and its half extent.
+static bool center(float* c,float& ext){
+    float mnx=1e9f,mxx=-1e9f,mnz=1e9f,mxz=-1e9f,top=-1e9f;int n=0;
+    if(total>10)for(int i=0;i<200;i++){float s=total*i/200.f;V q=at(s);float y=lineH(s);
+        mnx=std::min(mnx,q.x);mxx=std::max(mxx,q.x);mnz=std::min(mnz,q.z);mxz=std::max(mxz,q.z);if(std::isfinite(y))top=std::max(top,y);n++;}
+    else for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];
+        mnx=std::min(mnx,r.x);mxx=std::max(mxx,r.x);mnz=std::min(mnz,r.z);mxz=std::max(mxz,r.z);top=std::max(top,r.y);n++;}
+    if(!n)return false;
+    c[0]=(mnx+mxx)/2;c[2]=(mnz+mxz)/2;c[1]=top>-1e8f?top:0;ext=std::max(mxx-mnx,mxz-mnz)/2;return true;
+}
 struct Ahead{float turn,apex,rise,bend,ramp,turn14;bool ok;};
 static Ahead lookAhead(const race::Rider& r,float reach,V fwd,float rampReach){
     Ahead a{0,0,0,0,0,0,false};
@@ -138,8 +148,8 @@ static float offSide,offUp,offFar=1;
 struct Laps{int n;float last;bool seen;};
 static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
-static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash,dbgBrake;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
-static float idleT,orbitAng,idleSide,manualT;
+static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash,dbgBrake,debug;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
+static float idleT,orbitAng,idleSide,manualT,idleUp;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;
 static double delayNow=.1;
@@ -356,9 +366,13 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             // Stick overrides the idle orbit: left/right flies round him, forward/back
             // changes the distance (offFar), LT/RT the height; auto-orbit resumes 3 s after.
             if(fabsf(idleSide)>.1f){orbitAng+=idleSide*1.3f*dt;manualT=3.f;}
-            else if(manualT>0)manualT-=dt;else orbitAng+=.35f*dt;
-            goal=p+V{sinf(orbitAng),0,cosf(orbitAng)}*std::max(4.5f,gap);
-        }
+            // On its own: no flat circle - the pilot drifts round him, slowly pulls
+            // out wide and up for a reveal, then sinks back in close and low.
+            else if(manualT>0)manualT-=dt;else orbitAng+=.35f*(.75f+.35f*sinf(idleT*.13f))*dt;
+            float breathe=manualT>0?1.f:1.15f+.45f*sinf(idleT*.21f);
+            idleUp+=((manualT>0?0.f:1.6f*(.5f-.5f*cosf(idleT*.16f)))-idleUp)*(1-expf(-1.5f*dt));
+            goal=p+V{sinf(orbitAng),0,cosf(orbitAng)}*(std::max(4.5f,gap)*breathe);
+        }else idleUp*=expf(-2.f*dt);
         // Height: terrain under the drone's own spot (so it drops into dips and
         // climbs hills with the track), plus clearance, plus part of a jump.
         float under=ground::floorAt(goal.x,goal.z);
@@ -375,7 +389,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // "Climb before jumps" and in the air stay at least bike + 2.4 m.
         float corner=std::clamp(fabsf(orbitA)/std::max(.2f,tune::g("orbit")*.01745f),0.f,1.f);
         float hBase=tune::g("height")+(.85f-tune::g("height"))*std::clamp((pace-12.f)/18.f,0.f,1.f);
-        float hWant=std::max(.5f,hBase+(2.1f-hBase)*corner+offUp);
+        float hWant=std::max(.5f,hBase+(2.1f-hBase)*corner+offUp+idleUp);
         float target=riderGround+hWant+tune::g("jumpclimb")*jumpPrep;
         if(air>0)target=std::min(std::max(target,p.y-1.f+1.f),p.y-1.f+tune::g("airh"));
         baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:3.f)*dt));   // up quick, down soft
@@ -445,7 +459,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             V rel=desired-lead;float lim=std::clamp(D*.9f,2.f,35.f);
             if(rel.len()>lim)desired=lead+rel*(lim/rel.len());
             if(D<2.f)switchT=0;}
-        {dbgDist=(pos-p).len();static float lt;lt+=dt;if(lt>.25f){lt=0;
+        {dbgDist=(pos-p).len();static float lt;lt+=dt;if(debug&&lt>.25f){lt=0;
             fx::note("flw orbit=%+.0f want=%+.0f rate=%+.0f dist=%.1f curv=%+.0f air=%.1f crash=%d wall=%d brake=%d\n",orbitA*57.3f,dbgWant*57.3f,orbitRate*57.3f,dbgDist,antTurn14*57.3f,air,dbgCrash?1:0,blocked?1:0,dbgBrake?1:0);}}
         V force=((desired-v)*tune::g("accel")).cap(tune::g("accel")*5.7f);
         v=v+force*dt;
