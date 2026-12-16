@@ -8,20 +8,17 @@ namespace tune {
 struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;const char* fmt;float def[3];};
 // def: Smooth, Balanced, Aggressive
 static P ps[]={
- {"dist","Follow distance","follow",1,.5f,2,.05f,"%.2fx",{1.25f,1.f,.8f}},
- {"height","Follow height","follow",1.4f,.5f,4,.1f,"%.1f m",{1.4f,1.4f,1.4f}},
- {"chase","Catch-up strength","follow",3.6f,1,6,.1f,"%.1f",{3.f,3.6f,4.4f}},
- {"maxspeed","Max speed","follow",70,20,100,5,"%.0f m/s",{60,70,85}},
- {"accel","Acceleration","follow",9,2,14,.5f,"%.1f",{7,9,12}},
- {"anticip","Corner anticipation","follow",1,0,2,.05f,"%.2f",{.8f,1,1.3f}},
- {"swing","Corner swing","follow",.05f,0,.15f,.01f,"%.2f",{.04f,.05f,.06f}},
- {"bank","Share of bike lean","look",.55f,0,1,.05f,"%.2f",{.5f,.55f,.6f}},
- {"lookgain","Look response","look",7,2,20,.5f,"%.1f",{5,7,10}},
- {"lookrate","Max turn rate","look",6,1,12,.5f,"%.1f rad/s",{4.5f,6,8}},
- {"jumpclimb","Climb before jumps","jumps",1.2f,0,4,.1f,"%.1f m",{1.f,1.2f,1.6f}},
- {"jumpback","Hang back before jumps","jumps",2,0,6,.25f,"%.2f m",{2.5f,2,1.5f}},
- {"jumpreact","Jump reaction","jumps",7,1,15,.5f,"%.1f",{5,7,10}},
- {"airfollow","Follow airborne rider","jumps",.8f,0,1.5f,.05f,"%.2f",{.6f,.8f,1.f}},
+ {"dist","Follow distance","follow",1,.5f,2,.05f,"%.2fx",{1.15f,1.f,.9f}},
+ {"height","Follow height","follow",1.15f,.5f,3,.05f,"%.2f m",{1.3f,1.15f,1.f}},
+ {"chase","Catch-up strength","follow",2.6f,1,6,.1f,"%.1f",{2.2f,2.6f,3.2f}},
+ {"accel","Acceleration","follow",6.5f,2,14,.5f,"%.1f",{5,6.5f,8.5f}},
+ {"maxspeed","Max speed","follow",75,20,100,5,"%.0f m/s",{65,75,85}},
+ {"anticip","Corner anticipation","follow",1,0,2,.05f,"%.2f",{.85f,1,1.2f}},
+ {"orbit","Orbit angle in corners","follow",65,0,110,5,"%.0f deg",{50,65,80}},
+ {"jumpclimb","Climb before jumps","jumps",1.2f,0,3,.1f,"%.1f m",{1.4f,1.2f,1.f}},
+ {"jumpreact","Jump reaction","jumps",.45f,.1f,1.2f,.05f,"%.2f s",{.55f,.45f,.35f}},
+ {"lookresp","Look response","look",.14f,.02f,.5f,.01f,"%.2f s",{.2f,.14f,.09f}},
+ {"bank","Share of bike lean","look",.55f,0,1,.05f,"%.2f",{.45f,.55f,.65f}},
  {"manual","Free flight speed","free",18,5,60,1,"%.0f m/s",{12,18,25}},
  {"boost","Boost speed","free",45,10,120,5,"%.0f m/s",{35,45,60}},
 };
@@ -33,7 +30,7 @@ static const MXBUI_Api* ui;static int handle;
 static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\n",preset);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
 static void apply(int k){preset=k;if(k<3)for(auto&p:ps)p.v=p.def[k];}
 static void load(const fs::path& root){
-    file=root/L"fpvdrone_settings.ini";apply(1);
+    file=root/L"fpvdrone_settings2.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
         if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
 }
