@@ -158,9 +158,10 @@ static void frameInner(HDC dc){
 }
 static void shutdown(){drone::shutdown();}
 static bool enabled(){return drone::enabled;}
-static const Core core={CORE_ABI,frame,detach,shutdown,enabled};
+static Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
-    if(!host||host->abi!=CORE_ABI)return nullptr;
+    if(!host||(host->abi!=CORE_ABI&&host->abi!=3))return nullptr;
+    core.abi=host->abi;   // an older loader (3) keeps working, only without FOV control
     H=host;root=host->root;tune::load(root);restorePending=true;ground::lineHeight=chase::lineHeight;
     fx::note("core %s build %s %s\n",FPV_VERSION,__DATE__,__TIME__);
     return &core;

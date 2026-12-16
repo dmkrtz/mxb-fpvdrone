@@ -78,6 +78,8 @@ static void WINAPI onOrtho(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble 
 }
 static void WINAPI onFrustum(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){
     if(uiMasked){glColorMask(1,1,1,1);uiMasked=false;}
+    // Drone FOV: scale the views with the screen aspect (main view and its rider pass).
+    {float k=frame3d.fovScale;if(k>.2f&&k<4.f&&k!=1.f&&want()&&t!=b&&fabs((r-l)/(t-b)-aspect)<.05){l*=k;r*=k;b*=k;t*=k;}}
     frustum(l,r,b,t,n,f);sawFrustum=true;mark('F');
     if(frameProj||!want()||t==b||r==l||f<=n||fabs((r-l)/(t-b)-aspect)>.05)return;
     float* m=frame3d.proj;memset(m,0,sizeof frame3d.proj);

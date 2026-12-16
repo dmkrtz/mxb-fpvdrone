@@ -188,6 +188,16 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];auto& L=laps[r.id];
         if(L.seen&&L.last>.8f&&r.progress<.2f)L.n++;else if(L.seen&&L.last<.2f&&r.progress>.8f)L.n--;
         L.last=r.progress;L.seen=true;}
+    // Not locked yet (e.g. started from the pit, nobody to aim at): the d-pad picks
+    // straight from the running order - right = the leader, left = the last rider.
+    if(!mode&&cycle){
+        std::vector<int> order;for(int i=0;i<frame.count;i++)if(valid(frame.riders[i]))order.push_back(i);
+        std::sort(order.begin(),order.end(),[](int a,int b){return raceDist(frame.riders[a])>raceDist(frame.riders[b]);});
+        if(!order.empty()){auto& r=frame.riders[cycle>0?order.front():order.back()];
+            id=r.id;prev=point(r);stamp=frame.stamp;speed={};accel=0;bearing=heading;mode=2;aim=prev;baseY=lookY=aim.y;switchT=30.f;
+            fx::note("chase picked from the order id=%d\n",id);}
+        cycle=0;
+    }
     if(mode&&cycle){
         // Next/previous rider in race order (by lap progress).
         std::vector<int> order;for(int i=0;i<frame.count;i++)if(valid(frame.riders[i]))order.push_back(i);

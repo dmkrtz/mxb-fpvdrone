@@ -8,7 +8,7 @@
 namespace drone {
 static float lens[16];
 static bool enabled,init,hideHud,thirdPerson,wpOn;
-static int wpAt;static float wpPos[3],wpHead,wpPitch;
+static float fovK=1;static int wpAt;static float wpPos[3],wpHead,wpPitch;
 struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
 static float drawn[6],bodyTilt,camEye[3];   // drawn: drone pose of the image on screen (model.h)
 static float eye[3],heading,pitch,bank,velocity[3],camera[16];
@@ -102,6 +102,10 @@ static void controls(HDC dc,bool track){
     float turn=axis(g.sThumbRX)+(!kb?0:down(VK_RIGHT)-down(VK_LEFT));
     float forward=axis(g.sThumbLY)+(!kb?0:down('W')-down('S'));
     float strafe=axis(g.sThumbLX)+(!kb?0:down('D')-down('A'));
+    // D-pad up/down (PageUp/PageDown): field of view, narrower <-> wider (needs loader ABI 4).
+    if(H->abi>=4){float z=float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_DOWN))-float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_UP))+(!kb?0:down(VK_NEXT)-down(VK_PRIOR));
+        if(z!=0)fovK=std::clamp(fovK*expf(z*.6f*dt),.35f,1.6f);
+        H->frame3d->fovScale=fovK;}
     {static bool heldL,heldR;bool l=g.wButtons&XINPUT_GAMEPAD_DPAD_LEFT,r=g.wButtons&XINPUT_GAMEPAD_DPAD_RIGHT;
      l=l||(kb&&down(VK_OEM_COMMA));r=r||(kb&&down(VK_OEM_PERIOD));
      if(l&&!heldL)chase::cycle=-1;if(r&&!heldR)chase::cycle=1;heldL=l;heldR=r;}
