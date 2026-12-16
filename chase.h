@@ -435,7 +435,11 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // at the smoothed/extrapolated follow point - at 3-5 m range a 1-2 m mismatch
     // between the two put the rider at the frame edge.
     V live=rider?point(*rider):p;
-    V look=live;                  // bike + 1.1 m (point() is 1 m up)
+    V look=live;
+    // Lead room in a corner orbit: aim up to 2.2 m ahead of him along his way,
+    // so the camera looks into the corner and the rider sits on the far side.
+    if(mode==2&&speed.flat().len()>2.f){float of=std::clamp(fabsf(orbitA)/std::max(.2f,tune::g("orbit")*.01745f),0.f,1.f);
+        look=look+speed.flat().unit()*(2.2f*of);}                  // bike + 1.1 m (point() is 1 m up)
     {static V ls;static bool have;static float pan,lastSw;
      if(switchT>lastSw+1.f)pan=1.6f;lastSw=switchT;           // rider switch: a soft pan over ~1.5 s instead of snapping
      if(pan>0)pan-=dt;
