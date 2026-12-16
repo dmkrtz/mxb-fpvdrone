@@ -434,8 +434,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // between the two put the rider at the frame edge.
     V live=rider?point(*rider):p;
     V look=live;                  // bike + 1.1 m (point() is 1 m up)
-    {static V ls;static bool have;static float pan;
-     if(switchT>0&&pan<=0)pan=1.6f;           // rider switch: a soft pan over ~1.5 s instead of snapping
+    {static V ls;static bool have;static float pan,lastSw;
+     if(switchT>lastSw+1.f)pan=1.6f;lastSw=switchT;           // rider switch: a soft pan over ~1.5 s instead of snapping
      if(pan>0)pan-=dt;
      if(!have||(pan<=0&&(look-ls).len()>8))ls=look;have=true;
      float tau=pan>0?std::max(tune::g("lookresp"),.45f*std::min(pan,1.f)+.05f):tune::g("lookresp");
