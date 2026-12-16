@@ -35,9 +35,14 @@
  *
  * ---- Description (Publish), UTF-8 JSON -----------------------------------------------------------------------------
  * {
+ *   "lang": { "de": { "English text": "Deutsch" } },   // optional: translations of your own texts for the interface language MXB-UI
+ *                                                // told you (event {"type":"lang","code":"de"}) - the English text is the key,
+ *                                                // "{0}" a placeholder; send it once. Or ship lang\<code>.json in your data
+ *                                                // folder and send nothing (documentation: "Translations")
  *   "pages": [                                   // the plugin's pages (left list), in order
  *     { "id": "general", "label": "General", "group": "Basics",   // group: optional heading in the list
  *       "items": [ ... ] },                      // items: optional - see "page" below
+ *                                                // "menu": 1 (optional) - a page about the menus only: not offered in the window on the track
  *     ...
  *   ],
  *   "page": "general",                           // optional: the page the "items" below belong to (lazy plugins)
@@ -79,6 +84,9 @@
  *   {"type":"bind","id":"toggle_key","key":"F5","vk":116}   key: the key the player pressed (Esc cancels = no event)
  *   {"type":"bind","id":"toggle_key","key":"Pad A","vk":0,"pad":"a","padbit":4096}   ... or a controller button (XInput bit) -
  *                                    plugins that only take keys ignore events with "padbit"
+ *   {"type":"ui","hidden":true,"by":"key"}      (API 3) the interface was hidden / shown - by the player's key ("by":"key") or by a plugin
+ *                                    (its id): sent to EVERY registered plugin. A plugin without settings needs no Register for it:
+ *                                    AddUiListener(), or just GetUiHidden() once per frame. Ignore event types you do not know.
  *   {"type":"profile","index":1}                 profile chooser
  *   {"type":"action","id":"reset_page","page":"general"}   footer button
  *   {"type":"preview","on":true,"page":"radar"}   the floating window (riding, see below) shows this page: show the HUD it
@@ -102,10 +110,13 @@
 #include <string.h>
 #endif
 
-#define MXBUI_API_VERSION 1
+#define MXBUI_API_VERSION 3   /* 2: ShowWindow, 3: the interface switch (GetUiHidden / SetUiHidden / ToggleUiHidden) */
+#define MXBUI_API_MIN_VERSION 2   /* MXBUI_Load() accepts an MXB-UI whose table is at least this version - check api->version >= 3 before using the version 3 functions */
 
 /* Event callback: h = your handle, event = JSON (below "Events"), user = your pointer from SetCallback. */
 typedef void (*MXBUI_EventFn)(int h, const char* event, void* user);
+/* API 3: the interface switch changed (see AddUiListener): hidden = the new state, by = "key" / the id of the plugin that asked / "". */
+typedef void (*MXBUI_UiFn)(int hidden, const char* by, void* user);
 
 typedef struct MXBUI_Api {
     int version;                                            /* MXBUI_API_VERSION of MXB-UI */
@@ -124,6 +135,29 @@ typedef struct MXBUI_Api {
     /* Events are delivered by calling fn (on the game thread, once per frame at most 64) instead of being queued for
        Poll(). fn = NULL: back to Poll(). You may call Publish() inside fn. */
     void (*SetCallback)(int handle, MXBUI_EventFn fn, void* user);
+    /* ---- version 2 (check api->version >= 2 before using these: an older MXB-UI has a shorter table) ---- */
+    /* Asks MXB-UI to open its plugin window on your plugin, at the page with this id ("" or NULL: your first page) - e.g. a
+       first-start setup page. MXB-UI opens it in the main menu, once nothing else is in front (its welcome dialog, an update
+       question); a second request before it opened replaces the first. The player closes it like the F8 window. Returns 1 if
+       taken. Use it rarely (first start, a setting that must be chosen) - not to advertise. */
+    int (*ShowWindow)(int handle, const char* page);
+    /* ---- version 3 (check api->version >= 3 first) ---- */
+    /* The interface switch: Ctrl+Shift+I (the player's choice, Settings > Interface) hides the whole interface - MXB-UI's and the game's own
+       (menus, pause menu, HUD, replay bar, chat, windows); what other plugins draw into the HUD stays - e.g. for clean pictures and drone
+       flights. On the track and in the replay the keys still reach the game. The state is not saved: a game start always begins with the interface shown. */
+    /* 1 = the interface is hidden now. Cheap, any thread - ask as often as you like (every frame is fine). */
+    int (*GetUiHidden)(void);
+    /* Hides (1) or shows (0) the interface. handle = yours from Register() (it is named in the event "by"), or 0. Returns the state
+       afterwards. A change reaches every registered plugin as the event {"type":"ui","hidden":true,"by":"<plugin id>"} ("by": "key"
+       = the player's key; "" = a caller without a handle). Nothing happens - and no event is sent - when the state is already so. */
+    int (*SetUiHidden)(int handle, int hidden);
+    /* Toggles it like the player's key; returns the new state. */
+    int (*ToggleUiHidden)(int handle);
+    /* Calls fn(hidden, by, user) on the game thread (once per frame at most, in the order of the changes) whenever the interface is hidden or
+       shown - without Register(): a plugin that has no settings (a drone, a camera) needs no entry in the Plugins page for it. Up to 16
+       listeners; the same fn + user twice counts once; returns 1 if taken. The module that added one stays loaded until the game exits. */
+    int (*AddUiListener)(MXBUI_UiFn fn, void* user);
+    void (*RemoveUiListener)(MXBUI_UiFn fn, void* user);
 } MXBUI_Api;
 
 typedef const MXBUI_Api* (*MXBUI_GetApiFn)(int version);
@@ -144,6 +178,43 @@ typedef struct MXBUI_PluginInfo {
     __declspec(dllexport) const MXBUI_PluginInfo MXBUI_PluginInfoData = { sizeof(MXBUI_PluginInfo), name, version, author }
 #endif
 
+/* ---- Updates through MXB-UI (no code needed) --------------------------------------------------------------------------
+   A plugin that exports MXBUI_UpdateInfo is updated by MXB-UI: at every update check MXB-UI reads the text, fetches the
+   plugin's update description, checks its signature, and offers the update in the same window as its own - the player ticks
+   what to install ("Install selected" / "Later" / "Skip these versions"; Settings > Interface > Updates: channel Stable /
+   Preview for all; since MXB-UI 1.1.3 "Plugin Updates" lets the player choose the channel for each plugin - a plugin without
+   a "preview" address shows "Stable only" there). MXB-UI then downloads the ZIP, checks its SHA-256 and copies its top-level entries into the game's
+   plugins folder - only the names listed in "files" (not mxb_htmlui*), never through a junction. A file the game has loaded
+   (your .dlo) is renamed to <name>.old and the new one is used from the next game start (the player is told).
+     MXBUI_UPDATE_INFO("{\"id\":\"myplugin\",\"name\":\"My Plugin\",\"version\":\"1.2.0\","
+                       "\"stable\":\"https://example.com/myplugin/update.json\","
+                       "\"preview\":\"https://example.com/myplugin/update-preview.json\","
+                       "\"key\":\"<128 hex digits: your ECDSA P-256 public key, x then y>\","
+                       "\"files\":[\"myplugin.dlo\",\"myplugin_data\"]}");
+   id [a-z0-9_-]{1,32}; version x.y.z (the running version); stable / preview: https; preview optional (then Stable for
+   both channels); key: required for every plugin but MXB-UI's own (empty = signed with MXB-UI's key).
+   The update description (update.json) - flat JSON, signed: update.json.sig next to it = base64 of the 64-byte ECDSA P-256 /
+   SHA-256 signature (r then s) over the exact bytes of update.json:
+     {"version":"1.2.1","file":"myplugin-1.2.1.zip","sha256":"<hex of the ZIP>","size":123456,"notes":"What changed",
+      "restart":true}
+   "file" lies next to update.json. The ZIP holds the entries of "files" at its top level (myplugin.dlo, myplugin_data\...).
+   "notes": what changed in this version - one point per line ("\n", or " | " between points). The update window lists them
+   under your plugin's name and version ("What's new"), next to MXB-UI's own and other plugins' points: write them for players,
+   short, and keep them in your own changelog (e.g. the points of the version's section in your CHANGELOG.md).
+   "restart" (optional): true = this version needs the game restarted - shown in the window before installing.
+   Restart or not - one central decision: after installing, MXB-UI shows ONE restart window ("Restart now" / "Later", naming
+   every plugin concerned) if any installed plugin needs it: its description said "restart":true, a file the game has loaded
+   (your .dlo) was replaced, or your plugin said so. To say so, export from your .dlo
+       int MXBUI_UpdateApplied(const char* version)
+   - called after your files were replaced (on a worker thread): return 0 = taken over while the game runs (hotload, no
+   restart needed), 1 = the game must restart for it. Without the export: no restart unless one of the two reasons above.
+   MXB-UI's own key and its tools: tools\Sign-Update.ps1. */
+#ifdef __cplusplus
+#define MXBUI_UPDATE_INFO(json) extern "C" __declspec(dllexport) const char MXBUI_UpdateInfo[] = json
+#else
+#define MXBUI_UPDATE_INFO(json) __declspec(dllexport) const char MXBUI_UpdateInfo[] = json
+#endif
+
 #ifdef _WIN32
 /* Finds MXB-UI in the game process; if the game has not loaded it yet (plugins load in any order), loads it from the
    game's plugins folder (the game then uses the same module). NULL = not installed / too old. */
@@ -156,7 +227,7 @@ static inline const MXBUI_Api* MXBUI_Load(void) {
     get = (MXBUI_GetApiFn)(void*)GetProcAddress(m, "MXBUI_GetApi");
     if (!get) return NULL;
     api = get(MXBUI_API_VERSION);
-    return (api && api->version >= MXBUI_API_VERSION) ? api : NULL;
+    return (api && api->version >= MXBUI_API_MIN_VERSION) ? api : NULL;   /* an MXB-UI older than your header: use only what api->version allows */
 }
 
 /* Folders - the layout MXBMRP3 uses, so all plugins look alike:

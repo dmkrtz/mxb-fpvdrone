@@ -51,7 +51,7 @@ static void toggle(bool on){
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
     if(!on){spatial::restore();H->camera->override_=false;}
     else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
-    chase::reset();enabled=on;replayUi(on);init=false;bank=0;memset(velocity,0,sizeof velocity);
+    chase::reset();enabled=on;if(tune::uiSwitch())tune::hideUi(on);else replayUi(on);init=false;bank=0;memset(velocity,0,sizeof velocity);
     fx::note("drone on=%d suppressed=%d\n",int(on),polls);
 }
 static void shutdown(){
