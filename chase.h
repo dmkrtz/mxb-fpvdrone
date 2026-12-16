@@ -257,7 +257,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // Height: terrain under the drone's own spot (so it drops into dips and
         // climbs hills with the track), plus clearance, plus part of a jump.
         float under=ground::floorAt(goal.x,goal.z);
-        float surface=under>-1e8f?std::max(under,riderGround-3.f):riderGround;
+        float surface=under>-1e8f?std::max(under,riderGround-1.5f):riderGround;   // valleys: follow down
         // Read the track ahead of the rider (where he will be in the next 1.4 s):
         // a jump face or a crest raises the drone in time, before he takes off.
         float ahead=-1e9f;
@@ -268,7 +268,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         jumpAhead+=(((ahead>riderGround+1.f)||air>0?1.f:0.f)-jumpAhead)*(1-expf(-tune::g("jumpreact")*dt));
         float target=surface+std::max(1.f,tune::g("height")+.015f*pace+offUp)+.5f*air+tune::g("jumpclimb")*jumpAhead;
         if(air>0)target=std::max(target,p.y-2.f+tune::g("airfollow"));
-        baseY+=(target-baseY)*(1-expf(-(target>baseY?std::max(6.f,tune::g("jumpreact")*1.4f):4.f)*dt));
+        baseY+=(target-baseY)*(1-expf(-(target>baseY?std::max(6.f,tune::g("jumpreact")*1.4f):5.f)*dt));
         goal.y=baseY;
         // Clearance along the way: where the drone itself will be in the next
         // 0.9 s (jump faces, ramps) - climb before it gets there.
@@ -302,7 +302,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             desired=keep+(desired-keep)*.15f;}
         // No vertical lead from the rider (a jump must not throw the drone up), and
         // climbs / descents are limited like a real quad's.
-        desired.y=std::clamp(desired.y,-5.f,7.f);
+        desired.y=std::clamp(desired.y,-9.f,9.f);
         // Safety bubble around the target rider: never closer than ~2.8 m. Inside
         // it, the speed towards him is removed and the drone is pushed out (more
         // strongly the deeper it is); the rider's own motion is kept so it does
@@ -322,19 +322,23 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // Cinematic framing (MXGP FPV): aim a little ahead of the rider (room to ride
     // into) and keep the camera nearly level - the rider sits in the lower half,
     // the horizon stays in the picture instead of a top-down view.
-    V look=p+V{speed.x,0,speed.z}*.25f;look.y=lookY;
+    V look=p+V{speed.x,0,speed.z}*.12f;look.y=lookY;
     V d=look-V{eye[0],eye[1],eye[2]};
     // Keep the rider centred: the aim point is already smoothed, so the view
     // follows it closely (light damping only, no rate limit).
     // A pilot turns the quad about its own axis: the yaw follows with a limited
     // turn rate, so the rider may drift off centre in quick direction changes.
     // After a surprise (crash, slide) the pilot needs a moment to re-find him.
-    float gain=crashT>0?2.5f:tune::g("lookgain"),rate=crashT>0?2.f:tune::g("lookrate");
-    float blend=1-expf(-gain*dt);
-    heading+=std::clamp(wrap(atan2f(d.x,d.z)-heading)*blend,-rate*dt,rate*dt);
-    float wantPitch=atan2f(d.y,hypotf(d.x,d.z))+(air>0?0.f:.14f);
-    float pBlend=air>0?blend:1-expf(-gain*.4f*dt);           // level and calm on the ground
-    pitch+=std::clamp((wantPitch-pitch)*pBlend,-(air>0?3.f:1.f)*rate*dt,(air>0?3.f:1.f)*rate*dt);
+    // Camera turn as a damped spring (an FPV pilot's stick): it turns about its own
+    // axis with angular speed and slows down smoothly - tight on the rider, no jitter.
+    static float wy,wp;
+    float om=crashT>0?2.5f:tune::g("lookgain");                // spring stiffness (1/s)
+    float rate=crashT>0?2.f:tune::g("lookrate");
+    float ey=wrap(atan2f(d.x,d.z)-heading);
+    wy+=(om*om*ey-2*om*wy)*dt;wy=std::clamp(wy,-rate,rate);heading+=wy*dt;
+    float wantPitch=atan2f(d.y,hypotf(d.x,d.z))+(air>0?0.f:.05f);
+    float op=air>0?om*1.3f:om*.8f;
+    wp+=(op*op*(wantPitch-pitch)-2*op*wp)*dt;wp=std::clamp(wp,-rate,rate);pitch+=wp*dt;
     return mode==2;
 }
 }
