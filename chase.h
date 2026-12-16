@@ -220,7 +220,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     }
     p=aim;
     float pace=speed.flat().len();
-    float gap=std::clamp(2.6f+.09f*pace,2.5f,6.f)*tune::g("dist")*(mode==2?offFar:1.f);
+    float gap=std::clamp(3.8f+.04f*pace,3.5f,5.5f)*tune::g("dist")*(mode==2?offFar:1.f);
     // Heights: the drone flies over the smoothed terrain, not the rider's jumps;
     // the view follows the rider's height only slowly.
     // Surface under the rider (learned / centerline), else the rider's own height.
@@ -263,7 +263,6 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float ahead=-1e9f;
         for(int i=1;i<=7;i++){float tt=i*.2f;V q=p+V{speed.x,0,speed.z}*tt;
             float fl=ground::floorAt(q.x,q.z);if(fl>-1e8f)ahead=std::max(ahead,fl-.25f*i);}   // nearer counts more
-        if(ahead>-1e8f)surface=std::max(surface,ahead);
         // A jump coming up: hang back a little and climb, so the whole flight
         // stays in frame instead of chasing him through the air.
         jumpAhead+=(((ahead>riderGround+1.f)||air>0?1.f:0.f)-jumpAhead)*(1-expf(-tune::g("jumpreact")*dt));
@@ -279,7 +278,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         for(int i=1;i<=10;i++){
             float u=i*.1f;V q=p+(goal-p)*u;
             float clearance=ground::floorAt(q.x,q.z)+.3f;
-            if(clearance>-1e8f)goal.y=std::max(goal.y,std::min(p.y+3.5f,p.y+(clearance-p.y)/u));
+            if(clearance>-1e8f)goal.y=std::max(goal.y,std::min(p.y+1.5f,p.y+(clearance-p.y)/u));
         }
         V lead={speed.x,0,speed.z};
         V desired=(lead+(goal-pos)*tune::g("chase")).cap(tune::g("maxspeed"));
@@ -317,10 +316,13 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
         ground::move(eye,velocity,dt);
-        float roll=std::clamp(-.02f*(force.x*back.z-force.z*back.x),-.3f,.3f);
+        float roll=std::clamp(-.008f*(force.x*back.z-force.z*back.x),-.12f,.12f);
         bank+=(roll-bank)*(1-expf(-2.f*dt));
     }
-    V look=p;look.y=lookY;
+    // Cinematic framing (MXGP FPV): aim a little ahead of the rider (room to ride
+    // into) and keep the camera nearly level - the rider sits in the lower half,
+    // the horizon stays in the picture instead of a top-down view.
+    V look=p+V{speed.x,0,speed.z}*.25f;look.y=lookY;
     V d=look-V{eye[0],eye[1],eye[2]};
     // Keep the rider centred: the aim point is already smoothed, so the view
     // follows it closely (light damping only, no rate limit).
@@ -330,7 +332,9 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     float gain=crashT>0?2.5f:tune::g("lookgain"),rate=crashT>0?2.f:tune::g("lookrate");
     float blend=1-expf(-gain*dt);
     heading+=std::clamp(wrap(atan2f(d.x,d.z)-heading)*blend,-rate*dt,rate*dt);
-    pitch+=std::clamp((atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend,-(air>0?3.f:1.f)*rate*dt,(air>0?3.f:1.f)*rate*dt);
+    float wantPitch=atan2f(d.y,hypotf(d.x,d.z))+(air>0?0.f:.14f);
+    float pBlend=air>0?blend:1-expf(-gain*.4f*dt);           // level and calm on the ground
+    pitch+=std::clamp((wantPitch-pitch)*pBlend,-(air>0?3.f:1.f)*rate*dt,(air>0?3.f:1.f)*rate*dt);
     return mode==2;
 }
 }

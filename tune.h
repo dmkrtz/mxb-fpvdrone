@@ -9,12 +9,12 @@ struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;cons
 // def: Smooth, Balanced, Aggressive
 static P ps[]={
  {"dist","Follow distance","follow",1,.5f,2,.05f,"%.2fx",{1.25f,1.f,.8f}},
- {"height","Follow height","follow",1.1f,.5f,4,.1f,"%.1f m",{1.4f,1.1f,.9f}},
- {"chase","Catch-up strength","follow",3.2f,1,6,.1f,"%.1f",{2.2f,3.2f,4.2f}},
+ {"height","Follow height","follow",1.6f,.5f,4,.1f,"%.1f m",{1.8f,1.6f,1.3f}},
+ {"chase","Catch-up strength","follow",2.6f,1,6,.1f,"%.1f",{2.f,2.6f,3.4f}},
  {"maxspeed","Max speed","follow",60,20,100,5,"%.0f m/s",{45,60,80}},
  {"accel","Acceleration","follow",7,2,14,.5f,"%.1f",{4.5f,7,10}},
  {"swing","Corner swing","follow",.05f,0,.15f,.01f,"%.2f",{.04f,.05f,.06f}},
- {"lookgain","Look response","look",10,3,25,.5f,"%.1f",{6,10,16}},
+ {"lookgain","Look response","look",6,2,25,.5f,"%.1f",{4,6,9}},
  {"lookrate","Max turn rate","look",5,1,12,.5f,"%.1f rad/s",{3.5f,5,8}},
  {"jumpclimb","Climb before jumps","jumps",1.2f,0,4,.1f,"%.1f m",{1.f,1.2f,1.6f}},
  {"jumpback","Hang back before jumps","jumps",2,0,6,.25f,"%.2f m",{2.5f,2,1.5f}},
