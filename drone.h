@@ -28,7 +28,7 @@ static void toggle(bool on){
     {int& savedMode=H->persist->savedMode;auto mode=(int*)((BYTE*)GetModuleHandleW(nullptr)+0x3df798);
      if(on&&savedMode<0&&*mode>=0&&*mode<=2){savedMode=*mode;*mode=2;fx::note("drone camera mode %d -> 2\n",savedMode);}
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
-    if(!on){spatial::restore();H->camRemove();}
+    if(!on){spatial::restore();H->camera->override_=false;}
     else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
     chase::reset();enabled=on;init=false;bank=0;memset(velocity,0,sizeof velocity);
     fx::note("drone on=%d suppressed=%d\n",int(on),polls);
@@ -93,7 +93,16 @@ static void controls(HDC dc,bool track){
 // Per frame, from the SwapBuffers hook.
 static void frame(HDC dc){
     chase::sample();
-    controls(dc,chase::frame.count>0);
+    // On track the race feed runs; in replays it may not, so a rendered 3D scene
+    // (main camera pass seen in the last second) is enough for free flight.
+    static ULONGLONG scene;auto now=GetTickCount64();
+    // The camera hook stays installed (observe only while off): each main pass sets gameValid.
+    if(!H->camera->installed)H->camInstall();
+    if(enabled||H->camera->gameValid){scene=now;if(!enabled)H->camera->gameValid=false;}
+    bool world=now-scene<1000;
+    {static int lastState=-1;int st=(chase::frame.count>0)*2+world;
+     if(st!=lastState){lastState=st;fx::note("scene state: race feed=%d riders, 3d scene=%d\n",chase::frame.count,int(world));}}
+    controls(dc,chase::frame.count>0||world);
     if(!enabled)return;
     if(!H->camera->installed){toggle(false);return;}
     {GLint vp[4];glGetIntegerv(GL_VIEWPORT,vp);memset(lens,0,sizeof lens);
