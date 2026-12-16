@@ -14,7 +14,7 @@ static P ps[]={
  {"accel","Acceleration","follow",14,2,20,.5f,"%.1f",{11,14,17}},
  {"maxspeed","Max speed","follow",75,20,100,5,"%.0f m/s",{65,75,85}},
  {"anticip","Corner anticipation","follow",1,0,2,.05f,"%.2f",{.85f,1,1.2f}},
- {"orbit","Orbit angle in corners","follow",45,0,110,5,"%.0f deg",{35,45,60}},
+ {"orbit","Orbit angle in corners","follow",90,0,110,5,"%.0f deg",{70,90,100}},
  {"jumpclimb","Climb before jumps","jumps",1.2f,0,3,.1f,"%.1f m",{1.4f,1.2f,1.f}},
  {"airh","Airborne height","jumps",1.6f,.5f,3,.1f,"%.1f m",{1.8f,1.6f,1.4f}},
  {"jumpreact","Jump reaction","jumps",.45f,.1f,1.2f,.05f,"%.2f s",{.55f,.45f,.35f}},
@@ -31,7 +31,7 @@ static const MXBUI_Api* ui;static int handle;
 static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\n",preset);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
 static void apply(int k){preset=k;if(k<3)for(auto&p:ps)p.v=p.def[k];}
 static void load(const fs::path& root){
-    file=root/L"fpvdrone_settings3.ini";apply(1);
+    file=root/L"fpvdrone_settings4.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
         if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
 }
