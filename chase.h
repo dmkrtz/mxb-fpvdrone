@@ -124,7 +124,7 @@ static Ahead lookAhead(const race::Rider& r,float reach,V fwd,float rampReach){
     }
     {float L=reach;V q=at(s+S*L)-at(s);a.bend=(q.x*rr.x+q.z*rr.z)/L;}
     // Direction change of the track from here to 14 m ahead (+ = to the rider's right).
-    {float e=std::min(reach,40.f);V t=(at(s+S*(e+1))-at(s+S*(e-1))).unit();a.turn14=atan2f(t.x*rr.x+t.z*rr.z,t.x*f.x+t.z*f.z);}   // >0: bends towards rr (rider's right)
+    {V t0=(at(s-S*5)-at(s-S*7)).unit(),t=(at(s+S*23)-at(s+S*21)).unit();a.turn14=atan2f(t.x*t0.z-t.z*t0.x,t.x*t0.x+t.z*t0.z);}   // >0: bends towards rr (rider's right)
     for(float d=2;d<=rampReach;d+=1){float sl=(lineH(s+S*(d+2))-lineH(s+S*d))/2;a.ramp=std::max(a.ramp,sl);}
     a.ok=true;return a;
 }
@@ -138,7 +138,7 @@ static float offSide,offUp,offFar=1;
 struct Laps{int n;float last;bool seen;};
 static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
-static int aimId=-1,cycle;static float switchT;   // rider under the crosshair; d-pad request (-1/+1)
+static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng,idleSide,manualT;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;
@@ -303,14 +303,15 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // own axis by itself. Orbit angle smoothed with 0.35 s.
         // Default: straight behind. Deadzone: track turning < 22 deg over the next
         // 14 m keeps the orbit at 0; real corners scale it up to 65 deg outside.
-        float tA=fabsf(antTurn14),dz=.384f;
-        float turnDir=tA<dz?0.f:(antTurn14>0?1.f:-1.f)*std::clamp((tA-dz)/(1.57f-dz),0.f,1.f);
+        float tA=fabsf(antTurn14),dz=.105f;   // 6 deg; full orbit from 18 deg
+        float turnDir=tA<dz?0.f:(antTurn14>0?1.f:-1.f)*std::clamp((tA-dz)/.209f,0.f,1.f);
         float wantOrbit=-turnDir*tune::g("orbit")*.01745f;
         if(jumpPrep>.01f){float side=orbitA!=0?(orbitA>0?1.f:-1.f):(turnDir>0?-1.f:1.f);
             wantOrbit=wantOrbit+(side*.96f-wantOrbit)*jumpPrep*(fabsf(turnDir)<.5f?1.f:0.f);}
         // Airborne (whip, scrub): the orbit is frozen - only the track decides it,
         // never the bike's rotation in the air.
-        if(air<=0)orbitA+=(wantOrbit-orbitA)*(1-expf(-dt/(fabsf(wantOrbit)>fabsf(orbitA)?.35f:.22f)));   // in soft, back quick
+        dbgAir=air;dbgOk=useLine&&rider?1:0;
+        if(air<=1.f)orbitA+=(wantOrbit-orbitA)*(1-expf(-dt/(fabsf(wantOrbit)>fabsf(orbitA)?.35f:.22f)));   // in soft, back quick
         float radius=g2+(5.75f-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
         V goal=p+(back*(-cosf(orbitA))+right*sinf(orbitA))*radius+right*offSide;
         // Standing rider: slowly orbit around him.
