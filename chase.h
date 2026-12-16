@@ -204,7 +204,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // Surface under the rider (learned / centerline), else the rider's own height.
     float riderGround=ground::floorAt(p.x,p.z);
     if(riderGround<-1e8f||riderGround>p.y)riderGround=p.y-1;
-    float air=std::max(0.f,p.y-1-riderGround-.6f);   // how far the rider is airborne
+    float air=pace>4.f?std::max(0.f,p.y-1-riderGround-.6f):0.f;   // how far the rider is airborne
     lookY+=(p.y-lookY)*(1-expf(-14.f*dt));
     if(mode==2){
         V base=pace>1.5f?speed.flat().unit():dir(bearing);
@@ -225,7 +225,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float under=ground::floorAt(goal.x,goal.z);
         float surface=under>-1e8f?std::max(under,riderGround-3.f):riderGround;
         float target=surface+std::max(.6f,1.6f+.03f*pace+offUp)+.5f*air;
-        baseY+=(target-baseY)*(1-expf(-6.f*dt));
+        baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:4.f)*dt));
         goal.y=baseY;
         // Keep the rider visible over crests, but never climb far above him.
         for(int i=1;i<=10;i++){

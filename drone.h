@@ -52,9 +52,12 @@ static void shutdown(){
 }
 static void controls(HDC dc,bool track){
     static bool held;
-    static ULONGLONG last,scan;
-    auto now=GetTickCount64();
-    float dt=std::min(.05f,float(now-last)*.001f);last=now;
+    static ULONGLONG scan;static double last;
+    // Precise frame time: GetTickCount64 ticks in ~16 ms steps, which made the
+    // camera move 0 / 16 / 0 / 16 ms per frame - the stutter and the rider "ghosting".
+    LARGE_INTEGER q,f;QueryPerformanceCounter(&q);QueryPerformanceFrequency(&f);
+    double now=double(q.QuadPart)/double(f.QuadPart);
+    float dt=last>0?std::clamp(float(now-last),0.f,.05f):0.f;last=now;
     bool focused=GetForegroundWindow()==WindowFromDC(dc);
     bool pressed=focused&&down(VK_F6);
     if(pressed&&!held&&track)toggle(!enabled);
@@ -66,9 +69,9 @@ static void controls(HDC dc,bool track){
         if(input)readPad=(Read)GetProcAddress(input,"XInputGetState");
     }
     XINPUT_STATE state{};
-    if(readPad && (pad>=0||now>=scan)){
+    if(readPad && (pad>=0||GetTickCount64()>=scan)){
         if(pad<0){
-            scan=now+1500;
+            scan=GetTickCount64()+1500;
             if(readPad(0,&state)==ERROR_SUCCESS){pad=0;fx::note("drone XInput slot=%d\n",pad);}
         }else if(readPad(pad,&state)!=ERROR_SUCCESS){pad=-1;state={};}
     }

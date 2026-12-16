@@ -14,6 +14,10 @@ static bool (*lineHeight)(float,float,float,float&);
 static long long cell(int x,int z){return (long long)(x+1000000)*2000003+(z+1000000);}
 static void learn(float x,float y,float z){
     if(seen.size()>400000)return;
+    // Riders are only airborne over jumps and crashes: a height far above the
+    // centerline is a jump or a flying rider, not ground (it lifted the drone over
+    // jumps and kept it up after crashes).
+    float l;if(lineHeight&&lineHeight(x,z,6.f,l)&&y>l+1.2f)return;
     auto k=cell(int(floorf(x*.5f)),int(floorf(z*.5f)));
     auto it=seen.find(k);if(it==seen.end())seen[k]=y;else if(y<it->second)it->second=y;
 }
@@ -35,19 +39,28 @@ static float floorAt(float x,float z){
     for(int j=iz-1;j<=iz+1;j++)for(int i=ix-1;i<=ix+1;i++)h=std::max(h,heightAt(i,j));
     return h+.48f;
 }
+// Floor contact without jumps: below the floor the drone gets an upward speed
+// that grows with the depth (a spring); only 0.5 m below it is held hard.
+static float stepDt=.016f;
+static void soft(float* pos,float* vel,float y){
+    if(y<-1e8f||pos[1]>=y)return;
+    float depth=y-pos[1];
+    vel[1]=std::max(vel[1],depth*10.f);
+    if(depth>.5f)pos[1]=y-.5f;
+}
 static void constrain(float* pos,float* vel){
     if(heights.empty()){
         float y=learnedAt(pos[0],pos[2])+.45f;
-        if(y>-1e8f&&pos[1]<y){pos[1]=y;vel[1]=std::max(vel[1],0.f);}
+        soft(pos,vel,y);
         return;
     }
     pos[0]=std::clamp(pos[0],ox+.1f,ox+width-.1f);
     pos[2]=std::clamp(pos[2],oz+.1f,oz+depth-.1f);
-    float y=floorAt(pos[0],pos[2]);
-    if(pos[1]<y){pos[1]=y;vel[1]=std::max(vel[1],0.f);}
+    soft(pos,vel,floorAt(pos[0],pos[2]));
 }
 static void move(float* pos,float* vel,float dt){
     int steps=std::max(1,int(ceilf(dt*std::max(fabsf(vel[0]),fabsf(vel[2]))/.075f)));
+    stepDt=dt/steps;
     for(int k=0;k<steps;k++){
         for(int i=0;i<3;i++)pos[i]+=vel[i]*dt/steps;
         constrain(pos,vel);
