@@ -1,0 +1,55 @@
+# Findings about the game
+
+Everything here was found by reading the running game (process memory, disassembly, GL call order) with the build that was current in December 2026. Addresses are relative to the start of `mxbikes.exe` and **will move with a game update** - check before relying on them. "Verified" means read live and matched against what the game shows.
+
+## Addresses
+
+| Address | What | State |
+|---|---|---|
+| `exe+0x249790` | view setup per render pass, `setupView(ctx)`; `ctx+0x30` -> camera, `camera+0x60` world matrix (row-major, rotation rows = GL view columns, column 3 = eye) | used by the loader hook, verified |
+| `exe+0x3df798` | camera mode: 0 static onboard, 1 helmet, 2 external | used (saved / restored around the drone) |
+| `exe+0x599044` | client table, 50 entries of `0x2E0` bytes: `+0` state (>= 1 active; 2 on track), `+4` client id, `+8` ping in ms, `+0x14` name (char) | verified live with 21 players; read only |
+| `exe+0x598874` | own ping | seen, not used |
+| `exe+0x2a3fa0` | getter for client table entries | seen, not used |
+| `exe+0x3432e0` | string `"Ping: %d"` | how the table was found |
+| `exe+0x399608` (3 floats) | audio listener position in game coordinates; setter `exe+0x288520` | written each frame by `spatial.h`; whether the write lands before the game's voice selection is **not verified** |
+| `exe+0x289EF0` | audio update | seen |
+| `exe+0x287E00` | voice priority, measures distance from the listener global | seen |
+| `exe+0x585960 / 80 / 88 / d0` | OpenAL function pointers: SourceStop, Source3f, SourcePlay, Listenerfv | seen |
+| `exe+0x395E60` | draw distance table (500 / 700 / 1000 m), setting index at `exe+0x4CA414` | seen |
+| rider `+0x50C4` | render flag | **do not clear** (jitter, audio stutter) |
+
+Names in the plugin come from `RaceAddEntry`; the client table is matched by name to get the ping.
+
+## Rendering
+
+- The game builds its 3D projection with `glFrustum`. Several frustums per frame: the main view first, then rider / shadow passes. The main view is the first one with the screen aspect.
+- Default projection is about 69 deg vertical / 101 deg horizontal.
+- The 2D UI is drawn with `glOrtho` after the 3D view.
+- Scaling the frustum changes the picture, but the game still culls with its own field of view: wider than default can make objects pop in at the edges, narrower is safe.
+- The framebuffer has **no alpha channel** - destination-alpha tricks do not work (it gave a black square).
+- Coplanar overlays z-fight even with polygon offset when drawn in several overlapping pieces; one quad with a texture avoids it.
+- `glPixelStorei` state and the texture matrix are shared with the game. Changing them without restoring is a suspected cause of a crash on the next track load (exception `0xc0000409` in `mxbikes.exe`, not proven).
+- The sun is `GL_LIGHT0` with a directional position.
+
+## Audio
+
+- The game plays at most 32 OpenAL voices and picks them by distance to the listener global above. With the camera far from the followed rider, his engine sound was cut off in bursts. Fix in `spatial.h`: write the drone position to that global, and scale each source's gain by its distance to the drone (full within 12 m, 20 % from 60 m).
+
+## Race data
+
+- `RaceTrackPosition` gives the lap fraction only. Race distance = laps + fraction; laps are counted in `chase.h` when a rider's progress wraps.
+- Positions arrive in steps (network). The follower flies on a smoothed, extrapolated point, but the camera must aim at the **live** position the game draws - a 1-2 m mismatch at 3-5 m range put the rider at the frame edge.
+- Tracks can be ridden against the centerline direction. Anything that looks ahead on the centerline must walk it in the rider's direction of travel and measure sides in his frame.
+- Some tracks deliver no usable centerline (HUD shows `NO LINE`); the follower then reacts to the rider's yaw rate only.
+
+## MXB-UI
+
+- Plugin API 3 (MXB-UI Preview 1.1.13 or newer): `GetUiHidden`, `SetUiHidden(handle, hidden)`, `ToggleUiHidden`, `AddUiListener`. The drone hides the MXB-UI interface while it flies and shows it again on exit. Its own HUD is drawn with GL and stays visible.
+- Settings use `Poll()`, updates use `MXBUI_UpdateInfo` exported by loader and core.
+
+## Tools that worked
+
+- Reading the live process from Python (`ReadProcessMemory` via ctypes), a dump of the image, capstone for disassembly.
+- `hwwatch.h`: put `exe+<hex>` into `plugins/mxb_fpvdrone/hwwatch.flag`; the code addresses that read / write it are logged for 3 s.
+- Windows event log (Application, id 1000) for the faulting module and offset after a crash.

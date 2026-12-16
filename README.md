@@ -8,7 +8,7 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 
 | Pad | Keyboard | Action |
 |---|---|---|
-| F6 / Options | F6 | Drone on/off (Options exits) (Esc also exits); in replays it also hides the replay overlay |
+| F6 / Options | F6 | Drone on/off (Options exits) (Esc also exits); also hides the MXB-UI interface / replay overlay |
 | | H | Hide / show the drone HUD |
 | LS / RS | W A S D / arrows | Move / look |
 | LT / RT | Q / E | Down / up |
@@ -16,20 +16,37 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 | L3 | Shift | Boost |
 | A | L | Lock the rider under the crosshair / release |
 | Y | F | Follower cam (FPV chase) / aim only |
-| D-pad ← → | , . | Previous / next rider (race order) |
+| D-pad ← → | , . | Previous / next rider (race order); with nothing locked: right = leader, left = last rider |
+| D-pad ↑ ↓ | PageUp / PageDown | Field of view narrower / wider (loader ABI 4) |
 | X | C | Follower: centerline guidance on/off |
 | B | R | Follower: reset offset |
-| LS, LT/RT (follower) | | Side and distance / lower and higher |
+| LS, LT/RT (follower) | | Side and distance / lower and higher (also while the rider stands: orbit him by hand) |
+| Select | V | First person / third person (a small camera quad flies ahead of the camera) |
+| R3 | 0 | Viewpoints: overview above the track centre, then the saved ones |
+| | 1-4 / Ctrl+1-4 | Fly to / save a viewpoint (kept until the game closes) |
+| | Ctrl+D | Debug line in the HUD and `flw` lines in the log |
 
 While the drone flies, the controller is routed away from the bike. Without window focus the follower keeps tracking and input is ignored.
 
+The HUD shows the followed rider with race position, number, name and ping; the name is coloured green (60 ms) to red (250 ms).
+
+Camera parameters and presets (Smooth / Balanced / Aggressive) are in MXB-UI's plugin settings (F8).
+
 ## Shadow
 
-A soft disc shadow is drawn under the drone. It is skipped while a graphics plugin with its own shadows is active (MXB Graphics ray-traced shadows, Graphics Overhaul, Dirtworks).
+A soft silhouette shadow (one textured quad) is drawn under the drone. It is skipped while a graphics plugin with its own shadows is active (MXB Graphics ray-traced shadows, Graphics Overhaul, Dirtworks).
+
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - loader / core split, files, build, rules for contributors
+- [docs/FOLLOWER.md](docs/FOLLOWER.md) - how the follower camera works, all current values
+- [docs/FINDINGS.md](docs/FINDINGS.md) - what we learned about the game (addresses, render order, audio, pitfalls)
+- [docs/ROADMAP.md](docs/ROADMAP.md) - open work, known weaknesses, design for drones visible to other players (relay)
+- [MXBUI-UPDATES.md](MXBUI-UPDATES.md) - releasing through MXB-UI's updater
 
 ## Build
 
-Visual Studio 2022 with C++ tools. `./build.ps1` builds; `./build.ps1 -Install` copies `mxb_fpvdrone.dlo` to the plugins folder (game closed). Log: `plugins/mxb_fpvdrone/fpvdrone.log`.
+Visual Studio 2022 with C++ tools. `./build.ps1` builds; `./build.ps1 -Publish` publishes the core (`mxb_fpvdrone/fpvdrone_core.dll`, the running game reloads it within a second); `./build.ps1 -Install` also copies the loader `mxb_fpvdrone.dlo` to the plugins folder (game closed). Log: `plugins/mxb_fpvdrone/fpvdrone.log`.
 
 ## Notes
 

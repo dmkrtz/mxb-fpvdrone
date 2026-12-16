@@ -1,0 +1,83 @@
+# Follower camera
+
+Goal: a cinematic FPV broadcast chase in the style of MXGP drone footage. Tuned over about 40 recorded test flights. Everything is in `chase.h`; the values below are the current defaults ("Balanced" preset).
+
+## Terms
+
+- `p`: smoothed aim point (rider + 1 m). `point(r)`: live position + 1 m.
+- Heading is clockwise; `dir(h) = {sin h, 0, cos h}`.
+- `orbitA`: orbit angle around the rider. 0 = straight behind, +-90 deg = beside him.
+- Modes: 0 free, 1 aim only (camera turns, position is flown by hand), 2 follower.
+
+## Position
+
+- Goal = rider + orbit direction x radius. A PD controller flies there: `desired = riderVelocity + (goal - pos) * chase`, `force = (desired - v) * accel`, capped at `accel * 5.7`.
+- Gap behind the rider: `min(4.3 + 0.03 * speed, 5.2) m x dist`. Orbit radius `4.5 x dist`, at jumps 5.0.
+- Beyond 1.5x the wanted gap (at least 7 m) extra closing speed is added, so the drone does not fall far behind.
+- "Behind" is measured along the rider's real direction of travel (follows within about 0.1 s). A lagging reference puts the drone on the **inside** of corners and cancels the orbit - this was a real bug.
+
+## Corner orbit
+
+- `antTurn14`: change of track direction on the centerline from 6 m behind to 22 m ahead of the rider, in his direction of travel. Without a centerline: yaw rate x 0.8, on the ground only.
+- Progressive curve, degrees of turn -> share of the maximum angle: 10 -> 0, 20 -> 0.15, 30 -> 0.35, 40 -> 0.65, 50 -> 0.9, 60+ -> 1.
+- Maximum = "Orbit angle in corners" (65 deg); reduced to 40 deg for turns above 120-170 deg (hairpins).
+- The drone swings to the **outside** and looks into the corner.
+- Dynamics: in 0.75 s, out 0.95 s, rate <= 55 deg/s, acceleration <= 110 deg/s^2. A change of side only after 0.30 s of a stable opposite turn. Frozen while the rider is more than 1 m in the air (whips must not swing the camera).
+- The real position angle is capped at 75 deg off straight-behind.
+- Rule from testing: rather one fly-by less than a hectic change of perspective.
+
+## Height
+
+- "Follow height" 1.15 m, sinking to 0.85 m between 12 and 30 m/s, up to 2.1 m in a full orbit.
+- Before a ramp: + "Climb before jumps" (1.2 m). In the air: at least bike + 1.0 m, at most bike + "Airborne height" (1.6 m).
+- Up rate 6/s, down 3.5/s, 6/s when the rider has dropped more than 1.5 m below (landing, downhill).
+- Terrain clearance along the drone's own path for the next 0.9 s; raised height is damped so a berm does not throw the drone up.
+
+## Look
+
+- The camera points straight at the **live** rider position, smoothed by "Look response" (0.05 s). In an orbit it leads 0.25-0.65 m along his way.
+- Pitch is limited to -25 deg (horizon stays in the picture), but the limit yields so the rider is never lower than 55 % of the way from the centre to the bottom edge.
+- Roll: 0.25 of the bike's lean, at most 12 deg, none in the air.
+- Rider switch: a soft pan over 1.6 s.
+
+## Safety
+
+- Braking distance on the real closing speed to the live bike: `allow = sqrt(2 * 10 * max(d - 3.3, 0))`.
+- Hard minimum distance 3.0 m to the target, 2.2 m to other riders; a soft bubble of 2.5 m in the steering.
+- The drone never passes in front of the rider: level with him it swings out sideways.
+- Line of sight: `zbuf::top` / `zbuf::wall`; the goal is pulled in front of an obstacle (not closer than 3.3 m). HUD debug shows `WALL`.
+
+## Rider switch and idle
+
+- D-pad left / right: next rider in race order. The drone flies over the track (up to 12 m above), with a speed proportional to the remaining distance (2-35 m/s) - no teleport, no slingshot.
+- With nothing locked (started from the pit), the d-pad picks the leader (right) or the last rider (left).
+- Rider standing for more than 1.5 s: slow orbit with breathing radius and height. Sticks override (side = orbit, forward = distance, LT / RT height); automatic again after 3 s.
+
+## Switched off
+
+- Surprise overshoot on crashes / spins (the drone keeps its momentum and swings past): computed as `dbgCrash` but disabled with `if(false && ...)`. It looked hectic.
+
+## Settings (F8)
+
+| Id | Label | Default | Presets Smooth / Balanced / Aggressive |
+|---|---|---|---|
+| `dist` | Follow distance | 1.0x | 1.1 / 1.0 / 0.95 |
+| `height` | Follow height | 1.15 m | 1.3 / 1.15 / 1.0 |
+| `chase` | Catch-up strength | 3.4 | 2.9 / 3.4 / 4.2 |
+| `accel` | Acceleration | 10.5 | 9 / 10.5 / 13 |
+| `maxspeed` | Max speed | 75 m/s | 65 / 75 / 85 |
+| `anticip` | Corner anticipation | 1.0 | legacy, hardly used |
+| `orbit` | Orbit angle in corners | 65 deg | 50 / 65 / 80 |
+| `jumpclimb` | Climb before jumps | 1.2 m | 1.4 / 1.2 / 1.0 |
+| `airh` | Airborne height | 1.6 m | 1.8 / 1.6 / 1.4 |
+| `jumpreact` | Jump reaction | 0.45 s | 0.55 / 0.45 / 0.35 |
+| `lookresp` | Look response | 0.05 s | 0.08 / 0.05 / 0.03 |
+| `bank` | Share of bike lean | 0.25 | 0.2 / 0.25 / 0.35 |
+| `manual` | Free flight speed | 18 m/s | 12 / 18 / 25 |
+| `boost` | Boost speed | 45 m/s | 35 / 45 / 60 |
+
+## Debugging
+
+Ctrl+D adds `Curv | Orbit is/want | dist | Air` to the HUD and writes four lines per second to the log:
+
+`flw orbit=.. want=.. rate=.. dist=.. curv=.. air=.. crash=.. wall=.. brake=..`
