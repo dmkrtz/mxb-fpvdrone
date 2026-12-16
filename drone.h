@@ -1,0 +1,131 @@
+#pragma once
+#include <Xinput.h>
+#include "spatial.h"
+#include "ground.h"
+#include "chase.h"
+#include "camhook.h"
+// Free flight, lock and follower. The game renders the main pass from the drone
+// through camhook; this file only moves the drone and builds its camera matrix.
+namespace pad { int route(int enable); }
+namespace drone {
+static float lens[16];
+static bool enabled,init;
+static float eye[3],heading,pitch,bank,velocity[3],camera[16];
+static HMODULE input;
+using Read=DWORD(WINAPI*)(DWORD,XINPUT_STATE*);
+static Read readPad;
+static int pad=-1;
+static bool down(int key){return (GetAsyncKeyState(key)&0x8000)!=0;}
+static float axis(SHORT value){
+    float x=value/32768.f;
+    float mag=std::max(0.f,(fabsf(x)-.17f)/.83f);
+    return copysignf(mag*(.35f+.65f*mag),x);
+}
+static float trigger(BYTE value){return std::max(0.f,(int(value)-12)/243.f);}
+static void toggle(bool on){
+    int polls=pad::route(on);
+    if(on && polls<0){fx::note("drone disabled: XInput routing unavailable\n");return;}
+    // Camera mode exe+0x3df798: 0 static onboard, 1 helmet, 2 external.
+    // Onboard modes skip body, helmet, swingarm, chain and rear wheel, so force external.
+    {static int savedMode=-1;auto mode=(int*)((BYTE*)GetModuleHandleW(nullptr)+0x3df798);
+     if(on&&savedMode<0&&*mode>=0&&*mode<=2){savedMode=*mode;*mode=2;fx::note("drone camera mode %d -> 2\n",savedMode);}
+     else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
+    if(!on){spatial::restore();camhook::remove();}
+    else if(camhook::install()){camhook::overrideOn=false;camhook::gameValid=false;}
+    else {pad::route(0);fx::note("drone disabled: camera hook unavailable\n");return;}
+    chase::reset();enabled=on;init=false;bank=0;memset(velocity,0,sizeof velocity);
+    fx::note("drone on=%d suppressed=%d\n",int(on),polls);
+}
+static void shutdown(){
+    if(enabled)toggle(false);
+    camhook::remove();
+    if(input)FreeLibrary(input);
+}
+static void controls(HDC dc,bool track){
+    static bool held;
+    static ULONGLONG last,scan;
+    auto now=GetTickCount64();
+    float dt=std::min(.05f,float(now-last)*.001f);last=now;
+    bool focused=GetForegroundWindow()==WindowFromDC(dc);
+    bool pressed=focused&&down(VK_F6);
+    if(pressed&&!held&&track)toggle(!enabled);
+    held=pressed;
+    if(!enabled)return;
+    if(!track||(focused&&down(VK_ESCAPE))){toggle(false);return;}
+    if(!input){
+        input=LoadLibraryExW(L"xinput1_4.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if(input)readPad=(Read)GetProcAddress(input,"XInputGetState");
+    }
+    XINPUT_STATE state{};
+    if(readPad && (pad>=0||now>=scan)){
+        if(pad<0){
+            scan=now+1500;
+            if(readPad(0,&state)==ERROR_SUCCESS){pad=0;fx::note("drone XInput slot=%d\n",pad);}
+        }else if(readPad(pad,&state)!=ERROR_SUCCESS){pad=-1;state={};}
+    }
+    if(!init)return;
+    // Without focus keep flying (follower keeps tracking), but ignore pad and keyboard.
+    bool kb=focused;
+    if(!focused)state={};
+    const auto& g=state.Gamepad;
+    float climb=trigger(g.bRightTrigger)-trigger(g.bLeftTrigger)+(!kb?0:down('E')-down('Q'));
+    float turn=axis(g.sThumbRX)+(!kb?0:down(VK_RIGHT)-down(VK_LEFT));
+    float forward=axis(g.sThumbLY)+(!kb?0:down('W')-down('S'));
+    float strafe=axis(g.sThumbLX)+(!kb?0:down('D')-down('A'));
+    {static bool heldL,heldR;bool l=g.wButtons&XINPUT_GAMEPAD_DPAD_LEFT,r=g.wButtons&XINPUT_GAMEPAD_DPAD_RIGHT;
+     l=l||(kb&&down(VK_OEM_COMMA));r=r||(kb&&down(VK_OEM_PERIOD));
+     if(l&&!heldL)chase::cycle=-1;if(r&&!heldR)chase::cycle=1;heldL=l;heldR=r;}
+    if(chase::update((g.wButtons&XINPUT_GAMEPAD_A)||(kb&&down('L')),
+        (g.wButtons&XINPUT_GAMEPAD_Y)||(kb&&down('F')),
+        (g.wButtons&XINPUT_GAMEPAD_X)||(kb&&down('C')),
+        (g.wButtons&XINPUT_GAMEPAD_B)||(kb&&down('R')),
+        strafe,forward,climb,dt,camera,lens,eye,velocity,heading,pitch,bank))return;
+    float tilt=axis(g.sThumbRY)+(!kb?0:down(VK_UP)-down(VK_DOWN));
+    float roll=bool(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)-bool(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER);
+    if(chase::mode)turn=tilt=0;
+    heading+=dt*turn*1.65f;
+    pitch=std::clamp(pitch+dt*tilt*1.25f,-1.43f,1.43f);
+    float blend=1-expf(-dt*5.f);
+    bank+=blend*(.65f*roll-.21f*strafe-.09f*turn-bank);
+    float speed=(g.wButtons&XINPUT_GAMEPAD_LEFT_THUMB)||(kb&&down(VK_SHIFT))?22.f:9.f;
+    float target[]={speed*(sinf(heading)*forward+cosf(heading)*strafe),speed*.66f*climb,
+                    speed*(cosf(heading)*forward-sinf(heading)*strafe)};
+    for(int i=0;i<3;i++)velocity[i]+=blend*(target[i]-velocity[i]);
+    ground::move(eye,velocity,dt);
+}
+// Per frame, from the SwapBuffers hook.
+static void frame(HDC dc){
+    chase::sample();
+    controls(dc,chase::frame.count>0);
+    if(!enabled)return;
+    if(!camhook::installed){toggle(false);return;}
+    {GLint vp[4];glGetIntegerv(GL_VIEWPORT,vp);memset(lens,0,sizeof lens);
+     lens[5]=1.73f;lens[0]=vp[2]>0?lens[5]*vp[3]/vp[2]:lens[5];lens[11]=-1;}
+    if(!init){
+        if(!camhook::gameValid)return;
+        auto W=camhook::gameWorld;
+        eye[0]=W[3];eye[1]=W[7]+2.5f;eye[2]=W[11];
+        heading=atan2f(W[2],W[10]);pitch=asinf(std::clamp(W[6],-1.f,1.f));
+        if(!(std::isfinite(eye[0])&&std::isfinite(eye[1])&&std::isfinite(eye[2])&&std::isfinite(heading)&&std::isfinite(pitch)))return;
+        init=true;fx::note("drone start at game camera %.1f %.1f %.1f\n",eye[0],eye[1],eye[2]);
+    }
+    // Never hand the game a broken camera.
+    for(int i=0;i<3;i++)if(!std::isfinite(eye[i])||!std::isfinite(velocity[i])){
+        fx::note("drone state invalid, reset to game camera\n");init=false;memset(velocity,0,sizeof velocity);chase::reset();return;}
+    if(!std::isfinite(heading))heading=0;if(!std::isfinite(pitch))pitch=0;if(!std::isfinite(bank))bank=0;
+    ground::constrain(eye,velocity);
+    float c=cosf(heading),s=sinf(heading),cp=cosf(pitch),sp=sinf(pitch);
+    float x[]={c,0,-s},y[]={-s*sp,cp,-c*sp},z[]={s*cp,sp,c*cp};
+    memset(camera,0,sizeof camera);camera[15]=1;
+    for(int i=0;i<3;i++){
+        camera[i*4]=x[i]*cosf(bank)+y[i]*sinf(bank);
+        camera[i*4+1]=y[i]*cosf(bank)-x[i]*sinf(bank);
+        camera[i*4+2]=z[i];
+        for(int j=0;j<3;j++)camera[12+j]-=camera[i*4+j]*eye[i];
+    }
+    auto& w=camhook::world;
+    for(int r=0;r<3;r++){for(int c2=0;c2<3;c2++)w[r*4+c2]=camera[r*4+c2];w[r*4+3]=eye[r];}
+    w[12]=w[13]=w[14]=0;w[15]=1;camhook::overrideOn=true;
+    spatial::fly(eye,camera,velocity);
+}
+}

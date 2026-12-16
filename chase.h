@@ -1,0 +1,222 @@
+#include <algorithm>
+#include <vector>
+#pragma once
+#include "race_feed.h"
+#include "race_host.h"
+namespace chase {
+static race::Segment line[8192];
+static race::Frame frame;
+static unsigned revision=~0u;
+static void buildPath();
+static void reset();
+static void sample(){
+    if(!::readRace(&frame,line,revision,8192)){frame.count=0;return;}
+    static int last=-1;
+    if(revision!=frame.revision||last!=frame.count){
+        if(revision!=frame.revision){reset();buildPath();}
+        revision=frame.revision;last=frame.count;
+        auto& r=frame.riders[0];
+        fx::note("race feed n=%d segments=%d id=%d xyz=%.2f %.2f %.2f yaw=%.2f progress=%.5f\n",last,frame.segments,r.id,r.x,r.y,r.z,r.yaw,r.progress);
+        for(int i=0;i<std::min(frame.segments,5);i++){
+            auto& g=line[i];
+            fx::note("line %d len=%.3f rad=%.3f angle=%.3f x=%.3f z=%.3f h=%.3f\n",i,g.length,g.radius,g.angle,g.x,g.z,g.height);
+        }
+    }
+}
+struct V {
+    float x=0,y=0,z=0;
+    V operator+(V b)const{return {x+b.x,y+b.y,z+b.z};}
+    V operator-(V b)const{return {x-b.x,y-b.y,z-b.z};}
+    V operator*(float f)const{return {x*f,y*f,z*f};}
+    float len()const{return sqrtf(x*x+y*y+z*z);}
+    V cap(float limit)const{return *this*(limit/std::max(limit,len()));}
+    V flat()const{return {x,0,z};}
+    V unit()const{return *this*(1/std::max(.001f,len()));}
+};
+static V point(const race::Rider& r){return {r.x,r.y+1.f,r.z};}
+static V dir(float a){return {sinf(a),0,cosf(a)};}
+static float wrap(float a){return atan2f(sinf(a),cosf(a));}
+static bool valid(const race::Rider& r){
+    using namespace ground;
+    if(!(fabsf(r.x)<20000&&fabsf(r.z)<20000&&fabsf(r.y)<10000))return false;
+    if(heights.empty())return true;   // no ground found (some maps): accept any sane position
+    return r.x>=ox-50&&r.z>=oz-50&&r.x<=ox+width+50&&r.z<=oz+depth+50;
+}
+// Arc length lookup. MXB headings are clockwise from +Z, radii signed.
+static std::vector<float> distances;
+static float total;
+static bool closed;
+static V at(float s){
+    s=closed?s-total*floorf(s/total):std::clamp(s,0.f,total);
+    int i=std::max(0,int(std::upper_bound(distances.begin(),distances.end(),s)-distances.begin())-1);
+    auto& a=line[i];float h=a.angle*.017453293f,d=s-distances[i];
+    float half=a.type&&fabsf(a.radius)>.01f?.5f*d/a.radius:0;
+    return V{a.x,0,a.z}+dir(h+half)*(fabsf(half)<.00001f?d:d*sinf(half)/half);
+}
+static void buildPath(){
+    distances.clear();total=0;closed=false;
+    for(int i=0;i<frame.segments;i++){
+        auto& a=line[i];
+        if(!(a.length>0&&a.length<10000&&fabsf(a.x)<100000&&fabsf(a.z)<100000&&
+             fabsf(a.angle)<10000&&std::isfinite(a.radius))){total=0;return;}
+        distances.push_back(total);total+=a.length;
+    }
+    if(total>10)closed=(at(0)-at(total)).len()<4;
+}
+// Track surface height near (x,z) from the centerline (segment start heights,
+// linearly blended). Returns false further than 'reach' metres from the line.
+static bool lineHeight(float x,float z,float reach,float& y){
+    if(total<=10)return false;
+    float best=reach*reach;bool hit=false;
+    for(float s=0;s<total;s+=2.f){
+        V p=at(s);float dx=p.x-x,dz=p.z-z,d=dx*dx+dz*dz;
+        if(d<best){
+            best=d;hit=true;
+            int i=std::max(0,int(std::upper_bound(distances.begin(),distances.end(),s)-distances.begin())-1);
+            int j=(i+1)%frame.segments;float f=line[i].length>0?(s-distances[i])/line[i].length:0;
+            y=line[i].height+(line[j].height-line[i].height)*std::clamp(f,0.f,1.f);
+        }
+    }
+    return hit;
+}
+static V course(const race::Rider& r,V fallback,float gap){
+    if(!(total>10&&r.progress>=0&&r.progress<=1))return fallback;
+    float s=r.progress*total;
+    V pos=point(r).flat();
+    float error=(at(s)-pos).len();
+    // In the paddock or after a reset, do not steer towards an unrelated lane.
+    if(error>16)return fallback;
+    V tangent=(at(s+3)-at(s-gap)).unit();
+    if(tangent.len()<.9f)return fallback;
+    float align=tangent.x*fallback.x+tangent.z*fallback.z;
+    float w=std::clamp((16-error)/9,0.f,1.f)*std::clamp(align+.3f,0.f,1.f);
+    return (fallback*(1-.78f*w)+tangent*(.78f*w)).unit();
+}
+static int mode,id;
+static bool heldA,heldY,heldX,heldB;
+// Follower options: centerline alignment and a user offset relative to the rider
+// (side +right, height, distance factor). Kept across lock/release.
+static bool useLine=true;
+static float offSide,offUp,offFar=1;
+static int aimId=-1,cycle;   // rider under the crosshair; d-pad request (-1/+1)
+static float idleT,orbitAng;
+static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
+static float bearing,accel;
+static ULONGLONG stamp;
+static void reset(){
+    mode=0;heldA=heldY=true;speed={};stamp=0;accel=0;
+}
+static int pick(const float* camera,const float* proj){
+    float best=.24f;int result=-1;
+    for(int i=0;i<frame.count;i++){
+        auto& r=frame.riders[i];if(!valid(r))continue;
+        V p=point(r);
+        auto axis=[&](int k){return p.x*camera[k]+p.y*camera[4+k]+p.z*camera[8+k]+camera[12+k];};
+        float depth=axis(2);if(depth<.4f)continue;
+        float x=axis(0)*proj[0]/depth+proj[8],y=axis(1)*proj[5]/depth+proj[9];
+        float score=hypotf(x*proj[5]/proj[0],y);
+        if(score<best){best=score;result=i;}
+    }
+    return result;
+}
+static bool update(bool a,bool y,bool x,bool b,float side,float closer,float climb,float dt,const float* camera,const float* proj,
+                   float* eye,float* velocity,float& heading,float& pitch,float& bank){
+    bool lock=a&&!heldA,follow=y&&!heldY,line=x&&!heldX,zero=b&&!heldB;heldA=a;heldY=y;heldX=x;heldB=b;
+    if(mode==2){
+        if(line){useLine=!useLine;fx::note("chase centerline=%d\n",int(useLine));}
+        if(zero){offSide=offUp=0;offFar=1;fx::note("chase offset reset\n");}
+        offSide=std::clamp(offSide+side*7.f*dt,-18.f,18.f);
+        offUp=std::clamp(offUp+climb*5.f*dt,-1.8f,18.f);
+        offFar=std::clamp(offFar*expf(-closer*.9f*dt),.45f,3.f);
+    }
+    if(!mode){int i=pick(camera,proj);aimId=i<0?-1:frame.riders[i].id;}
+    if(mode&&cycle){
+        // Next/previous rider in race order (by lap progress).
+        std::vector<int> order;for(int i=0;i<frame.count;i++)if(valid(frame.riders[i]))order.push_back(i);
+        std::sort(order.begin(),order.end(),[](int a,int b){return frame.riders[a].progress>frame.riders[b].progress;});
+        int at=-1;for(int k=0;k<(int)order.size();k++)if(frame.riders[order[k]].id==id)at=k;
+        if(order.size()>1){
+            int n=(int)order.size(),k=at<0?0:((at+cycle)%n+n)%n;auto& r=frame.riders[order[k]];
+            id=r.id;prev=point(r);aim=prev;lookY=aim.y;speed={};accel=0;
+            fx::note("chase switched id=%d\n",id);
+        }
+        cycle=0;
+    }
+    cycle=0;
+    if(lock&&mode){mode=0;fx::note("chase released\n");return false;}
+    if(!mode&&(lock||follow)){
+        int i=pick(camera,proj);if(i<0){fx::note("chase no target\n");return false;}
+        auto& r=frame.riders[i];id=r.id;prev=point(r);stamp=frame.stamp;
+        speed={};accel=0;bearing=heading;mode=1;aim=point(r);baseY=lookY=aim.y;
+        fx::note("chase locked id=%d progress=%.4f length=%.1f\n",id,r.progress,total);
+    }
+    if(!mode)return false;
+    if(follow){mode=mode==1?2:1;fx::note("chase mode=%d\n",mode);}
+    const race::Rider* rider=nullptr;
+    for(int i=0;i<frame.count;i++)if(frame.riders[i].id==id&&valid(frame.riders[i]))rider=&frame.riders[i];
+    V pos{eye[0],eye[1],eye[2]},v{velocity[0],velocity[1],velocity[2]};
+    if(!rider||(point(*rider)-prev).len()>15){
+        mode=0;std::fill_n(velocity,3,0.f);fx::note("chase lost\n");return false;
+    }
+    V p=point(*rider);
+    if(frame.stamp>=stamp+12){
+        float t=(frame.stamp-stamp)*.001f;
+        V instant=((p-prev)*(1/t)).cap(65);
+        float before=speed.flat().len();
+        speed=speed+(instant-speed)*(1-expf(-4*t));
+        accel+=(std::clamp((speed.flat().len()-before)/t,-12.f,12.f)-accel)*(1-expf(-5*t));
+        stamp=frame.stamp;prev=p;
+    }
+    // Dead-reckon with the filtered speed, then pull gently towards the reported
+    // position. Large gaps (reset, teleport) snap instead of sliding.
+    aim=aim+speed*dt;
+    if((p-aim).len()>6)aim=p;
+    else aim=aim+(p-aim)*(1-expf(-5.f*dt));
+    p=aim;
+    float pace=speed.flat().len();
+    float gap=std::clamp(3.4f+.12f*pace,3.f,8.f)*(mode==2?offFar:1.f);
+    // Heights: the drone flies over the smoothed terrain, not the rider's jumps;
+    // the view follows the rider's height only slowly.
+    {float ground=ground::heights.empty()?p.y-1:ground::floorAt(p.x,p.z)+.5f;
+     float rideY=p.y>ground+1.2f?ground+1.2f+.55f*(p.y-ground-1.2f):p.y;   // FPV pilots climb with the jump, but less   // airborne part of the rider ignored
+     baseY+=(rideY-baseY)*(1-expf(-2.5f*dt));
+     lookY+=(p.y-lookY)*(1-expf(-8.f*dt));}
+    if(mode==2){
+        V base=pace>1.5f?speed.flat().unit():dir(bearing);
+        V path=useLine?course(*rider,base,gap):base;
+        bearing+=std::clamp(wrap(atan2f(path.x,path.z)-bearing)*(1-expf(-4*dt)),-2.8f*dt,2.8f*dt);
+        V back=dir(bearing);
+        V right{back.z,0,-back.x};
+        V goal=p-back*gap+right*offSide;
+        // Standing rider: slowly orbit around him.
+        idleT=pace<1.5f?idleT+dt:0;
+        if(idleT>1.5f){
+            if(idleT-dt<=1.5f)orbitAng=atan2f(pos.x-p.x,pos.z-p.z);
+            orbitAng+=.35f*dt;
+            goal=p+V{sinf(orbitAng),0,cosf(orbitAng)}*std::max(4.5f,gap);
+        }
+        goal.y=baseY+std::max(.6f,1.7f+.03f*pace+offUp);
+        // Check the line of sight over crests as well as the actual flight path.
+        for(int i=1;i<=10;i++){
+            float u=i*.1f;V q=p+(goal-p)*u;
+            float clearance=ground::floorAt(q.x,q.z)+.45f;
+            goal.y=std::max(goal.y,std::min(p.y+12,p.y+(clearance-p.y)/u));
+        }
+        V lead={speed.x,0,speed.z};
+        V desired=(lead+(goal-pos)*3.1f).cap(55);
+        V force=((desired-v)*6.f).cap(32.f);
+        v=v+force*dt;
+        velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
+        ground::move(eye,velocity,dt);
+        float roll=std::clamp(-.01f*(force.x*back.z-force.z*back.x),-.3f,.3f);
+        bank+=(roll-bank)*(1-expf(-3.f*dt));
+    }
+    V look=p;look.y=lookY;
+    V d=look+V{speed.x,0,speed.z}*(mode==2?.09f:.028f)-V{eye[0],eye[1],eye[2]};
+    float blend=1-expf(-12.f*dt);
+    float yaw=wrap(atan2f(d.x,d.z)-heading);
+    heading+=std::clamp(yaw*blend,-5*dt,5*dt);
+    pitch+=std::clamp((atan2f(d.y,hypotf(d.x,d.z))-pitch)*(1-expf(-9.f*dt)),-3.f*dt,3.f*dt);
+    return mode==2;
+}
+}
