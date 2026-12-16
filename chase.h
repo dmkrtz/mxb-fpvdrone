@@ -319,6 +319,9 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             float clearance=ground::floorAt(q.x,q.z)+.3f;
             if(clearance>-1e8f)goal.y=std::max(goal.y,std::min(p.y+1.5f,p.y+(clearance-p.y)/u));
         }
+        // Terrain clearance raised goal.y above the wanted height: damp it, so a berm
+        // or wall does not throw the drone up in one step.
+        {static float clr;float raise=goal.y-baseY;clr+=(raise-clr)*(1-expf(-(raise>clr?2.5f:1.5f)*dt));goal.y=baseY+std::min(raise,std::max(clr,0.f));}
         V lead={speed.x,0,speed.z};
         V desired=(lead+(goal-pos)*tune::g("chase")).cap(tune::g("maxspeed"));
         // Sudden stop (crash): a real pilot can't stop in time - keep the drone's
@@ -390,14 +393,11 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     {static V lastP;static float vy;if(dt>0){float y=(p.y-lastP.y)/dt;if(fabsf(y)<30)vy+=(y-vy)*(1-expf(-8*dt));}lastP=p;vel3.y=vy;}
     V look=p+V{0,.1f,0};                     // bike + 1.1 m (p is already 1 m up), no velocity lead
     V d=look-V{eye[0],eye[1],eye[2]};
-    float k=1-expf(-tune::g("lookgain")*2.f*dt);
-    float wantYaw=atan2f(d.x,d.z),wantPitch=atan2f(d.y,hypotf(d.x,d.z));
-    float dy=wrap(wantYaw-heading),dp=wantPitch-pitch;
-    yawSpeed=dt>0?dy*k/dt:0;
-    heading+=dy*k;pitch+=dp*k;
-    // hard limit: never more than ~10 deg off the LookAt
-    {float e=wrap(wantYaw-heading);if(fabsf(e)>.17f)heading+=e-(e>0?.17f:-.17f);
-     e=wantPitch-pitch;if(fabsf(e)>.14f)pitch+=e-(e>0?.14f:-.14f);}
+    // No delay, no cap: the camera points straight at the bike every frame
+    // (the aim point itself is already smoothed); never steeper than -25 deg.
+    float wantYaw=atan2f(d.x,d.z),wantPitch=std::max(atan2f(d.y,hypotf(d.x,d.z)),-.436f);
+    yawSpeed=dt>0?wrap(wantYaw-heading)/dt:0;
+    heading=wantYaw;pitch=wantPitch;
     return mode==2;
 }
 }
