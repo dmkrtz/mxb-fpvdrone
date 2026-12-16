@@ -110,7 +110,7 @@ static void build(const std::wstring& title,const std::vector<Hint>& list,const 
 }
 // GL state is saved/prepared by the caller (overlay::begin).
 static void draw(const GLint* vp){
-    const wchar_t* names[]={L"Drone Mode",L"LOCKED IN",L"Follower Cam"};
+    const wchar_t* names[]={L"Drone Mode (free)",L"LOCKED IN",L"Drone Mode (follower)"};
     std::wstring title=names[chase::mode];
     auto list=hints();
     std::wstring id=title+L"\n";for(auto& it:list){id+=it.key;id+=L'|';id+=it.label;id+=L';';}

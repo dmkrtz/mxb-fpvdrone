@@ -127,6 +127,7 @@ static void frame(HDC dc){
                 fx::note("depth: %d/%d hits, %zu cells eye.y=%.2f pitch=%.2f | low z=%.6f y=%.2f d=%.1f | mid z=%.6f y=%.2f d=%.1f | top z=%.6f y=%.2f d=%.1f | floor=%.2f\n",zbuf::hits,zbuf::samples,zbuf::surf.size(),drone::eye[1],drone::pitch,zbuf::dbg[0][0],zbuf::dbg[0][1],zbuf::dbg[0][2],zbuf::dbg[1][0],zbuf::dbg[1][1],zbuf::dbg[1][2],zbuf::dbg[2][0],zbuf::dbg[2][1],zbuf::dbg[2][2],ground::floorAt(drone::eye[0],drone::eye[2]));}
         }
     }
+    memcpy(drone::drawnView,drone::glView,sizeof drone::drawnView);   // what is on screen now
     drone::frame(dc);
     if(drone::enabled){checkBlocked();overlay(dc);}
 }

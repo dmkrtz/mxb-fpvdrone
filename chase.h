@@ -261,7 +261,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float target=surface+std::max(1.f,1.6f+.03f*pace+offUp)+.5f*air;
         baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:4.f)*dt));
         goal.y=baseY;
-        {float fl=ground::floorAt(pos.x,pos.z);if(fl>-1e8f)goal.y=std::max(goal.y,fl+1.f);}
+        // Clearance along the way: where the drone itself will be in the next
+        // 0.9 s (jump faces, ramps) - climb before it gets there.
+        for(int i=0;i<=6;i++){float tt=i*.15f;V q=pos+V{v.x,0,v.z}*tt;
+            float fl=ground::floorAt(q.x,q.z);if(fl>-1e8f)goal.y=std::max(goal.y,fl+1.f+.4f*(i>0));}
         // Keep the rider visible over crests, but never climb far above him.
         for(int i=1;i<=10;i++){
             float u=i*.1f;V q=p+(goal-p)*u;
@@ -272,11 +275,13 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         V desired=(lead+(goal-pos)*3.4f).cap(55);
         // Sudden stop (crash): a real pilot can't stop in time - keep the drone's
         // own momentum, fly past and only then come back.
-        if(accel<-8.f&&crashT<=0&&v.flat().len()>8.f){crashT=1.6f;fx::note("chase: crash fly-past\n");}
+        // only a real stop counts (landings and braking also decelerate hard)
+        {static float fastT;fastT=pace>10.f?0:fastT+dt;
+         if(pace<2.5f&&fastT<.6f&&crashT<=0&&v.flat().len()>8.f){crashT=1.6f;fx::note("chase: crash fly-past\n");}}
         if(crashT>0){crashT-=dt;desired=V{v.x,std::max(v.y,0.f),v.z}*expf(-.6f*(1.6f-crashT));}
         // No vertical lead from the rider (a jump must not throw the drone up), and
         // climbs / descents are limited like a real quad's.
-        desired.y=std::clamp(desired.y,-5.f,4.f);
+        desired.y=std::clamp(desired.y,-5.f,7.f);
         V force=((desired-v)*7.f).cap(40.f);
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;

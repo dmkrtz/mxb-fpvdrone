@@ -12,7 +12,7 @@ static float eye[3],heading,pitch,bank,velocity[3],camera[16];
 // camera[] is in the game's convention (row 2 = forward). OpenGL looks down -z:
 // glView = camera with row 2 negated - for unprojecting the depth buffer and for
 // drawing our own things (shadow) into the game's 3D view.
-static float glView[16];
+static float glView[16],drawnView[16];   // drawnView: the view the current image was drawn with
 static HMODULE input;
 using Read=DWORD(WINAPI*)(DWORD,XINPUT_STATE*);
 static Read readPad;
