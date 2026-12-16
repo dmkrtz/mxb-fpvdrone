@@ -371,12 +371,13 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // Cinematic framing (MXGP FPV): aim a little ahead of the rider (room to ride
     // into) and keep the camera nearly level - the rider sits in the lower half,
     // the horizon stays in the picture instead of a top-down view.
-    V look=p+V{speed.x,0,speed.z}*.12f;look.y=lookY;
-    // Frame leads into the coming corner: aim a bit towards where he turns.
-    if(mode==2){float pre=std::clamp(fabsf(antTurn)/1.2f,0.f,1.f)*tune::g("anticip");
-        V f=speed.flat().len()>1?speed.flat().unit():dir(bearing),r{f.z,0,-f.x};
-        look=look+r*((antTurn>0?1.f:-1.f)*pre*1.5f);}
-    V d=look-V{eye[0],eye[1],eye[2]};
+    // Aim = the rider himself; leading into the corner is an ANGLE (turn the nose
+    // towards the inside of the coming curve), so it stays right at any distance.
+    V look=p;look.y=lookY;
+    V dr=look-V{eye[0],eye[1],eye[2]};                                   // true direction to the rider
+    float lead=0;
+    if(mode==2)lead=(antTurn>0?1.f:-1.f)*std::clamp(fabsf(antTurn)/1.2f,0.f,1.f)*tune::g("anticip")*.22f;
+    V d=dr;
     // Keep the rider centred: the aim point is already smoothed, so the view
     // follows it closely (light damping only, no rate limit).
     // A pilot turns the quad about its own axis: the yaw follows with a limited
@@ -387,7 +388,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     static float wy,wp;
     float om=crashT>0?2.5f:tune::g("lookgain");                // spring stiffness (1/s)
     float rate=crashT>0?2.f:tune::g("lookrate");
-    float ey=wrap(atan2f(d.x,d.z)-heading);
+    float ey=wrap(atan2f(d.x,d.z)+lead-heading);
     // The further he drifts off centre, the harder the pilot corrects (corners).
     float boost=1+3.f*std::clamp((fabsf(ey)-.12f)/.3f,0.f,1.f);
     float oy=om*boost;
