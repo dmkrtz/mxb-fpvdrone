@@ -40,6 +40,7 @@ using Swap=BOOL(WINAPI*)(HDC);
 using LoadMatrix=void(WINAPI*)(const GLfloat*);
 using MatrixMode=void(WINAPI*)(GLenum);
 using Lightfv=void(WINAPI*)(GLenum,GLenum,const GLfloat*);
+using Frustum=void(WINAPI*)(GLdouble,GLdouble,GLdouble,GLdouble,GLdouble,GLdouble);static Frustum frustum;
 static Swap present;static LoadMatrix loadMatrix;static MatrixMode matrixMode;static Lightfv lightfv;
 static GLenum mode=GL_MODELVIEW;
 static std::atomic<bool> live;
@@ -58,6 +59,16 @@ static void WINAPI onLoadMatrix(const GLfloat* m){
     if(!frameProj&&mode==GL_PROJECTION&&m&&m[11]==-1&&m[15]==0&&m[0]!=0&&fabsf(m[5]/m[0]-aspect)<.05f&&want()){
         memcpy(frame3d.proj,m,sizeof frame3d.proj);frame3d.haveProj=frameProj=true;
     }
+}
+// MX Bikes builds its 3D projection with glFrustum: first one of the frame with the
+// screen aspect = main view (the core needs it for the depth-buffer collision).
+static void WINAPI onFrustum(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){
+    frustum(l,r,b,t,n,f);
+    if(frameProj||!want()||t==b||r==l||f<=n||fabs((r-l)/(t-b)-aspect)>.05)return;
+    float* m=frame3d.proj;memset(m,0,sizeof frame3d.proj);
+    m[0]=float(2*n/(r-l));m[5]=float(2*n/(t-b));m[8]=float((r+l)/(r-l));m[9]=float((t+b)/(t-b));
+    m[10]=float(-(f+n)/(f-n));m[11]=-1;m[14]=float(-2*f*n/(f-n));
+    frame3d.haveProj=frameProj=true;
 }
 static void WINAPI onLightfv(GLenum light,GLenum name,const GLfloat* p){
     lightfv(light,name,p);
@@ -128,6 +139,7 @@ static Import imports[]={
     {"gdi32.dll","SwapBuffers",(void*)onSwap,(void**)&present},
     {"opengl32.dll","glLoadMatrixf",(void*)onLoadMatrix,(void**)&loadMatrix},
     {"opengl32.dll","glMatrixMode",(void*)onMatrixMode,(void**)&matrixMode},
+    {"opengl32.dll","glFrustum",(void*)onFrustum,(void**)&frustum},
     {"opengl32.dll","glLightfv",(void*)onLightfv,(void**)&lightfv},
 };
 static bool replace(void** slot,void* expected,void* value){

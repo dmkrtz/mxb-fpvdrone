@@ -80,46 +80,7 @@ static void overlay(HDC dc){
 }
 // State handed over across a reload.
 static bool restorePending;
-// The game builds its 3D projection with glFrustum (not glLoadMatrixf), so the
-// loader never saw it. The core hooks the exe's glFrustum import itself and
-// takes the first frustum of each frame with the screen's aspect = main view.
-// Removed again in detach() (the core is replaced on hot reload).
-namespace frust {
-using Fn=void(APIENTRY*)(GLdouble,GLdouble,GLdouble,GLdouble,GLdouble,GLdouble);
-static Fn* slot;static Fn orig;static bool taken,dead;static float aspect=16.f/9;
-static void APIENTRY hook(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdouble n,GLdouble f){
-    orig(l,r,b,t,n,f);
-    if(dead||taken||!drone::enabled||t==b||r==l||f<=n)return;
-    if(fabs((r-l)/(t-b)-aspect)>.05)return;
-    float* m=H->frame3d->proj;memset(m,0,64);
-    m[0]=float(2*n/(r-l));m[5]=float(2*n/(t-b));m[8]=float((r+l)/(r-l));m[9]=float((t+b)/(t-b));
-    m[10]=float(-(f+n)/(f-n));m[11]=-1;m[14]=float(-2*f*n/(f-n));
-    H->frame3d->haveProj=true;taken=true;
-}
-static void install(){
-    // Another plugin may hook glFrustum after us and keep calling this function:
-    // pin the core so it is never unloaded (a few hundred KB per reload) and turn
-    // the hook into a plain pass-through when this core is replaced.
-    HMODULE self;GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,(LPCWSTR)&hook,&self);
-    auto base=(BYTE*)GetModuleHandleW(nullptr);
-    auto nt=(IMAGE_NT_HEADERS*)(base+((IMAGE_DOS_HEADER*)base)->e_lfanew);
-    auto& dir=nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    for(auto d=(IMAGE_IMPORT_DESCRIPTOR*)(base+dir.VirtualAddress);d->Name;d++){
-        if(_stricmp((char*)base+d->Name,"OPENGL32.dll"))continue;
-        auto names=(IMAGE_THUNK_DATA*)(base+d->OriginalFirstThunk);auto fns=(IMAGE_THUNK_DATA*)(base+d->FirstThunk);
-        for(;names->u1.AddressOfData;names++,fns++){
-            if(IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal))continue;
-            if(strcmp((char*)((IMAGE_IMPORT_BY_NAME*)(base+names->u1.AddressOfData))->Name,"glFrustum"))continue;
-            slot=(Fn*)&fns->u1.Function;orig=*slot;DWORD o;
-            VirtualProtect(slot,8,PAGE_READWRITE,&o);*slot=hook;VirtualProtect(slot,8,o,&o);
-            fx::note("core: glFrustum hooked\n");return;
-        }
-    }
-}
-static void remove(){dead=true;if(slot&&*slot==hook){DWORD o;VirtualProtect(slot,8,PAGE_READWRITE,&o);*slot=orig;VirtualProtect(slot,8,o,&o);}}
-}
 static void detach(){
-    frust::remove();
     auto& p=*H->persist;
     p.valid=true;p.enabled=drone::enabled;p.hideHud=drone::hideHud;
     memcpy(p.eye,drone::eye,sizeof p.eye);p.heading=drone::heading;p.pitch=drone::pitch;p.bank=drone::bank;
@@ -150,8 +111,6 @@ static void restore(){
 static void frame(HDC dc){
     if(restorePending){chase::sample();restore();restorePending=false;}
     // The depth buffer now holds the frame drawn with last frame's drone camera.
-    frust::taken=false;
-    {RECT r{};if(GetClientRect(WindowFromDC(dc),&r)&&r.bottom>0)frust::aspect=float(r.right)/r.bottom;}
     if(drone::enabled){static ULONGLONG n2;if(GetTickCount64()>n2){n2=GetTickCount64()+5000;
         const float* p=H->frame3d->proj;fx::note("depth: proj=%d p0=%.3f p5=%.3f p10=%.4f p14=%.4f\n",H->frame3d->haveProj,p[0],p[5],p[10],p[14]);}}
     if(drone::enabled&&H->frame3d->haveProj){
@@ -171,12 +130,12 @@ static void frame(HDC dc){
     drone::frame(dc);
     if(drone::enabled){checkBlocked();overlay(dc);}
 }
-static void shutdown(){frust::remove();drone::shutdown();}
+static void shutdown(){drone::shutdown();}
 static bool enabled(){return drone::enabled;}
 static const Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
     if(!host||host->abi!=CORE_ABI)return nullptr;
-    H=host;root=host->root;restorePending=true;ground::lineHeight=chase::lineHeight;frust::install();
+    H=host;root=host->root;restorePending=true;ground::lineHeight=chase::lineHeight;
     fx::note("core %s build %s %s\n",FPV_VERSION,__DATE__,__TIME__);
     return &core;
 }
