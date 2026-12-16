@@ -104,9 +104,9 @@ static float lineH(float s){
     int i=std::max(0,int(std::upper_bound(distances.begin(),distances.end(),s)-distances.begin())-1);
     int j=(i+1)%frame.segments;float f=line[i].length>0?(s-distances[i])/line[i].length:0;
     return line[i].height+(line[j].height-line[i].height)*std::clamp(f,0.f,1.f);}
-struct Ahead{float turn,apex,rise,bend;bool ok;};
+struct Ahead{float turn,apex,rise,bend,ramp;bool ok;};
 static Ahead lookAhead(const race::Rider& r,float reach){
-    Ahead a{0,0,0,0,false};
+    Ahead a{0,0,0,0,0,false};
     if(!(total>10&&r.progress>=0&&r.progress<=1))return a;
     float s=r.progress*total;V pos=point(r).flat();if((at(s)-pos).len()>16)return a;
     float h0=lineHead(s),y0=lineH(s),best=0;
@@ -119,10 +119,12 @@ static Ahead lookAhead(const race::Rider& r,float reach){
     }
     // Which side the track bends to, measured in the same 'right' convention the
     // follower uses ({t.z,0,-t.x}): >0 = bends towards that right vector.
-    {V t=(at(s+2)-at(s-2)).unit(),r{t.z,0,-t.x};V q=at(s+15)-at(s);a.bend=(q.x*r.x+q.z*r.z)/15.f;}
+    {V t=(at(s+2)-at(s-2)).unit(),r{t.z,0,-t.x};float L=std::max(18.f,reach);V q=at(s+L)-at(s);a.bend=(q.x*r.x+q.z*r.z)/L;}
+    // Take-off ramp in the next 18 m: steepest climb of the centerline profile.
+    for(float d=2;d<=18;d+=1){float sl=(lineH(s+d+2)-lineH(s+d))/2;a.ramp=std::max(a.ramp,sl);}
     a.ok=true;return a;
 }
-static float antTurn,antApex=30,antBend;   // smoothed upcoming turn (+right) and distance to its apex
+static float antTurn,antApex=30,antBend,rampAhead,jumpPrep;   // smoothed upcoming turn (+right) and distance to its apex
 static int mode,id;
 static bool heldA,heldY,heldX,heldB;
 // Follower options: centerline alignment and a user offset relative to the rider
@@ -277,14 +279,17 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // OUTSIDE of it, so through the apex he sees the rider from the side
         // instead of chasing him round; before a jump he hangs back and climbs.
         float pre=0;
-        if(useLine&&rider){Ahead A=lookAhead(*rider,std::max(15.f,pace*1.f));
-            if(A.ok){antBend+=(A.bend-antBend)*(1-expf(-2.5f*dt));antTurn+=(A.turn-antTurn)*(1-expf(-2.5f*dt));antApex+=(A.apex-antApex)*(1-expf(-2.5f*dt));
+        if(useLine&&rider){Ahead A=lookAhead(*rider,std::max(18.f,pace*.9f));
+            if(A.ok){antBend+=(A.bend-antBend)*(1-expf(-4.f*dt));rampAhead=A.ramp;antTurn+=(A.turn-antTurn)*(1-expf(-2.5f*dt));antApex+=(A.apex-antApex)*(1-expf(-2.5f*dt));
                 if(A.rise>1.2f)jumpAhead=std::max(jumpAhead,std::clamp((A.rise-1.2f)*.5f,0.f,1.f));}}
         else{antTurn*=expf(-2*dt);antBend*=expf(-2*dt);}
         // Outside of the coming curve = against the side the centerline bends to.
-        pre=std::clamp(fabsf(antBend)/.35f,0.f,1.f);
+        pre=std::clamp(fabsf(antBend)/.25f,0.f,1.f);
         V outside=right*(antBend>0?-1.f:1.f);
-        V goal=p-back*gap+right*offSide+outside*(pre*tune::g("anticip")*3.5f);
+        // Jump coming (steep ramp ahead) or airborne: open the distance to ~5.8 m.
+        jumpPrep+=(((rampAhead>.22f)||air>0?1.f:0.f)-jumpPrep)*(1-expf(-6.f*dt));
+        float g2=gap+(5.8f-gap)*jumpPrep;
+        V goal=p-back*g2+right*offSide+outside*(pre*tune::g("anticip")*4.75f);
         // Standing rider: slowly orbit around him.
         idleT=pace<1.5f?idleT+dt:0;
         if(idleT>1.5f){
@@ -307,7 +312,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float target=surface+std::max(1.f,tune::g("height")+.015f*pace+offUp)+.5f*air+tune::g("jumpclimb")*jumpAhead;
         if(air>0)target=std::max(target,p.y-2.f+tune::g("airfollow"));
         baseY+=(target-baseY)*(1-expf(-(target>baseY?std::max(6.f,tune::g("jumpreact")*1.4f):5.f)*dt));
-        baseY+=((p.y-1.f+tune::g("height"))-baseY)*(1-expf(-6.f*dt));
+        baseY+=((p.y-1.f+tune::g("height")+.8f*jumpPrep)-baseY)*(1-expf(-6.f*dt));
         goal.y=baseY;
         // Clearance along the way: where the drone itself will be in the next
         // 0.9 s (jump faces, ramps) - climb before it gets there.
@@ -392,6 +397,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     V vel3=speed;vel3.y=0;
     {static V lastP;static float vy;if(dt>0){float y=(p.y-lastP.y)/dt;if(fabsf(y)<30)vy+=(y-vy)*(1-expf(-8*dt));}lastP=p;vel3.y=vy;}
     V look=p+V{0,.1f,0};                     // bike + 1.1 m (p is already 1 m up), no velocity lead
+    {static V ls;static bool have;if(!have||(look-ls).len()>8)ls=look;have=true;
+     ls=ls+(look-ls)*(1-expf(-dt/.06f));look=ls;}   // 0.06 s gimbal-like smoothing against network jitter
     V d=look-V{eye[0],eye[1],eye[2]};
     // No delay, no cap: the camera points straight at the bike every frame
     // (the aim point itself is already smoothed); never steeper than -25 deg.
