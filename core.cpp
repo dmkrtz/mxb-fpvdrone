@@ -12,6 +12,8 @@
 #include <string>
 namespace fs=std::filesystem;
 #include "core_api.h"
+#include "version.h"
+extern "C" __declspec(dllexport) const char MXBUI_UpdateInfo[]=FPV_UPDATE_INFO;
 static const Host* H;
 static fs::path root;
 namespace fx {
@@ -117,6 +119,6 @@ static const Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
     if(!host||host->abi!=CORE_ABI)return nullptr;
     H=host;root=host->root;restorePending=true;ground::lineHeight=chase::lineHeight;
-    fx::note("core build %s %s\n",__DATE__,__TIME__);
+    fx::note("core %s build %s %s\n",FPV_VERSION,__DATE__,__TIME__);
     return &core;
 }

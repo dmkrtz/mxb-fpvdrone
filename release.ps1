@@ -1,37 +1,37 @@
-# Publish an update for MXB-UI's plugin updater ("Release" channel).
-#   ./release.ps1 -Version 0.3.1 -Notes "What changed"
-# Builds, packs fpvdrone-update-<v>.zip (paths relative to the plugins folder),
-# writes fpvdrone-update.json in the MXB-UI update format and uploads both to the
-# GitHub release "updates" of dmkrtz/mxb-fpvdrone. MXB-UI only accepts a signed
-# description: fpvdrone-update.json.sig (Ed25519, base64) is made with the MXB-UI
-# update key, which is not in this repo (-Signature takes the finished .sig file).
-param([Parameter(Mandatory)][string]$Version,[string]$Notes='',[string]$Signature,[int]$MinLoader=2)
+# Publish an update for MXB-UI's plugin updater (channel Stable; no Preview channel).
+#   ./release.ps1 -Notes "Point one|Point two"            core only: hot-reloaded, no restart
+#   ./release.ps1 -Loader -Notes "..."                     also the loader (.dlo): game restart
+# Version: FPV_VERSION in version.h (raise it first). Builds, packs fpvdrone-update-<v>.zip
+# (top-level entries = names in "files"), writes fpvdrone-update.json, signs it with the key
+# from tools/UpdateKey.ps1 and uploads all three to the GitHub release "updates".
+param([string]$Notes='',[switch]$Loader)
 $ErrorActionPreference='Stop'
 $gh='C:\Program Files\GitHub CLI\gh.exe'
 Push-Location $PSScriptRoot
 try {
+ $Version=[regex]::Match((Get-Content version.h -Raw),'FPV_VERSION "([0-9.]+)"').Groups[1].Value
+ if(!$Version){throw 'FPV_VERSION not found'}
  & ./build.ps1
  if ($LASTEXITCODE) {throw 'build'}
- $out='build/release';Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue
+ $out='build/pkg';Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue
  New-Item -ItemType Directory -Force "$out/pack/mxb_fpvdrone" | Out-Null
- Copy-Item build/Release/mxb_fpvdrone.dlo "$out/pack/"
+ if($Loader){Copy-Item build/Release/mxb_fpvdrone.dlo "$out/pack/"}
  Copy-Item build/Release/core/fpvdrone_core.dll "$out/pack/mxb_fpvdrone/"
  $zip="$out/fpvdrone-update-$Version.zip"
  Compress-Archive -Path "$out/pack/*" -DestinationPath $zip
- $json=[ordered]@{
+ $desc=[ordered]@{
    version=$Version; file=(Split-Path $zip -Leaf)
    sha256=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-   core_sha256=(Get-FileHash build/Release/core/fpvdrone_core.dll -Algorithm SHA256).Hash.ToLower()
-   size=(Get-Item $zip).Length; min_loader=$MinLoader
-   date=(Get-Date -Format 'yyyy-MM-dd'); notes=$Notes
- } | ConvertTo-Json -Compress
- [IO.File]::WriteAllText((Join-Path (Resolve-Path $out) 'fpvdrone-update.json'),$json)
- $files=@($zip,"$out/fpvdrone-update.json")
- if ($Signature) {Copy-Item $Signature "$out/fpvdrone-update.json.sig";$files+="$out/fpvdrone-update.json.sig"}
- else {Write-Warning 'No signature: MXB-UI will refuse this update until fpvdrone-update.json.sig is uploaded.'}
- & $gh release view updates *> $null
- if ($LASTEXITCODE) {& $gh release create updates --title 'Updates (MXB-UI)' --notes 'Update channel read by MXB-UI. Install manually: unpack the zip into MX Bikes\plugins.'}
- & $gh release upload updates @files --clobber
+   size=(Get-Item $zip).Length
+   notes=($Notes -replace '\|',"`n"); restart=[bool]$Loader
+ }
+ $jsonPath=Join-Path (Resolve-Path $out) 'fpvdrone-update.json'
+ [IO.File]::WriteAllText($jsonPath,($desc|ConvertTo-Json -Compress),(New-Object Text.UTF8Encoding $false))
+ & powershell -ExecutionPolicy Bypass -File tools/UpdateKey.ps1 -Sign $jsonPath
+ if ($LASTEXITCODE) {throw 'sign'}
+$ErrorActionPreference="Continue"; & $gh release view updates 2>&1 | Out-Null; $ErrorActionPreference="Stop"
+ if ($LASTEXITCODE) {& $gh release create updates --prerelease --title 'Updates (MXB-UI)' --notes 'Update channel read by MXB-UI. Manual install: unpack the zip into MX Bikes\plugins.'}
+ & $gh release upload updates $zip $jsonPath "$jsonPath.sig" --clobber
  if ($LASTEXITCODE) {throw 'upload'}
- Write-Host $json
+ Write-Host "Released $Version (loader=$([bool]$Loader))"
 } finally {Pop-Location}

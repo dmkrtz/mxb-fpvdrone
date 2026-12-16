@@ -1,0 +1,37 @@
+# ECDSA P-256 update key for MXB-UI's plugin updater.
+# The private key stays on this machine, DPAPI-protected (current user):
+#   %LOCALAPPDATA%\mxb-fpvdrone\update-key.bin
+#   ./tools/UpdateKey.ps1 -New          create it once, prints the public key (128 hex: x then y)
+#   ./tools/UpdateKey.ps1               print the public key
+#   ./tools/UpdateKey.ps1 -Sign <file>  write <file>.sig (base64 of r|s over the exact bytes)
+param([switch]$New,[string]$Sign)
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Security
+$dir=Join-Path $env:LOCALAPPDATA 'mxb-fpvdrone';$path=Join-Path $dir 'update-key.bin'
+function Load {
+  if(!(Test-Path $path)){throw "No key: run ./tools/UpdateKey.ps1 -New"}
+  $blob=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($path),$null,'CurrentUser')
+  $key=[Security.Cryptography.CngKey]::Import($blob,[Security.Cryptography.CngKeyBlobFormat]::EccPrivateBlob)
+  New-Object Security.Cryptography.ECDsaCng $key
+}
+function PublicHex($ec){
+  $b=$ec.Key.Export([Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob)   # magic,len,x,y
+  (($b[8..71])|ForEach-Object{$_.ToString('x2')}) -join ''
+}
+if($New){
+  if(Test-Path $path){throw "Key exists: $path"}
+  $p=New-Object Security.Cryptography.CngKeyCreationParameters
+  $p.ExportPolicy=[Security.Cryptography.CngExportPolicies]::AllowPlaintextExport
+  $key=[Security.Cryptography.CngKey]::Create([Security.Cryptography.CngAlgorithm]::ECDsaP256,$null,$p)
+  $blob=$key.Export([Security.Cryptography.CngKeyBlobFormat]::EccPrivateBlob)
+  New-Item -ItemType Directory -Force $dir|Out-Null
+  [IO.File]::WriteAllBytes($path,[Security.Cryptography.ProtectedData]::Protect($blob,$null,'CurrentUser'))
+}
+$ec=Load
+if($Sign){
+  $ec.HashAlgorithm=[Security.Cryptography.CngAlgorithm]::Sha256
+  $sig=$ec.SignData([IO.File]::ReadAllBytes((Resolve-Path $Sign)))
+  if($sig.Length -ne 64){throw "unexpected signature length $($sig.Length)"}
+  [IO.File]::WriteAllText("$((Resolve-Path $Sign).Path).sig",[Convert]::ToBase64String($sig))
+  if(-not $ec.VerifyData([IO.File]::ReadAllBytes((Resolve-Path $Sign)),$sig)){throw 'verify failed'}
+}else{PublicHex $ec}

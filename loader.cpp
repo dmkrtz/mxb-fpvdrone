@@ -15,7 +15,9 @@
 #include <string>
 namespace fs=std::filesystem;
 #define API extern "C" __declspec(dllexport)
-static const char* VERSION="0.3.0";
+#include "version.h"
+static const char* VERSION=FPV_VERSION;
+extern "C" __declspec(dllexport) const char MXBUI_UpdateInfo[]=FPV_UPDATE_INFO;
 static fs::path root;   // plugins\mxb_fpvdrone
 namespace fx {
 static std::mutex logLock;
@@ -198,3 +200,7 @@ API void RunStart(){stage=2;}
 API void RunStop(){race::reset(false);stage=1;}
 API void RunLap(void*,int){}
 API void RunSplit(void*,int){}
+// MXB-UI calls this after it replaced our files. The core reloads itself when
+// fpvdrone_core.dll changes; a new loader (.dlo) needs a restart, which MXB-UI
+// already announces for a loaded file it had to rename.
+API int MXBUI_UpdateApplied(const char*){return 0;}
