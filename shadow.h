@@ -41,34 +41,41 @@ static void draw(){
     static float sgx,sgz;{float a,b,c,d;
         float gx=(groundAt(sx+1,sz,a)&&groundAt(sx-1,sz,b))?(a-b)*.5f:0,gz=(groundAt(sx,sz+1,c)&&groundAt(sx,sz-1,d))?(c-d)*.5f:0;
         gx=std::clamp(gx,-1.f,1.f);gz=std::clamp(gz,-1.f,1.f);sgx+=(gx-sgx)*.1f;sgz+=(gz-sgz)*.1f;}
-    static int pass;   // 0: solid cores (write depth), 1: soft fringes
-    auto put=[&](float lx,float lz,float a){
-        float wx=sx+lx*fz+lz*fy,wz=sz-lx*fy+lz*fz;
-        glColor4f(0,0,0,a);glVertex3f(wx,base+sgx*(wx-sx)+sgz*(wz-sz)+.12f,wz);};
-    auto disc=[&](float cx,float cz,float r){
-        if(pass==0){glBegin(GL_TRIANGLE_FAN);put(cx,cz,alpha);
-        for(int i=0;i<=16;i++){float t=i*6.2831853f/16;put(cx+r*cosf(t),cz+r*sinf(t),alpha);}glEnd();return;}
-        glBegin(GL_TRIANGLE_STRIP);
-        for(int i=0;i<=16;i++){float t=i*6.2831853f/16,c=cosf(t),sn=sinf(t);put(cx+r*c,cz+r*sn,alpha*.55f);put(cx+(r+soft)*c,cz+(r+soft)*sn,0);}glEnd();};
-    auto arm=[&](float ax,float az){                                  // thin bar from centre to (ax,az)
-        float L=hypotf(ax,az),nx=-az/L*.025f,nz=ax/L*.025f,ox=-az/L*(.025f+soft),oz=ax/L*(.025f+soft);
-        glBegin(GL_TRIANGLE_STRIP);
-        if(pass==0){put(nx,nz,alpha);put(ax+nx,az+nz,alpha);put(-nx,-nz,alpha);put(ax-nx,az-nz,alpha);}
-        else{put(ox,oz,0);put(ax+ox,az+oz,0);put(nx,nz,alpha);put(ax+nx,az+nz,alpha);glEnd();glBegin(GL_TRIANGLE_STRIP);
-             put(-nx,-nz,alpha);put(ax-nx,az-nz,alpha);put(-ox,-oz,0);put(ax-ox,az-oz,0);}
-        glEnd();};
+    // One quad with a precomputed silhouette texture (distance field of the X frame,
+    // body and four rotor discs): no overlapping parts, so nothing can darken twice
+    // or z-fight. Four textures with growing softness; the higher, the softer.
+    const float A=.17f,E=.64f;const int N=128;
+    static GLuint tex[4];static const float softs[4]={.04f,.10f,.20f,.34f};
+    if(!tex[0]){
+        std::vector<unsigned char> px(N*N*4);
+        for(int k=0;k<4;k++){
+            for(int j=0;j<N;j++)for(int i=0;i<N;i++){
+                float x=((i+.5f)/N*2-1)*E,z=((j+.5f)/N*2-1)*E,d=hypotf(x,z)-.07f;
+                for(int m=0;m<4;m++){float cx=m&1?A:-A,cz=m&2?A:-A;
+                    d=std::min(d,hypotf(x-cx,z-cz)-.11f);
+                    float t=std::clamp((x*cx+z*cz)/(cx*cx+cz*cz),0.f,1.f);
+                    d=std::min(d,hypotf(x-cx*t,z-cz*t)-.025f);}
+                float al=std::clamp(.5f-d/softs[k],0.f,1.f);al=al*al*(3-2*al);
+                unsigned char* q=&px[(j*N+i)*4];q[0]=q[1]=q[2]=0;q[3]=(unsigned char)(al*255);}
+            glGenTextures(1,&tex[k]);glBindTexture(GL_TEXTURE_2D,tex[k]);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812F);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812F);   // CLAMP_TO_EDGE
+            glPixelStorei(GL_UNPACK_ALIGNMENT,4);glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
+            glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,N,N,0,GL_RGBA,GL_UNSIGNED_BYTE,px.data());}
+    }
+    int k=0;for(int i=1;i<4;i++)if(fabsf(softs[i]-soft)<fabsf(softs[k]-soft))k=i;
     glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);
     glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);
-    // Overlaps must not darken twice: the cores write depth and later fragments at the
-    // same depth fail GL_LESS (one uniform shadow).
-    glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);
+    glMatrixMode(GL_TEXTURE);glLoadIdentity();glMatrixMode(GL_MODELVIEW);
+    glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);
     glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(-4,-16);
-    const float A=.17f;
-    for(pass=0;pass<2;pass++){
-        for(int i=0;i<4;i++){float x=(i&1?A:-A),z=(i&2?A:-A);arm(x,z);}
-        disc(0,0,.07f);
-        for(int i=0;i<4;i++){float x=(i&1?A:-A),z=(i&2?A:-A);disc(x,z,.11f);}
-    }
+    glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,tex[k]);glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
+    auto put=[&](float lx,float lz){
+        float wx=sx+lx*fz+lz*fy,wz=sz-lx*fy+lz*fz;
+        glTexCoord2f(lx/E*.5f+.5f,lz/E*.5f+.5f);glVertex3f(wx,base+sgx*(wx-sx)+sgz*(wz-sz)+.12f,wz);};
+    glColor4f(1,1,1,alpha);
+    glBegin(GL_TRIANGLE_STRIP);put(-E,-E);put(E,-E);put(-E,E);put(E,E);glEnd();
+    glDisable(GL_TEXTURE_2D);
     glDepthFunc(GL_LEQUAL);
     glDisable(GL_POLYGON_OFFSET_FILL);glDisable(GL_DEPTH_TEST);
 }

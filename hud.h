@@ -7,7 +7,32 @@ namespace hud {
 static bool hidden;   // Space toggles the whole overlay
 static GLuint tex;static std::wstring shown;
 static const int TW=2400,TH=200;
-struct Hint{const wchar_t* key;std::wstring label;};
+struct Hint{const wchar_t* key;std::wstring label;COLORREF col=0;};   // col 0 = default text colour
+// Ping of a player from the game's own client table (read only): 50 entries of
+// 0x2E0 bytes at exe+0x599044 - state, client id, ping (ms), name at +0x14.
+static int pingScan(const char* want){   // no C++ objects here: SEH guard around the raw reads
+    const char* base=(const char*)GetModuleHandleW(nullptr)+0x599044;
+    __try{
+        for(int i=0;i<50;i++){const char* e=base+i*0x2E0;
+            if(*(const int*)e<1)continue;
+            char nm[33]={};memcpy(nm,e+0x14,32);
+            int n=(int)strlen(nm);while(n>0&&nm[n-1]==' ')nm[--n]=0;
+            const char* s=nm;while(*s==' ')s++;
+            if(!strcmp(s,want))return *(const int*)(e+8);}
+    }__except(1){}
+    return -1;
+}
+static int pingOf(int raceId){
+    char n[128];if(!H->riderName(raceId,n,sizeof n))return -1;
+    int L=(int)strlen(n);while(L>0&&n[L-1]==' ')n[--L]=0;
+    const char* s=n;while(*s==' ')s++;
+    return *s?pingScan(s):-1;
+}
+static COLORREF pingColor(int ms){
+    float t=std::clamp((ms-60)/190.f,0.f,1.f);   // 60 ms green -> 155 yellow -> 250 red
+    int r=int(t<.5f?90+330*t:255),g=int(t<.5f?225:225-340*(t-.5f));
+    return RGB(std::min(r,255),std::max(g,55),70);
+}
 static std::wstring rider(int id){
     std::wstring w=L"#"+std::to_wstring(id);
     char n[128];
@@ -24,8 +49,9 @@ static std::vector<Hint> hints(){
      if(me&&n>1)who+=L"P"+std::to_wstring(pos+1)+L"/"+std::to_wstring(n)+L"  ";}
     who+=rider(chase::id);
     if(chase::mode==2&&chase::debug){wchar_t b[96];swprintf(b,96,L"   Curv %+.0f\u00b0 | Orbit %+.0f/%+.0f\u00b0 | %.1f m | Air %d%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgWant*57.3f,chase::dbgDist,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE");who+=b;}if(chase::mode==2&&chase::debug&&chase::blocked)who+=L" | WALL";
-    if(chase::mode==1)return {{L"D-PAD",who},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},{L"F6",L"Exit"}};
-    return {{L"D-PAD",who},{L"A",L"Release"},{L"Y",L"Aim only"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
+    COLORREF wc=0;{int ms=pingOf(chase::id);if(ms>0){who+=L"  "+std::to_wstring(ms)+L" ms";wc=pingColor(ms);}}
+    if(chase::mode==1)return {{L"D-PAD",who,wc},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},{L"F6",L"Exit"}};
+    return {{L"D-PAD",who,wc},{L"A",L"Release"},{L"Y",L"Aim only"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
             {L"LS",L"Side/Dist"},{L"LT",L"Lower"},{L"RT",L"Higher"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},{L"F6",L"Exit"}};
 }
 static COLORREF glyphColor(const wchar_t* k){
@@ -86,7 +112,7 @@ static void build(const std::wstring& title,const std::vector<Hint>& list,const 
                 SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(brush);DeleteObject(pen);
                 SelectObject(dc,small);SetTextColor(dc,RGB(255,255,255));
                 RECT g={x,cy-20,x+(face?40:gw),cy+20};DrawTextW(dc,it.key,-1,&g,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-                SelectObject(dc,font);SetTextColor(dc,RGB(236,238,242));
+                SelectObject(dc,font);SetTextColor(dc,it.col?it.col:RGB(236,238,242));
                 RECT t={x+(face?40:gw)+10,cy-24,TW,cy+24};DrawTextW(dc,it.label.c_str(),-1,&t,DT_LEFT|DT_VCENTER|DT_SINGLELINE);
                 x+=items[i].w+gap;
             }
