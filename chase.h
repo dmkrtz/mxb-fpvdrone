@@ -105,6 +105,8 @@ static int aimId=-1,cycle;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;
+static double delayNow=.1;
+static float crashT;   // seconds left of the fly-past after a sudden stop
 static ULONGLONG stamp;
 static void reset(){
     mode=0;heldA=heldY=true;speed={};stamp=0;accel=0;
@@ -174,7 +176,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float t=(frame.stamp-stamp)*.001f;
         V instant=((p-prev)*(1/t)).cap(65);
         float before=speed.flat().len();
-        speed=speed+(instant-speed)*(1-expf(-4*t));
+        speed=speed+(instant-speed)*(1-expf(-2.5f*t));
         accel+=(std::clamp((speed.flat().len()-before)/t,-12.f,12.f)-accel)*(1-expf(-5*t));
         stamp=frame.stamp;prev=p;
     }
@@ -190,9 +192,12 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         if(!n||(hist[n-1].p-p).len()>1e-4f){
             if(n&&(hist[n-1].p-p).len()>6)n=0;             // teleport / reset
             if(n==32){memmove(hist,hist+1,sizeof hist[0]*31);n=31;}
+            static double gapAvg=.05;
+            if(n)gapAvg+=(std::min(now-hist[n-1].t,.5)-gapAvg)*.15;
             hist[n++]={now,p};
+            delayNow=std::clamp(2.5*gapAvg,.1,.4);
         }
-        const double delay=.1;double t=now-delay;
+        const double delay=delayNow;double t=now-delay;
         V at=hist[n-1].p;
         if(n>=2&&t<=hist[n-1].t){
             int i=n-2;while(i>0&&hist[i].t>t)--i;
@@ -244,9 +249,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // climbs hills with the track), plus clearance, plus part of a jump.
         float under=ground::floorAt(goal.x,goal.z);
         float surface=under>-1e8f?std::max(under,riderGround-3.f):riderGround;
-        float target=surface+std::max(.6f,1.6f+.03f*pace+offUp)+.5f*air;
+        float target=surface+std::max(1.f,1.6f+.03f*pace+offUp)+.5f*air;
         baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:4.f)*dt));
         goal.y=baseY;
+        {float fl=ground::floorAt(pos.x,pos.z);if(fl>-1e8f)goal.y=std::max(goal.y,fl+1.f);}
         // Keep the rider visible over crests, but never climb far above him.
         for(int i=1;i<=10;i++){
             float u=i*.1f;V q=p+(goal-p)*u;
@@ -255,6 +261,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         }
         V lead={speed.x,0,speed.z};
         V desired=(lead+(goal-pos)*3.4f).cap(55);
+        // Sudden stop (crash): a real pilot can't stop in time - keep the drone's
+        // own momentum, fly past and only then come back.
+        if(accel<-8.f&&crashT<=0&&v.flat().len()>8.f){crashT=1.6f;fx::note("chase: crash fly-past\n");}
+        if(crashT>0){crashT-=dt;desired=V{v.x,std::max(v.y,0.f),v.z}*expf(-.6f*(1.6f-crashT));}
         // No vertical lead from the rider (a jump must not throw the drone up), and
         // climbs / descents are limited like a real quad's.
         desired.y=std::clamp(desired.y,-5.f,4.f);

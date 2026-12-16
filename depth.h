@@ -12,6 +12,7 @@
 namespace zbuf {
 static std::unordered_map<long long,float> surf;
 static int samples,hits;
+static float dbg[3][4];   // diagnostics: raw z, world y, distance for 3 centre samples
 static float riders[64][3];static int nRiders;
 static long long key(float x,float z){return (long long)(int(floorf(x))+1000000)*2000003+(int(floorf(z))+1000000);}
 static bool inv4(const float* m,float* o){
@@ -44,8 +45,9 @@ static void sample(const float* view,const float* proj,int w,int h,const float* 
     float vp[16];
     for(int c=0;c<4;c++)for(int r=0;r<4;r++){float s=0;for(int k=0;k<4;k++)s+=proj[k*4+r]*view[c*4+k];vp[c*4+r]=s;}
     float iv[16];if(!inv4(vp,iv))return;
-    const int GX=16,GY=10;samples=hits=0;
+    const int GX=16,GY=10;samples=hits=0;static int phase;phase=(phase+1)&3;
     for(int gy=0;gy<GY;gy++)for(int gx=0;gx<GX;gx++){
+        if(((gy*GX+gx)&3)!=phase&&!(gx==GX/2&&(gy==0||gy==GY/2||gy==GY-1)))continue;   // 1/4 per frame: readbacks stall the GPU
         // lower 80 % of the screen: the HUD bar and the sky give nothing
         float u=(gx+.5f)/GX,v=.08f+.72f*(gy+.5f)/GY;
         int px=int(u*w),py=int(v*h);
@@ -56,6 +58,7 @@ static void sample(const float* view,const float* proj,int w,int h,const float* 
         if(fabsf(p[3])<1e-6f)continue;
         float x=p[0]/p[3],y=p[1]/p[3],zz=p[2]/p[3];
         float dx=x-eye[0],dy=y-eye[1],dz=zz-eye[2];
+        if(gx==GX/2&&(gy==0||gy==GY/2||gy==GY-1)){int k=gy==0?0:gy==GY/2?1:2;dbg[k][0]=z;dbg[k][1]=y;dbg[k][2]=sqrtf(dx*dx+dy*dy+dz*dz);dbg[k][3]=1;}
         if(!std::isfinite(y)||dx*dx+dy*dy+dz*dz>120*120)continue;   // far: too coarse
         // far above the eye: canopies / roofs seen from below, not a floor
         if(y>eye[1]+3.f)continue;

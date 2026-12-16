@@ -9,6 +9,10 @@ namespace drone {
 static float lens[16];
 static bool enabled,init,hideHud;
 static float eye[3],heading,pitch,bank,velocity[3],camera[16];
+// camera[] is in the game's convention (row 2 = forward). OpenGL looks down -z:
+// glView = camera with row 2 negated - for unprojecting the depth buffer and for
+// drawing our own things (shadow) into the game's 3D view.
+static float glView[16];
 static HMODULE input;
 using Read=DWORD(WINAPI*)(DWORD,XINPUT_STATE*);
 static Read readPad;
@@ -32,6 +36,7 @@ static void sendSpace(bool up){
 static void tapSpace(){sendSpace(false);spaceUp=GetTickCount64()+100;}
 static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true);spaceUp=0;}}
 static void toggle(bool on){
+    if(on&&*H->stage==0){fx::note("drone: no event loaded (menu) - not started\n");return;}
     int polls=H->padRoute(on);
     if(on && polls<0){fx::note("drone disabled: XInput routing unavailable\n");return;}
     // Camera mode exe+0x3df798: 0 static onboard, 1 helmet, 2 external.
@@ -111,6 +116,9 @@ static void controls(HDC dc,bool track){
 // Per frame, from the SwapBuffers hook.
 static void frame(HDC dc){
     releaseSpace();
+    {static int lastStage=-1;int st=*H->stage;
+     if(enabled&&lastStage>=0&&st!=lastStage){fx::note("drone off: session changed (%d -> %d)\n",lastStage,st);toggle(false);}
+     lastStage=st;}
     chase::sample();
     // On track the race feed runs; in replays it may not, so a rendered 3D scene
     // (main camera pass seen in the last second) is enough for free flight.
@@ -148,6 +156,7 @@ static void frame(HDC dc){
         camera[i*4+2]=z[i];
         for(int j=0;j<3;j++)camera[12+j]-=camera[i*4+j]*eye[i];
     }
+    memcpy(glView,camera,sizeof glView);for(int c2=0;c2<4;c2++)glView[c2*4+2]=-camera[c2*4+2];
     auto& w=H->camera->world;
     for(int r=0;r<3;r++){for(int c2=0;c2<3;c2++)w[r*4+c2]=camera[r*4+c2];w[r*4+3]=eye[r];}
     w[12]=w[13]=w[14]=0;w[15]=1;H->camera->override_=true;

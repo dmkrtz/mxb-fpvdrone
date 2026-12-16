@@ -121,10 +121,10 @@ static void frame(HDC dc){
             zbuf::nRiders=0;
             for(int i=0;i<chase::frame.count&&zbuf::nRiders<64;i++){auto q=chase::point(chase::frame.riders[i]);
                 zbuf::riders[zbuf::nRiders][0]=q.x;zbuf::riders[zbuf::nRiders][1]=q.y;zbuf::riders[zbuf::nRiders][2]=q.z;zbuf::nRiders++;}
-            zbuf::sample(drone::camera,H->frame3d->proj,rc.right,rc.bottom,drone::eye);
+            zbuf::sample(drone::glView,H->frame3d->proj,rc.right,rc.bottom,drone::eye);
             bindFb(0x8CA8,fb);
-            static ULONGLONG next;if(GetTickCount64()>next){next=GetTickCount64()+5000;
-                fx::note("depth: %d/%d hits, %zu cells\n",zbuf::hits,zbuf::samples,zbuf::surf.size());}
+            static ULONGLONG next;if(GetTickCount64()>next){next=GetTickCount64()+700;
+                fx::note("depth: %d/%d hits, %zu cells eye.y=%.2f pitch=%.2f | low z=%.6f y=%.2f d=%.1f | mid z=%.6f y=%.2f d=%.1f | top z=%.6f y=%.2f d=%.1f | floor=%.2f\n",zbuf::hits,zbuf::samples,zbuf::surf.size(),drone::eye[1],drone::pitch,zbuf::dbg[0][0],zbuf::dbg[0][1],zbuf::dbg[0][2],zbuf::dbg[1][0],zbuf::dbg[1][1],zbuf::dbg[1][2],zbuf::dbg[2][0],zbuf::dbg[2][1],zbuf::dbg[2][2],ground::floorAt(drone::eye[0],drone::eye[2]));}
         }
     }
     drone::frame(dc);

@@ -29,7 +29,7 @@ static void draw(){
     float alpha=.5f*std::clamp(1-h/10.f,0.f,1.f);if(alpha<.02f)return;
     float radius=.32f+.05f*h;
     glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);
-    glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::camera);
+    glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::glView);
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);
     glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(-2,-8);
     glBegin(GL_TRIANGLE_FAN);
