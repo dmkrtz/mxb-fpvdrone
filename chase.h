@@ -138,7 +138,7 @@ static float offSide,offUp,offFar=1;
 struct Laps{int n;float last;bool seen;};
 static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
-static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
+static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash,dbgBrake;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng,idleSide,manualT;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;
@@ -344,9 +344,9 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // between the rider and the wanted spot, stay on his side of it - shorten
         // the distance instead of flying behind the fence.
         {V rel=goal-p;rel.y=0;float L=rel.len();
-         if(L>2.6f){V n=rel*(1/L);float freeL=L;
+         if(L>3.3f){V n=rel*(1/L);float freeL=L;
             for(float s=1.5f;s<=L+1.f;s+=.5f){V q=p+n*s;if(zbuf::wall(q.x,q.z,p.y+.3f)){freeL=s-1.2f;break;}}
-            static float cut=1;float want=std::clamp(freeL/L,2.6f/L,1.f);
+            static float cut=1;float want=std::clamp(freeL/L,3.3f/L,1.f);
             cut+=(want-cut)*(1-expf(-(want<cut?10.f:2.f)*dt));blocked=cut<.97f;
             goal=p+n*(L*std::min(cut,1.f));}}
         // Standing rider: slowly orbit around him.
@@ -446,11 +446,27 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             if(rel.len()>lim)desired=lead+rel*(lim/rel.len());
             if(D<2.f)switchT=0;}
         {dbgDist=(pos-p).len();static float lt;lt+=dt;if(lt>.25f){lt=0;
-            fx::note("flw orbit=%+.0f want=%+.0f rate=%+.0f dist=%.1f curv=%+.0f air=%.1f crash=%d wall=%d\n",orbitA*57.3f,dbgWant*57.3f,orbitRate*57.3f,dbgDist,antTurn14*57.3f,air,dbgCrash?1:0,blocked?1:0);}}
+            fx::note("flw orbit=%+.0f want=%+.0f rate=%+.0f dist=%.1f curv=%+.0f air=%.1f crash=%d wall=%d brake=%d\n",orbitA*57.3f,dbgWant*57.3f,orbitRate*57.3f,dbgDist,antTurn14*57.3f,air,dbgCrash?1:0,blocked?1:0,dbgBrake?1:0);}}
         V force=((desired-v)*tune::g("accel")).cap(tune::g("accel")*5.7f);
         v=v+force*dt;
+        // Collision safety (hard rules on the drone's real speed and position, after
+        // all steering): measured against the bike as the game draws it right now.
+        //  - braking distance: never close in on him faster than the drone can stop
+        //    before a 3.3 m bubble (10 m/s^2) - he brakes for a jump face or crashes,
+        //    the drone stops short instead of flying into / past him;
+        //  - nobody is ever closer than 3.0 m (target) / 2.2 m (other riders).
+        {V lp=rider?point(*rider):p;static V lastLp,vr;static bool have;
+         if(have&&dt>0&&(lp-lastLp).len()<3.f){V raw=(lp-lastLp)*(1/dt);vr=vr+(raw-vr)*(1-expf(-dt/.1f));}else vr=speed;
+         lastLp=lp;have=true;
+         V rel=lp-pos;float d=rel.len();
+         if(d>1e-3f){V n=rel*(1/d);float closing=(v.x-vr.x)*n.x+(v.y-vr.y)*n.y+(v.z-vr.z)*n.z;
+            float allow=sqrtf(2*10.f*std::max(d-3.3f,0.f));
+            if(closing>allow){v=v-n*(closing-allow);dbgBrake=true;}else dbgBrake=false;}}
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
         ground::move(eye,velocity,dt);
+        for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];if(!valid(r))continue;
+            V q=point(r);float R=r.id==id?3.0f:2.2f;V dd=V{eye[0],eye[1],eye[2]}-q;float L=dd.len();
+            if(L<R){if(L<.05f){dd={0,1,0};L=1;}V o=q+dd*(R/L);eye[0]=o.x;eye[1]=std::max(o.y,eye[1]);eye[2]=o.z;}}
         // Acro quad: the frame tilts into its acceleration (thrust only along the body
         // axis). Coordinated turn: roll from the sideways acceleration plus the yaw
         // turn; the nose dips when it speeds up and lifts when it brakes.
