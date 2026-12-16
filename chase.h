@@ -405,7 +405,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float hWant=std::max(.5f,hBase+(2.1f-hBase)*corner+offUp+idleUp);
         float target=riderGround+hWant+tune::g("jumpclimb")*jumpPrep;
         if(air>0)target=std::min(std::max(target,p.y-1.f+1.f),p.y-1.f+tune::g("airh"));
-        baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:3.f)*dt));   // up quick, down soft
+        baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:(baseY-target>1.5f?6.f:3.5f))*dt));   // up quick, down soft - unless he drops away (landing, downhill)
         goal.y=baseY;
         // Clearance along the way: where the drone itself will be in the next
         // 0.9 s (jump faces, ramps) - climb before it gets there.
@@ -422,6 +422,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         {static float clr;float raise=goal.y-baseY;clr+=(raise-clr)*(1-expf(-(raise>clr?2.5f:1.5f)*dt));goal.y=baseY+std::min(raise,std::max(clr,0.f));}
         V lead={speed.x,0,speed.z};
         V desired=(lead+(goal-pos)*tune::g("chase")).cap(tune::g("maxspeed"));
+        // Never fall far behind: beyond 1.5x the wanted gap the excess is closed
+        // with extra speed (he pulls away out of a corner or after a restart).
+        if(switchT<=0){V to=p-pos;to.y=0;float D=to.len(),over=D-std::max(gap*1.5f,7.f);
+            if(over>0&&D>1e-3f)desired=(desired+to*(1/D)*std::min(over*1.5f,25.f)).cap(tune::g("maxspeed"));}
         // Sudden stop (crash): a real pilot can't stop in time - keep the drone's
         // own momentum, fly past and only then come back.
         // Surprise (slide, spin, crash, sudden stop): a human pilot cannot react
@@ -531,7 +535,11 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     V d=look-V{eye[0],eye[1],eye[2]};
     // No delay, no cap: the camera points straight at the bike every frame
     // (the aim point itself is already smoothed); never steeper than -25 deg.
-    float wantYaw=atan2f(d.x,d.z),wantPitch=std::max(atan2f(d.y,hypotf(d.x,d.z)),-.436f);
+    float wantYaw=atan2f(d.x,d.z),rawPitch=atan2f(d.y,hypotf(d.x,d.z)),wantPitch=std::max(rawPitch,-.436f);
+    // ...but the rider always stays in the picture: when the drone hangs high above
+    // him (landing, downhill), the limit gives way so that he is never lower than
+    // 55 % of the way from the centre to the bottom edge.
+    {float half=proj&&proj[5]>.1f?atanf(1/proj[5]):.6f;wantPitch=std::min(wantPitch,rawPitch+half*.55f);}
     yawSpeed=dt>0?wrap(wantYaw-heading)/dt:0;
     heading=wantYaw;pitch=wantPitch;
     return mode==2;
