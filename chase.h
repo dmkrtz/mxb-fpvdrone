@@ -275,10 +275,22 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         V desired=(lead+(goal-pos)*3.4f).cap(55);
         // Sudden stop (crash): a real pilot can't stop in time - keep the drone's
         // own momentum, fly past and only then come back.
-        // only a real stop counts (landings and braking also decelerate hard)
-        {static float fastT;fastT=pace>10.f?0:fastT+dt;
-         if(pace<2.5f&&fastT<.6f&&crashT<=0&&v.flat().len()>8.f){crashT=1.6f;fx::note("chase: crash fly-past\n");}}
-        if(crashT>0){crashT-=dt;desired=V{v.x,std::max(v.y,0.f),v.z}*expf(-.6f*(1.6f-crashT));}
+        // Surprise (slide, spin, crash, sudden stop): a human pilot cannot react
+        // in time - the drone keeps its momentum, overshoots and swings past the
+        // rider, and only after a reaction time works back to its position.
+        {static float paceAvg,yawAvg;
+         paceAvg+=(pace-paceAvg)*(1-expf(-1.5f*dt));
+         float yr=fabsf(yawRate);yawAvg+=(yr-yawAvg)*(1-expf(-1.5f*dt));
+         bool stop=paceAvg>8.f&&pace<.55f*paceAvg;          // lost speed suddenly
+         bool spin=yr>1.8f&&yr>2.5f*yawAvg+.6f;             // turned far quicker than he was turning
+         if((stop||spin)&&crashT<=0&&v.flat().len()>6.f){
+             crashT=stop&&pace<2.5f?1.6f:.9f;
+             fx::note("chase: surprise (%s) - overshoot\n",stop?"stop":"spin");}}
+        if(crashT>0){crashT-=dt;
+            // keep the own momentum (slowly bleeding off) and only slightly bend
+            // towards the rider: the drone overshoots and swings round him
+            V keep=V{v.x,std::max(v.y,0.f),v.z}*expf(-.8f*dt);
+            desired=keep+(desired-keep)*.15f;}
         // No vertical lead from the rider (a jump must not throw the drone up), and
         // climbs / descents are limited like a real quad's.
         desired.y=std::clamp(desired.y,-5.f,7.f);
