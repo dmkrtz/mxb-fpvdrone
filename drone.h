@@ -191,7 +191,7 @@ static void frame(HDC dc){
     // Third person: the camera hangs 1.5 m behind and 0.5 m above the drone (blended in),
     // never under the ground; everything else (physics, audio, follow) stays at the drone.
     {static float tp;float dtp=ground::stepDt;tp+=((thirdPerson?1.f:0.f)-tp)*(1-expf(-6.f*dtp));
-     for(int i=0;i<3;i++)camEye[i]=eye[i]-z[i]*1.5f*tp+y[i]*.5f*tp;
+     for(int i=0;i<3;i++)camEye[i]=eye[i]-z[i]*2.3f*tp+y[i]*.55f*tp;
      if(tp>.01f){float fl=ground::floorAt(camEye[0],camEye[2]);if(fl>-1e8f)camEye[1]=std::max(camEye[1],fl+.25f);}
      float hv=hypotf(velocity[0],velocity[2]);bodyTilt+=(std::clamp(hv*.018f,0.f,.6f)-bodyTilt)*(1-expf(-4.f*dtp));}
     for(int i=0;i<3;i++){
