@@ -110,7 +110,7 @@ static float idleT,orbitAng;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;
 static double delayNow=.1;
-static float crashT,jumpAhead;   // seconds left of the fly-past after a sudden stop
+static float crashT,jumpAhead,tilt,yawSpeed;   // seconds left of the fly-past after a sudden stop
 static ULONGLONG stamp;
 static void reset(){
     mode=0;heldA=heldY=true;speed={};stamp=0;accel=0;
@@ -312,12 +312,27 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             V rel=desired-speed;float in=-(rel.x*n.x+rel.y*n.y+rel.z*n.z);
             if(in>0)desired=desired+n*in*std::clamp((R+1.5f-dist)/1.5f,0.f,1.f);
             if(dist<R)desired=desired+n*(R-dist)*3.f;}}
+        // Broadcast rule: never fly in front of the rider. If the drone gets level
+        // with him (he braked, crashed), it must not pass across his line - it
+        // swings out sideways in a wide arc and keeps the camera on him.
+        if(pace>4.f){V fw=speed.flat().unit(),rs{fw.z,0,-fw.x};V rel=pos-p;
+            float ahead=rel.x*fw.x+rel.z*fw.z,side=rel.x*rs.x+rel.z*rs.z;
+            if(ahead>-1.5f){float s=side>=0?1.f:-1.f,k=std::clamp((ahead+1.5f)/2.f,0.f,1.f);
+                float fwdRel=(desired.x-speed.x)*fw.x+(desired.z-speed.z)*fw.z;
+                if(fwdRel>0)desired=desired-fw*fwdRel*k;
+                desired=desired+rs*(s*k*6.f);}}
         V force=((desired-v)*tune::g("accel")).cap(tune::g("accel")*5.7f);
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
         ground::move(eye,velocity,dt);
-        float roll=std::clamp(-.008f*(force.x*back.z-force.z*back.x),-.12f,.12f);
-        bank+=(roll-bank)*(1-expf(-2.f*dt));
+        // Acro quad: the frame tilts into its acceleration (thrust only along the body
+        // axis). Coordinated turn: roll from the sideways acceleration plus the yaw
+        // turn; the nose dips when it speeds up and lifts when it brakes.
+        {V f=dir(heading),r{f.z,0,-f.x};
+         float aLat=force.x*r.x+force.z*r.z,aFwd=force.x*f.x+force.z*f.z;
+         float roll=std::clamp(-atanf(aLat/9.81f)*tune::g("bank")-.06f*yawSpeed,-.45f,.45f);
+         bank+=(roll-bank)*(1-expf(-4.f*dt));
+         tilt+=(std::clamp(-.012f*aFwd,-.09f,.09f)-tilt)*(1-expf(-3.f*dt));}
     }
     // Cinematic framing (MXGP FPV): aim a little ahead of the rider (room to ride
     // into) and keep the camera nearly level - the rider sits in the lower half,
@@ -335,8 +350,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     float om=crashT>0?2.5f:tune::g("lookgain");                // spring stiffness (1/s)
     float rate=crashT>0?2.f:tune::g("lookrate");
     float ey=wrap(atan2f(d.x,d.z)-heading);
-    wy+=(om*om*ey-2*om*wy)*dt;wy=std::clamp(wy,-rate,rate);heading+=wy*dt;
-    float wantPitch=atan2f(d.y,hypotf(d.x,d.z))+(air>0?0.f:.05f);
+    wy+=(om*om*ey-2*om*wy)*dt;wy=std::clamp(wy,-rate,rate);heading+=wy*dt;yawSpeed=wy;
+    float wantPitch=atan2f(d.y,hypotf(d.x,d.z))+(air>0?0.f:.05f)+tilt;
     float op=air>0?om*1.3f:om*.8f;
     wp+=(op*op*(wantPitch-pitch)-2*op*wp)*dt;wp=std::clamp(wp,-rate,rate);pitch+=wp*dt;
     return mode==2;
