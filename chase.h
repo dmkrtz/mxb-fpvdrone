@@ -274,7 +274,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // OUTSIDE of it, so through the apex he sees the rider from the side
         // instead of chasing him round; before a jump he hangs back and climbs.
         float pre=0;
-        if(useLine&&rider){Ahead A=lookAhead(*rider,std::clamp(pace*2.2f,15.f,45.f));
+        if(useLine&&rider){Ahead A=lookAhead(*rider,std::max(15.f,pace*1.f));
             if(A.ok){antTurn+=(A.turn-antTurn)*(1-expf(-2.5f*dt));antApex+=(A.apex-antApex)*(1-expf(-2.5f*dt));
                 if(A.rise>1.2f)jumpAhead=std::max(jumpAhead,std::clamp((A.rise-1.2f)*.5f,0.f,1.f));}}
         else antTurn*=expf(-2*dt);
@@ -371,36 +371,22 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // Cinematic framing (MXGP FPV): aim a little ahead of the rider (room to ride
     // into) and keep the camera nearly level - the rider sits in the lower half,
     // the horizon stays in the picture instead of a top-down view.
-    // Aim = the rider himself; leading into the corner is an ANGLE (turn the nose
-    // towards the inside of the coming curve), so it stays right at any distance.
-    V look=p;look.y=lookY;
-    V dr=look-V{eye[0],eye[1],eye[2]};                                   // true direction to the rider
-    float lead=0;
-    if(mode==2)lead=(antTurn>0?1.f:-1.f)*std::clamp(fabsf(antTurn)/1.2f,0.f,1.f)*tune::g("anticip")*.22f;
-    V d=dr;
-    // Keep the rider centred: the aim point is already smoothed, so the view
-    // follows it closely (light damping only, no rate limit).
-    // A pilot turns the quad about its own axis: the yaw follows with a limited
-    // turn rate, so the rider may drift off centre in quick direction changes.
-    // After a surprise (crash, slide) the pilot needs a moment to re-find him.
-    // Camera turn as a damped spring (an FPV pilot's stick): it turns about its own
-    // axis with angular speed and slows down smoothly - tight on the rider, no jitter.
-    static float wy,wp;
-    float om=crashT>0?2.5f:tune::g("lookgain");                // spring stiffness (1/s)
-    float rate=crashT>0?2.f:tune::g("lookrate");
-    float ey=wrap(atan2f(d.x,d.z)+lead-heading);
-    // The further he drifts off centre, the harder the pilot corrects (corners).
-    float boost=1+3.f*std::clamp((fabsf(ey)-.12f)/.3f,0.f,1.f);
-    float oy=om*boost;
-    wy+=(oy*oy*ey-2*oy*wy)*dt;wy=std::clamp(wy,-rate*boost,rate*boost);heading+=wy*dt;yawSpeed=wy;
-    // Hard frame limit: the rider never leaves the picture sideways.
-    {float e2=wrap(atan2f(d.x,d.z)-heading);const float lim=.3f;
-     if(e2>lim){heading+=e2-lim;wy=std::max(wy,0.f);}else if(e2<-lim){heading+=e2+lim;wy=std::min(wy,0.f);}}
-    float wantPitch=atan2f(d.y,hypotf(d.x,d.z))+(air>0?0.f:.05f)+tilt;
-    float op=air>0?om*1.3f:om*.8f;
-    wp+=(op*op*(wantPitch-pitch)-2*op*wp)*dt;wp=std::clamp(wp,-rate,rate);pitch+=wp*dt;
-    {float e=atan2f(d.y,hypotf(d.x,d.z))-pitch;const float lim=.22f;      // nor up/down
-     if(e>lim){pitch+=e-lim;wp=std::max(wp,0.f);}else if(e<-lim){pitch+=e+lim;wp=std::min(wp,0.f);}}
+    // Translation and rotation are decoupled: the position flies its smooth path,
+    // the camera turns about its own axes quickly (fast slerp) straight at
+    // LookAt = bike + 1.2 m up + 0.25 s of its velocity. Pitch follows the bike's
+    // real height, so a jumping rider never leaves the top of the frame.
+    V vel3=speed;vel3.y=0;
+    {static V lastP;static float vy;if(dt>0){float y=(p.y-lastP.y)/dt;if(fabsf(y)<30)vy+=(y-vy)*(1-expf(-8*dt));}lastP=p;vel3.y=vy;}
+    V look=p+V{0,.2f,0}+vel3*.25f;          // p is already 1 m above the bike
+    V d=look-V{eye[0],eye[1],eye[2]};
+    float k=1-expf(-tune::g("lookgain")*2.f*dt);
+    float wantYaw=atan2f(d.x,d.z),wantPitch=atan2f(d.y,hypotf(d.x,d.z));
+    float dy=wrap(wantYaw-heading),dp=wantPitch-pitch;
+    yawSpeed=dt>0?dy*k/dt:0;
+    heading+=dy*k;pitch+=dp*k;
+    // hard limit: never more than ~10 deg off the LookAt
+    {float e=wrap(wantYaw-heading);if(fabsf(e)>.17f)heading+=e-(e>0?.17f:-.17f);
+     e=wantPitch-pitch;if(fabsf(e)>.14f)pitch+=e-(e>0?.14f:-.14f);}
     return mode==2;
 }
 }
