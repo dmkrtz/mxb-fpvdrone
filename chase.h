@@ -96,6 +96,30 @@ static V course(const race::Rider& r,V fallback,float gap){
     float w=std::clamp((16-error)/9,0.f,1.f)*std::clamp(align+.3f,0.f,1.f);
     return (fallback*(1-.78f*w)+tangent*(.78f*w)).unit();
 }
+// Anticipation from the centerline: what is coming in the next metres -
+// signed turn (rad, + = right) and the highest rise of the track (m).
+static float lineHead(float s){V t=at(s+1)-at(s-1);return atan2f(t.x,t.z);}
+static float lineH(float s){
+    s=closed?s-total*floorf(s/total):std::clamp(s,0.f,total);
+    int i=std::max(0,int(std::upper_bound(distances.begin(),distances.end(),s)-distances.begin())-1);
+    int j=(i+1)%frame.segments;float f=line[i].length>0?(s-distances[i])/line[i].length:0;
+    return line[i].height+(line[j].height-line[i].height)*std::clamp(f,0.f,1.f);}
+struct Ahead{float turn,apex,rise;bool ok;};
+static Ahead lookAhead(const race::Rider& r,float reach){
+    Ahead a{0,0,0,false};
+    if(!(total>10&&r.progress>=0&&r.progress<=1))return a;
+    float s=r.progress*total;V pos=point(r).flat();if((at(s)-pos).len()>16)return a;
+    float h0=lineHead(s),y0=lineH(s),best=0;
+    for(float d=3;d<=reach;d+=3){
+        float t=atan2f(sinf(lineHead(s+d)-h0),cosf(lineHead(s+d)-h0));
+        if(fabsf(t)>fabsf(a.turn))a.turn=t;
+        float k=fabsf(atan2f(sinf(lineHead(s+d+3)-lineHead(s+d)),cosf(lineHead(s+d+3)-lineHead(s+d))));
+        if(k>best){best=k;a.apex=d;}
+        a.rise=std::max(a.rise,lineH(s+d)-y0-.08f*d);
+    }
+    a.ok=true;return a;
+}
+static float antTurn,antApex=30;   // smoothed upcoming turn (+right) and distance to its apex
 static int mode,id;
 static bool heldA,heldY,heldX,heldB;
 // Follower options: centerline alignment and a user offset relative to the rider
@@ -246,7 +270,17 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // dF/db points to the inside of the turn for a positive yaw rate: go the other way.
         V inside{cosf(riderHead),0,-sinf(riderHead)};
         float wide=std::clamp(yawRate*std::min(pace,20.f)*tune::g("swing"),-2.f,2.f);
-        V goal=p-back*(gap+.4f*fabsf(wide)+tune::g("jumpback")*jumpAhead)+right*offSide-inside*wide;
+        // Anticipation (centerline): before a corner the pilot already drifts to the
+        // OUTSIDE of it, so through the apex he sees the rider from the side
+        // instead of chasing him round; before a jump he hangs back and climbs.
+        float pre=0;
+        if(useLine&&rider){Ahead A=lookAhead(*rider,std::clamp(pace*2.2f,15.f,45.f));
+            if(A.ok){antTurn+=(A.turn-antTurn)*(1-expf(-2.5f*dt));antApex+=(A.apex-antApex)*(1-expf(-2.5f*dt));
+                if(A.rise>1.2f)jumpAhead=std::max(jumpAhead,std::clamp((A.rise-1.2f)*.5f,0.f,1.f));}}
+        else antTurn*=expf(-2*dt);
+        pre=std::clamp(fabsf(antTurn)/1.2f,0.f,1.f)*std::clamp(1.4f-antApex/40.f,0.f,1.f);
+        V outside=right*(antTurn>0?-1.f:1.f);                         // + turn = right: outside is left
+        V goal=p-back*(gap+.4f*fabsf(wide)+tune::g("jumpback")*jumpAhead)+right*offSide-inside*wide+outside*(pre*tune::g("anticip")*2.5f);
         // Standing rider: slowly orbit around him.
         idleT=pace<1.5f?idleT+dt:0;
         if(idleT>1.5f){
@@ -330,14 +364,18 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // turn; the nose dips when it speeds up and lifts when it brakes.
         {V f=dir(heading),r{f.z,0,-f.x};
          float aLat=force.x*r.x+force.z*r.z,aFwd=force.x*f.x+force.z*f.z;
-         float roll=std::clamp(-atanf(aLat/9.81f)*tune::g("bank")-.06f*yawSpeed,-.45f,.45f);
-         bank+=(roll-bank)*(1-expf(-4.f*dt));
+         float roll=std::clamp(-atanf(aLat/9.81f)*tune::g("bank"),-.25f,.25f);
+         bank+=(roll-bank)*(1-expf(-2.5f*dt));
          tilt+=(std::clamp(-.012f*aFwd,-.09f,.09f)-tilt)*(1-expf(-3.f*dt));}
     }
     // Cinematic framing (MXGP FPV): aim a little ahead of the rider (room to ride
     // into) and keep the camera nearly level - the rider sits in the lower half,
     // the horizon stays in the picture instead of a top-down view.
     V look=p+V{speed.x,0,speed.z}*.12f;look.y=lookY;
+    // Frame leads into the coming corner: aim a bit towards where he turns.
+    if(mode==2){float pre=std::clamp(fabsf(antTurn)/1.2f,0.f,1.f)*tune::g("anticip");
+        V f=speed.flat().len()>1?speed.flat().unit():dir(bearing),r{f.z,0,-f.x};
+        look=look+r*((antTurn>0?1.f:-1.f)*pre*1.5f);}
     V d=look-V{eye[0],eye[1],eye[2]};
     // Keep the rider centred: the aim point is already smoothed, so the view
     // follows it closely (light damping only, no rate limit).
