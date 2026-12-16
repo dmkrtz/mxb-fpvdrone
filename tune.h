@@ -14,7 +14,7 @@ static P ps[]={
  {"maxspeed","Max speed","follow",70,20,100,5,"%.0f m/s",{60,70,85}},
  {"accel","Acceleration","follow",9,2,14,.5f,"%.1f",{7,9,12}},
  {"swing","Corner swing","follow",.05f,0,.15f,.01f,"%.2f",{.04f,.05f,.06f}},
- {"bank","Bank into turns","look",.5f,0,1,.05f,"%.2f",{.35f,.5f,.7f}},
+ {"bank","Bank into turns","look",.35f,0,1,.05f,"%.2f",{.25f,.35f,.5f}},
  {"lookgain","Look response","look",7,2,20,.5f,"%.1f",{5,7,10}},
  {"lookrate","Max turn rate","look",6,1,12,.5f,"%.1f rad/s",{4.5f,6,8}},
  {"jumpclimb","Climb before jumps","jumps",1.2f,0,4,.1f,"%.1f m",{1.f,1.2f,1.6f}},

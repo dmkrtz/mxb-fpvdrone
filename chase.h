@@ -350,10 +350,18 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     float om=crashT>0?2.5f:tune::g("lookgain");                // spring stiffness (1/s)
     float rate=crashT>0?2.f:tune::g("lookrate");
     float ey=wrap(atan2f(d.x,d.z)-heading);
-    wy+=(om*om*ey-2*om*wy)*dt;wy=std::clamp(wy,-rate,rate);heading+=wy*dt;yawSpeed=wy;
+    // The further he drifts off centre, the harder the pilot corrects (corners).
+    float boost=1+3.f*std::clamp((fabsf(ey)-.12f)/.3f,0.f,1.f);
+    float oy=om*boost;
+    wy+=(oy*oy*ey-2*oy*wy)*dt;wy=std::clamp(wy,-rate*boost,rate*boost);heading+=wy*dt;yawSpeed=wy;
+    // Hard frame limit: the rider never leaves the picture sideways.
+    {float e2=wrap(atan2f(d.x,d.z)-heading);const float lim=.3f;
+     if(e2>lim){heading+=e2-lim;wy=std::max(wy,0.f);}else if(e2<-lim){heading+=e2+lim;wy=std::min(wy,0.f);}}
     float wantPitch=atan2f(d.y,hypotf(d.x,d.z))+(air>0?0.f:.05f)+tilt;
     float op=air>0?om*1.3f:om*.8f;
     wp+=(op*op*(wantPitch-pitch)-2*op*wp)*dt;wp=std::clamp(wp,-rate,rate);pitch+=wp*dt;
+    {float e=atan2f(d.y,hypotf(d.x,d.z))-pitch;const float lim=.22f;      // nor up/down
+     if(e>lim){pitch+=e-lim;wp=std::max(wp,0.f);}else if(e<-lim){pitch+=e+lim;wp=std::min(wp,0.f);}}
     return mode==2;
 }
 }
