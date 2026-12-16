@@ -158,11 +158,19 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     const race::Rider* rider=nullptr;
     for(int i=0;i<frame.count;i++)if(frame.riders[i].id==id&&valid(frame.riders[i]))rider=&frame.riders[i];
     V pos{eye[0],eye[1],eye[2]},v{velocity[0],velocity[1],velocity[2]};
-    if(!rider||(point(*rider)-prev).len()>15){
-        mode=0;std::fill_n(velocity,3,0.f);fx::note("chase lost\n");return false;
-    }
-    V p=point(*rider);
-    if(frame.stamp>=stamp+12){
+    // Short dropouts (packet loss, a rider respawning or warping) must not end the
+    // chase: coast on the last known motion for up to 4 s, then give up. A warp
+    // just resets the speed estimate instead of dropping the lock.
+    static double missing;
+    if(!rider){
+        missing+=dt;
+        if(missing>4){mode=0;missing=0;std::fill_n(velocity,3,0.f);fx::note("chase lost\n");return false;}
+        speed=speed*expf(-1.5f*dt);
+        prev=prev+speed*dt;
+    }else missing=0;
+    V p=rider?point(*rider):prev;
+    if(rider&&(p-prev).len()>15){speed={};accel=0;prev=p;stamp=frame.stamp;fx::note("chase: rider warped\n");}
+    if(rider&&frame.stamp>=stamp+12){
         float t=(frame.stamp-stamp)*.001f;
         V instant=((p-prev)*(1/t)).cap(65);
         float before=speed.flat().len();
@@ -208,7 +216,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     lookY+=(p.y-lookY)*(1-expf(-14.f*dt));
     if(mode==2){
         V base=pace>1.5f?speed.flat().unit():dir(bearing);
-        V path=useLine?course(*rider,base,gap):base;
+        V path=useLine&&rider?course(*rider,base,gap):base;
         bearing+=std::clamp(wrap(atan2f(path.x,path.z)-bearing)*(1-expf(-4*dt)),-2.8f*dt,2.8f*dt);
         V back=dir(bearing);
         V right{back.z,0,-back.x};
