@@ -36,6 +36,11 @@ static void sendSpace(bool up){
 static void tapSpace(){sendSpace(false);spaceUp=GetTickCount64()+100;}
 static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true);spaceUp=0;}}
 static void toggle(bool on){
+    // Replay / spectate overlay: the game toggles it with Space. Until the loader's
+    // UI hiding catches the overlay, press Space for it (as before).
+    auto replayUi=[&](bool on_){
+        if(on_&&*H->stage==1&&GetForegroundWindow()){tapSpace();hidReplayUi=true;fx::note("drone in replay/spectate: Space for the replay UI\n");}
+        else if(!on_&&hidReplayUi){tapSpace();hidReplayUi=false;}};
     if(on&&*H->stage==0){fx::note("drone: no event loaded (menu) - not started\n");return;}
     int polls=H->padRoute(on);
     if(on && polls<0){fx::note("drone disabled: XInput routing unavailable\n");return;}
@@ -46,7 +51,7 @@ static void toggle(bool on){
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
     if(!on){spatial::restore();H->camera->override_=false;}
     else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
-    chase::reset();enabled=on;init=false;bank=0;memset(velocity,0,sizeof velocity);
+    chase::reset();enabled=on;replayUi(on);init=false;bank=0;memset(velocity,0,sizeof velocity);
     fx::note("drone on=%d suppressed=%d\n",int(on),polls);
 }
 static void shutdown(){
