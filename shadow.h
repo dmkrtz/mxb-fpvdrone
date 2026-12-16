@@ -3,8 +3,10 @@
 // or shadow-replacing graphics plugin is running. Fades out with height.
 namespace shadow {
 static bool blocked;                              // RT / overhaul plugin active
-// Ground height under (x,z): centerline first, then the nearest rider.
+// Ground height under (x,z): what the game drew (depth buffer), then the
+// centerline, then the nearest rider.
 static bool groundAt(float x,float z,float& y){
+    if(zbuf::at(x,z,y))return true;
     if(chase::lineHeight(x,z,30.f,y))return true;
     float best=40*40;bool hit=false;
     for(int i=0;i<chase::frame.count;i++){
