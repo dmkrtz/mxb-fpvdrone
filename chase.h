@@ -139,7 +139,7 @@ struct Laps{int n;float last;bool seen;};
 static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
 static int aimId=-1,cycle;static float switchT;   // rider under the crosshair; d-pad request (-1/+1)
-static float idleT,orbitAng;
+static float idleT,orbitAng,idleSide,manualT;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;
 static double delayNow=.1;
@@ -167,7 +167,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     if(mode==2){
         if(line){useLine=!useLine;fx::note("chase centerline=%d\n",int(useLine));}
         if(zero){offSide=offUp=0;offFar=1;fx::note("chase offset reset\n");}
-        offSide=std::clamp(offSide+side*7.f*dt,-18.f,18.f);
+        idleSide=side;
+        if(idleT<=1.5f)offSide=std::clamp(offSide+side*7.f*dt,-18.f,18.f);   // idle: the stick orbits instead
         offUp=std::clamp(offUp+climb*5.f*dt,-1.8f,18.f);
         offFar=std::clamp(offFar*expf(-closer*.9f*dt),.45f,3.f);
     }
@@ -319,7 +320,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         idleT=pace<1.5f?idleT+dt:0;
         if(idleT>1.5f){
             if(idleT-dt<=1.5f)orbitAng=atan2f(pos.x-p.x,pos.z-p.z);
-            orbitAng+=.35f*dt;
+            // Stick overrides the idle orbit: left/right flies round him, forward/back
+            // changes the distance (offFar), LT/RT the height; auto-orbit resumes 3 s after.
+            if(fabsf(idleSide)>.1f){orbitAng+=idleSide*1.3f*dt;manualT=3.f;}
+            else if(manualT>0)manualT-=dt;else orbitAng+=.35f*dt;
             goal=p+V{sinf(orbitAng),0,cosf(orbitAng)}*std::max(4.5f,gap);
         }
         // Height: terrain under the drone's own spot (so it drops into dips and
@@ -338,7 +342,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // "Climb before jumps" and in the air stay at least bike + 2.4 m.
         float corner=std::clamp(fabsf(orbitA)/std::max(.2f,tune::g("orbit")*.01745f),0.f,1.f);
         float hBase=tune::g("height")+(.85f-tune::g("height"))*std::clamp((pace-12.f)/18.f,0.f,1.f);
-        float hWant=hBase+(2.1f-hBase)*corner;
+        float hWant=std::max(.5f,hBase+(2.1f-hBase)*corner+offUp);
         float target=riderGround+hWant+tune::g("jumpclimb")*jumpPrep;
         if(air>0)target=std::min(std::max(target,p.y-1.f+1.f),p.y-1.f+tune::g("airh"));
         baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:3.f)*dt));   // up quick, down soft
