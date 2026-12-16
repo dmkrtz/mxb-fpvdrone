@@ -124,7 +124,7 @@ static Ahead lookAhead(const race::Rider& r,float reach){
     for(float d=2;d<=18;d+=1){float sl=(lineH(s+d+2)-lineH(s+d))/2;a.ramp=std::max(a.ramp,sl);}
     a.ok=true;return a;
 }
-static float antTurn,antApex=30,antBend,rampAhead,jumpPrep;   // smoothed upcoming turn (+right) and distance to its apex
+static float antTurn,antApex=30,antBend,rampAhead,jumpPrep,orbitA;   // smoothed upcoming turn (+right) and distance to its apex
 static int mode,id;
 static bool heldA,heldY,heldX,heldB;
 // Follower options: centerline alignment and a user offset relative to the rider
@@ -287,9 +287,21 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         pre=std::clamp(fabsf(antBend)/.25f,0.f,1.f);
         V outside=right*(antBend>0?-1.f:1.f);
         // Jump coming (steep ramp ahead) or airborne: open the distance to ~5.8 m.
-        jumpPrep+=(((rampAhead>.22f)||air>0?1.f:0.f)-jumpPrep)*(1-expf(-6.f*dt));
+        jumpPrep+=(((rampAhead>.18f)||air>0?1.f:0.f)-jumpPrep)*(1-expf(-6.f*dt));
         float g2=gap+(5.8f-gap)*jumpPrep;
-        V goal=p-back*g2+right*offSide+outside*(pre*tune::g("anticip")*4.75f);
+        // Fly-by orbit (FPV slingshot): the position is an ANGLE around the rider,
+        // 0 = straight behind, -90 deg = left of him, +90 = right. Right-hander:
+        // swing out left and up to level / slightly ahead of him; left-hander:
+        // the right side. Before a jump: +-55 deg to the side and higher. The
+        // camera always looks at the bike, so the drone yaws 90+ deg about its
+        // own axis by itself. Orbit angle smoothed with 0.35 s.
+        float turnDir=std::clamp(antBend/.25f,-1.f,1.f);
+        float wantOrbit=-turnDir*1.57f*std::min(tune::g("anticip"),1.15f);   // up to ~105 deg at 1.15
+        if(jumpPrep>.01f){float side=orbitA!=0?(orbitA>0?1.f:-1.f):(turnDir>0?-1.f:1.f);
+            wantOrbit=wantOrbit+(side*.96f-wantOrbit)*jumpPrep*(fabsf(turnDir)<.5f?1.f:0.f);}
+        orbitA+=(wantOrbit-orbitA)*(1-expf(-dt/.35f));
+        float radius=g2+(6.f-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
+        V goal=p+(back*(-cosf(orbitA))+right*sinf(orbitA))*radius+right*offSide;
         // Standing rider: slowly orbit around him.
         idleT=pace<1.5f?idleT+dt:0;
         if(idleT>1.5f){
@@ -312,7 +324,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float target=surface+std::max(1.f,tune::g("height")+.015f*pace+offUp)+.5f*air+tune::g("jumpclimb")*jumpAhead;
         if(air>0)target=std::max(target,p.y-2.f+tune::g("airfollow"));
         baseY+=(target-baseY)*(1-expf(-(target>baseY?std::max(6.f,tune::g("jumpreact")*1.4f):5.f)*dt));
-        baseY+=((p.y-1.f+tune::g("height")+.8f*jumpPrep)-baseY)*(1-expf(-6.f*dt));
+        baseY+=((p.y-1.f+tune::g("height")+1.1f*jumpPrep)-baseY)*(1-expf(-6.f*dt));
         goal.y=baseY;
         // Clearance along the way: where the drone itself will be in the next
         // 0.9 s (jump faces, ramps) - climb before it gets there.
@@ -362,7 +374,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // Broadcast rule: never fly in front of the rider. If the drone gets level
         // with him (he braked, crashed), it must not pass across his line - it
         // swings out sideways in a wide arc and keeps the camera on him.
-        if(pace>4.f){V fw=speed.flat().unit(),rs{fw.z,0,-fw.x};V rel=pos-p;
+        if(pace>4.f&&fabsf(orbitA)<.4f){V fw=speed.flat().unit(),rs{fw.z,0,-fw.x};V rel=pos-p;
             float ahead=rel.x*fw.x+rel.z*fw.z,side=rel.x*rs.x+rel.z*rs.z;
             if(ahead>-1.5f){float s=side>=0?1.f:-1.f,k=std::clamp((ahead+1.5f)/2.f,0.f,1.f);
                 float fwdRel=(desired.x-speed.x)*fw.x+(desired.z-speed.z)*fw.z;
