@@ -282,6 +282,15 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // No vertical lead from the rider (a jump must not throw the drone up), and
         // climbs / descents are limited like a real quad's.
         desired.y=std::clamp(desired.y,-5.f,7.f);
+        // Safety bubble around the target rider: never closer than ~2.8 m. Inside
+        // it, the speed towards him is removed and the drone is pushed out (more
+        // strongly the deeper it is); the rider's own motion is kept so it does
+        // not fall behind.
+        {V away=pos-aim;float dist=away.len();const float R=2.8f;
+         if(dist<R+1.5f&&dist>1e-3f){V n=away*(1/dist);
+            V rel=desired-speed;float in=-(rel.x*n.x+rel.y*n.y+rel.z*n.z);
+            if(in>0)desired=desired+n*in*std::clamp((R+1.5f-dist)/1.5f,0.f,1.f);
+            if(dist<R)desired=desired+n*(R-dist)*6.f;}}
         V force=((desired-v)*7.f).cap(40.f);
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
