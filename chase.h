@@ -138,7 +138,7 @@ static float offSide,offUp,offFar=1;
 struct Laps{int n;float last;bool seen;};
 static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
-static int aimId=-1,cycle;   // rider under the crosshair; d-pad request (-1/+1)
+static int aimId=-1,cycle;static float switchT;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;
@@ -185,6 +185,13 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         if(order.size()>1){
             int n=(int)order.size(),k=at<0?0:((at-cycle)%n+n)%n;auto& r=frame.riders[order[k]];   // left = the rider behind, right = ahead
             id=r.id;prev=point(r);aim=prev;lookY=aim.y;speed={};accel=0;
+            // Clean transition: far away -> appear 14 m from him (on our side) and
+            // 3.5 m up instead of racing across the track; then glide in braked.
+            {V e{eye[0],eye[1],eye[2]},rel=e-prev;rel.y=0;float D=rel.len();
+             if(D>35.f){V n=rel*(1/D);V s=prev+n*14.f;float fl=ground::floorAt(s.x,s.z);
+                eye[0]=s.x;eye[2]=s.z;eye[1]=std::max(prev.y-1.f+3.5f,fl>-1e8f?fl+2.f:prev.y+2.5f);
+                velocity[0]=velocity[1]=velocity[2]=0;baseY=eye[1];bearing=atan2f(-n.x,-n.z);}
+             switchT=2.f;}
             fx::note("chase switched id=%d\n",id);
         }
         cycle=0;
@@ -253,7 +260,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     }
     p=aim;
     float pace=speed.flat().len();
-    float gap=(4.4f+.02f*pace)*tune::g("dist")*(mode==2?offFar:1.f);
+    float gap=std::min(5.2f+.04f*pace,6.2f)*tune::g("dist")*(mode==2?offFar:1.f);
     // Heights: the drone flies over the smoothed terrain, not the rider's jumps;
     // the view follows the rider's height only slowly.
     // Surface under the rider (learned / centerline), else the rider's own height.
@@ -300,7 +307,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // own axis by itself. Orbit angle smoothed with 0.35 s.
         // Default: straight behind. Deadzone: track turning < 22 deg over the next
         // 14 m keeps the orbit at 0; real corners scale it up to 65 deg outside.
-        float tA=fabsf(antTurn14),dz=.349f;
+        float tA=fabsf(antTurn14),dz=.489f;
         float turnDir=tA<dz?0.f:(antTurn14>0?1.f:-1.f)*std::clamp((tA-dz)/(1.57f-dz),0.f,1.f);
         float wantOrbit=-turnDir*tune::g("orbit")*.01745f;
         if(jumpPrep>.01f){float side=orbitA!=0?(orbitA>0?1.f:-1.f):(turnDir>0?-1.f:1.f);
@@ -333,7 +340,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float hBase=tune::g("height")+(.85f-tune::g("height"))*std::clamp((pace-12.f)/18.f,0.f,1.f);
         float hWant=hBase+(2.1f-hBase)*corner;
         float target=riderGround+hWant+tune::g("jumpclimb")*jumpPrep;
-        if(air>0)target=std::max(target,p.y-1.f+2.4f);
+        if(air>0)target=std::min(std::max(target,p.y-1.f+1.f),p.y-1.f+tune::g("airh"));
         baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:3.f)*dt));   // up quick, down soft
         goal.y=baseY;
         // Clearance along the way: where the drone itself will be in the next
@@ -390,6 +397,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
                 float fwdRel=(desired.x-speed.x)*fw.x+(desired.z-speed.z)*fw.z;
                 if(fwdRel>0)desired=desired-fw*fwdRel*k;
                 desired=desired+rs*(s*k*6.f);}}
+        // After a rider switch: approach speed proportional to the remaining
+        // distance (brakes into place, never overshoots).
+        if(switchT>0){switchT-=dt;V rel=desired-lead;float lim=std::max(3.f,(goal-pos).len()*1.25f);
+            if(rel.len()>lim)desired=lead+rel*(lim/rel.len());}
         V force=((desired-v)*tune::g("accel")).cap(tune::g("accel")*5.7f);
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
@@ -417,7 +428,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // at the smoothed/extrapolated follow point - at 3-5 m range a 1-2 m mismatch
     // between the two put the rider at the frame edge.
     V live=rider?point(*rider):p;
-    V look=live+V{0,.1f,0};                  // bike + 1.1 m (point() is 1 m up)
+    V look=live;                  // bike + 1.1 m (point() is 1 m up)
     {static V ls;static bool have;if(!have||(look-ls).len()>8)ls=look;have=true;
      ls=ls+(look-ls)*(1-expf(-dt/tune::g("lookresp")));look=ls;}   // 0.06 s gimbal-like smoothing against network jitter
     V d=look-V{eye[0],eye[1],eye[2]};
