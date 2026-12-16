@@ -110,7 +110,7 @@ static void controls(HDC dc,bool track){
     pitch=std::clamp(pitch+dt*tilt*1.25f,-1.43f,1.43f);
     float blend=1-expf(-dt*5.f);
     bank+=blend*(.65f*roll-.21f*strafe-.09f*turn-bank);
-    float speed=(g.wButtons&XINPUT_GAMEPAD_LEFT_THUMB)||(kb&&down(VK_SHIFT))?22.f:9.f;
+    float speed=(g.wButtons&XINPUT_GAMEPAD_LEFT_THUMB)||(kb&&down(VK_SHIFT))?45.f:18.f;
     float target[]={speed*(sinf(heading)*forward+cosf(heading)*strafe),speed*.66f*climb,
                     speed*(cosf(heading)*forward-sinf(heading)*strafe)};
     for(int i=0;i<3;i++)velocity[i]+=blend*(target[i]-velocity[i]);

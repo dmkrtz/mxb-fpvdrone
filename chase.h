@@ -282,7 +282,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             if(clearance>-1e8f)goal.y=std::max(goal.y,std::min(p.y+3.5f,p.y+(clearance-p.y)/u));
         }
         V lead={speed.x,0,speed.z};
-        V desired=(lead+(goal-pos)*2.4f).cap(45);
+        V desired=(lead+(goal-pos)*3.2f).cap(60);
         // Sudden stop (crash): a real pilot can't stop in time - keep the drone's
         // own momentum, fly past and only then come back.
         // Surprise (slide, spin, crash, sudden stop): a human pilot cannot react
@@ -313,7 +313,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             V rel=desired-speed;float in=-(rel.x*n.x+rel.y*n.y+rel.z*n.z);
             if(in>0)desired=desired+n*in*std::clamp((R+1.5f-dist)/1.5f,0.f,1.f);
             if(dist<R)desired=desired+n*(R-dist)*3.f;}}
-        V force=((desired-v)*5.f).cap(26.f);
+        V force=((desired-v)*7.f).cap(40.f);
         v=v+force*dt;
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
         ground::move(eye,velocity,dt);
@@ -327,10 +327,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // A pilot turns the quad about its own axis: the yaw follows with a limited
     // turn rate, so the rider may drift off centre in quick direction changes.
     // After a surprise (crash, slide) the pilot needs a moment to re-find him.
-    float gain=crashT>0?1.5f:9.f,rate=crashT>0?1.2f:4.5f;
+    float gain=crashT>0?2.5f:16.f,rate=crashT>0?2.f:8.f;
     float blend=1-expf(-gain*dt);
     heading+=std::clamp(wrap(atan2f(d.x,d.z)-heading)*blend,-rate*dt,rate*dt);
-    pitch+=std::clamp((atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend,-3.f*dt,3.f*dt);
+    pitch+=std::clamp((atan2f(d.y,hypotf(d.x,d.z))-pitch)*blend,-5.f*dt,5.f*dt);
     return mode==2;
 }
 }
