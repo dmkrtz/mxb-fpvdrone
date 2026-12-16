@@ -71,6 +71,7 @@ static void tick(){
 // The interface always comes back on exit - also after a core reload in flight,
 // when this module no longer knows who hid it. Only if it was already hidden
 // when the drone was switched on (by the user) it stays hidden.
+inline bool uiSwitch(){return ui&&ui->version>=3&&ui->SetUiHidden;}
 static int before=-1;   // -1 unknown, 0 visible, 1 hidden before the drone
 static void hideUi(bool on){
     if(!uiSwitch())return;
