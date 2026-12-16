@@ -296,7 +296,10 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         static float lastHead,yawRate;
         float dh=wrap(riderHead-lastHead);lastHead=riderHead;
         if(dt>0&&fabsf(dh)<1.f)yawRate+=(dh/dt-yawRate)*(1-expf(-3*dt));
-        bearing+=std::clamp(wrap(riderHead-bearing)*(1-expf(-3.f*dt)),-2.09f*dt,2.09f*dt);   // rate 3/s, max 120 deg/s
+        // The position frame follows his real direction of travel almost at once. A lagging
+        // frame put "behind him" on the INSIDE of the corner (behind along the old
+        // direction = towards the inside of the turn) and cancelled the outside orbit.
+        bearing+=std::clamp(wrap(riderHead-bearing)*(1-expf(-10.f*dt)),-5.f*dt,5.f*dt);
         V back=dir(bearing);
         V right{back.z,0,-back.x};
         // dF/db points to the inside of the turn for a positive yaw rate: go the other way.
