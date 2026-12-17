@@ -107,3 +107,9 @@ F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experi
 - With the OSD on, the control help stays on screen but is drawn by osd.h in the OSD style (white key badges, bold italic labels with shadow, no dark panel, no title pill - the mode badge shows the mode). The OSD row sits above it.
 - A one-line tip for the flight mode shows for 8 s after the start or a mode change.
 - H shows "~" with the last known ground when the ground under the quad is not known yet (was "--").
+
+## OSD redesign and video range (0.7.7-0.7.8)
+
+- osd.h draws the user's mock-up: plate "FPV / DRONE MODE" (width from the text), compass tape (heading 0 = +z), SIGNAL panel top right, frame corners, thin centre cross + horizon line, mode pill, a full-width control strip (outlined key tags, scales down to fit one row) and the bottom bar with icon cells ALT / SPD / V.SPD / HOME | quad | G-FORCE / THR / ROLL / PITCH / CAM. Pure OpenGL in the core: needs no MXB-UI (MXB-UI is only used for the F8 settings and for hiding the game's interface).
+- Video range (drone.h): the track area is the track line's bounding square (chase::center, refreshed every second). Outside it the signal falls linearly to 0 over "Range beyond the track" (F8, default 150 m); also 250 m above the highest track point. Under 40 %: analog break-up (noise texture with a random offset each frame, torn bands, scan lines) and a blinking "SIGNAL LOW - TURN BACK". At 0 % for 1.2 s: "NO SIGNAL", the drone mode ends, the break-up fades out over 0.7 s.
+- The simulated battery of 0.7.7 was dropped again.

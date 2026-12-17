@@ -37,6 +37,7 @@ static P ps[]={
  {"latch","Roll set per L1/R1 tap","acro",120,30,360,10,"%.0f deg/s",{120,120,120},true},
  {"maxtilt","Angle / Horizon: max tilt","acro",55,20,80,1,"%.0f deg",{55,55,55},true},
  {"trainer","Acro Trainer: tilt limit","acro",35,10,80,1,"%.0f deg",{35,35,35},true},
+ {"range","Range beyond the track (signal lost)","acro",150,30,800,10,"%.0f m",{150,150,150},true},
  {"landh","Landing height (fine tune)","acro",0,-10,15,1,"%+.0f cm",{0,0,0},true},
 };
 static const char* presetNames[]={"Smooth","Balanced","Aggressive","Custom"};
