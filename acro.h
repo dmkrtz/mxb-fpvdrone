@@ -18,7 +18,8 @@ static float thrustG=1;        // thrust in g (for the sound)
 static float throttle;         // stick throttle 0..1 (HUD / log)
 static bool active,leveling;
 static bool onGround,resting,armed=true;   // armed: motors running (off after F6 start and after a long L2 on the ground)
-static float disarmT;   // touching the floor (set by drone.h after the move); lying / standing still
+static float disarmT;
+static float stk[4];   // pad sticks for the OSD: left x / y, right x / y (-1..1)   // touching the floor (set by drone.h after the move); lying / standing still
 static float hoverThr(){return powf(1/std::max(1.1f,tune::g("twr")),2/3.f);}   // thrust ~ throttle^1.5
 static inline float dot(const float* a,const float* b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 static inline void cross(const float* a,const float* b,float* o){o[0]=a[1]*b[2]-a[2]*b[1];o[1]=a[2]*b[0]-a[0]*b[2];o[2]=a[0]*b[1]-a[1]*b[0];}

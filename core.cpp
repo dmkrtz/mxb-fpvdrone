@@ -75,11 +75,11 @@ static void overlay(HDC dc){
     glDisable(GL_STENCIL_TEST);glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDisable(GL_TEXTURE_2D);
     glDepthMask(0);glColorMask(1,1,1,0);glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-    try{shadow::draw();}catch(...){}
-    try{model::draw();}catch(...){}
+    if(drone::enabled){try{shadow::draw();}catch(...){}
+    try{model::draw();}catch(...){}}
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
-    if(!drone::hideHud)try{osd::draw(vp);}catch(...){}
-    if(!drone::hideHud)try{hud::draw(vp);}catch(...){}
+    try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
+    if(!drone::hideHud&&drone::enabled)try{hud::draw(vp);}catch(...){}
     glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();
     glPopAttrib();
     glBindTexture(GL_TEXTURE_2D,tex);if(bindSampler)bindSampler(0,sampler);activeTex(unit);
@@ -170,7 +170,8 @@ static void frameInner(HDC dc){
     memcpy(drone::drawnBody,acro::R,sizeof drone::drawnBody);drone::drawnAcro=acro::active;
     drone::frame(dc);
     buzz::update();
-    if(drone::enabled){checkBlocked();overlay(dc);}
+    // (also for 0.7 s after the video signal was lost: the break-up fades out)
+    if(drone::enabled){checkBlocked();overlay(dc);}else if(drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)overlay(dc);
 }
 static void shutdown(){fovmem::restore();drone::shutdown();buzz::stop();}
 static bool enabled(){return drone::enabled;}
