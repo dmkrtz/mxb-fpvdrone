@@ -4,6 +4,14 @@ Free-flight, lock-on and follower drone camera for **MX Bikes**, as a standalone
 
 The game itself renders from the drone: a code hook on the game's view setup replaces the main camera, so terrain tiles, riders, LOD and culling all follow the drone. No graphics plugin needed.
 
+## Install
+
+1. Download `mxb_fpvdrone-<version>.zip` from the [latest release](https://github.com/dmkrtz/mxb-fpvdrone/releases/latest).
+2. Unpack it into `MX Bikes\plugins` (with the game closed). You get `plugins\mxb_fpvdrone.dlo` and the folder `plugins\mxb_fpvdrone` (core, controller icons).
+3. Start the game, get on the track and press **F6** (or Options on the pad).
+
+Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin runs with its defaults. Updates arrive through MXB-UI's plugin updater. Single player or your own servers only.
+
 ## Controls
 
 | Pad | Keyboard | Action |
