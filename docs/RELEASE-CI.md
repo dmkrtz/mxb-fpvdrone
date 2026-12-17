@@ -1,0 +1,14 @@
+# Releasing from GitHub (any machine)
+
+`.github/workflows/release.yml` builds on a GitHub Windows runner (VS 2022), signs with the update key and
+uploads to the release `updates` - exactly what `./release.ps1` does locally. Started by hand only
+(Actions -> Release -> Run workflow; notes, optional "loader"). Raise `FPV_VERSION` in `version.h` and push first.
+
+## One-time set-up (on the PC that has the key)
+
+1. `powershell -ExecutionPolicy Bypass -File tools/UpdateKey.ps1 -Export` prints the private key as one line of base64.
+2. GitHub -> repo mxb-fpvdrone -> Settings -> Secrets and variables -> Actions -> New repository secret:
+   name `FPV_UPDATE_KEY`, value = that line. Then clear the console / clipboard.
+
+The key stays the same, so MXB-UI's pinned public key still matches; `release.ps1` refuses to sign if it does not
+match the key in `version.h`. Local release with `./release.ps1` keeps working.

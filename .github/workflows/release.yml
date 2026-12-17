@@ -1,0 +1,36 @@
+# Builds and publishes an update for MXB-UI's plugin updater (release "updates"), signed with the update key.
+# Started by hand only: Actions tab -> Release -> Run workflow. Same result as ./release.ps1 on a developer PC.
+# The signing key is the repository secret FPV_UPDATE_KEY (see docs/RELEASE-CI.md).
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: 'Release notes, points separated by |'
+        required: true
+        type: string
+      loader:
+        description: 'Loader (.dlo) changed too: needs a game restart'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # upload to the release "updates"
+
+jobs:
+  release:
+    runs-on: windows-2025   # Visual Studio 2022 with C++ tools and CMake are installed
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, sign and upload
+        shell: powershell   # Windows PowerShell 5.1, like the development machine
+        env:
+          FPV_UPDATE_KEY: ${{ secrets.FPV_UPDATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+          LOADER: ${{ inputs.loader }}
+        run: |
+          if (-not $env:FPV_UPDATE_KEY) { throw 'Secret FPV_UPDATE_KEY is not set (docs/RELEASE-CI.md)' }
+          if ($env:LOADER -eq 'true') { .\release.ps1 -Loader -Notes $env:NOTES } else { .\release.ps1 -Notes $env:NOTES }
+          if ($LASTEXITCODE) { throw 'release' }

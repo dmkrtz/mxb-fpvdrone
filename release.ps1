@@ -1,12 +1,17 @@
 # Publish an update for MXB-UI's plugin updater (channel Stable; no Preview channel).
 #   ./release.ps1 -Notes "Point one|Point two"            core only: hot-reloaded, no restart
 #   ./release.ps1 -Loader -Notes "..."                     also the loader (.dlo): game restart
+# Runs on a developer PC (key from DPAPI file) or in the GitHub workflow release.yml (key from FPV_UPDATE_KEY).
 # Version: FPV_VERSION in version.h (raise it first). Builds, packs fpvdrone-update-<v>.zip
 # (top-level entries = names in "files"), writes fpvdrone-update.json, signs it with the key
 # from tools/UpdateKey.ps1 and uploads all three to the GitHub release "updates".
 param([string]$Notes='',[switch]$Loader)
 $ErrorActionPreference='Stop'
 $gh='C:\Program Files\GitHub CLI\gh.exe'
+if(!(Test-Path $gh)){$gh='gh'}   # GitHub runner: gh is on the PATH (GH_TOKEN set)
+# The public key of the signing key must be the one MXB-UI pins (FPV_UPDATE_INFO in version.h).
+$pub=(& powershell -ExecutionPolicy Bypass -File "$PSScriptRoot/tools/UpdateKey.ps1").Trim()
+if(!(Select-String -Path "$PSScriptRoot/version.h" -Pattern $pub -SimpleMatch -Quiet)){throw 'The signing key does not match the key in version.h'}
 Push-Location $PSScriptRoot
 try {
  $Version=[regex]::Match((Get-Content version.h -Raw),'FPV_VERSION "([0-9.]+)"').Groups[1].Value
