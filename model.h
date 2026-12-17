@@ -93,8 +93,11 @@ static void draw(){
 static void aimCross(){
     if(!drone::enabled||chase::mode||drone::hideHud)return;
     auto& f=*H->frame3d;if(!f.haveProj)return;
-    // only with a landing planned: Select held (aiming), or a landing under way
-    const float* p=(drone::landing||drone::freeLand||drone::landedMark)?drone::landPos:drone::aimOk?drone::aimPos:nullptr;if(!p)return;
+    // only with a landing planned: Select held (aiming), or a landing under way; after
+    // touch-down it stays 1 s and fades out
+    float fade=1;
+    if(drone::landDoneT&&(drone::landedMark||drone::freeLand)&&!drone::selHeld){float t=(GetTickCount64()-drone::landDoneT)/1000.f;if(t>=1.3f)return;fade=std::clamp((1.3f-t)/.3f,0.f,1.f);}
+    const float* p=drone::aimOk?drone::aimPos:(drone::landing||drone::freeLand||drone::landedMark)?drone::landPos:nullptr;if(!p)return;
     float dist=sqrtf((p[0]-drone::camEye[0])*(p[0]-drone::camEye[0])+(p[1]-drone::camEye[1])*(p[1]-drone::camEye[1])+(p[2]-drone::camEye[2])*(p[2]-drone::camEye[2]));
     float puls=(drone::landing||drone::freeLand)?1+.25f*sinf(GetTickCount64()*.012f):1.f;
     float L=std::clamp(.25f+dist*.018f,.3f,3.5f)*puls,W=L*.22f,y=p[1]+.04f;
@@ -107,8 +110,8 @@ static void aimCross(){
         glVertex3f(p[0]-a[0]*len-b[0]*wid,y,p[2]-a[1]*len-b[1]*wid);glVertex3f(p[0]+a[0]*len-b[0]*wid,y,p[2]+a[1]*len-b[1]*wid);
         glVertex3f(p[0]+a[0]*len+b[0]*wid,y,p[2]+a[1]*len+b[1]*wid);glVertex3f(p[0]-a[0]*len+b[0]*wid,y,p[2]-a[1]*len+b[1]*wid);glEnd();};
     float o=W*.45f;   // dark outline, then the orange cross
-    bar(ax,az,L+o,W/2+o,0,0,0,.55f);bar(az,ax,L+o,W/2+o,0,0,0,.55f);
-    bar(ax,az,L,W/2,1,.45f,.05f,.95f);bar(az,ax,L,W/2,1,.45f,.05f,.95f);
+    bar(ax,az,L+o,W/2+o,0,0,0,.55f*fade);bar(az,ax,L+o,W/2+o,0,0,0,.55f*fade);
+    bar(ax,az,L,W/2,1,.45f,.05f,.95f*fade);bar(az,ax,L,W/2,1,.45f,.05f,.95f*fade);
     glDisable(GL_POLYGON_OFFSET_FILL);glDepthMask(GL_TRUE);
 }
 // The quad itself (O, U, S, light set by the caller).
