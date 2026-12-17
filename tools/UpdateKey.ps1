@@ -4,13 +4,20 @@
 #   ./tools/UpdateKey.ps1 -New          create it once, prints the public key (128 hex: x then y)
 #   ./tools/UpdateKey.ps1               print the public key
 #   ./tools/UpdateKey.ps1 -Sign <file>  write <file>.sig (base64 of r|s over the exact bytes)
-param([switch]$New,[string]$Sign)
+#   ./tools/UpdateKey.ps1 -Export       print the private key as base64 (for the GitHub secret FPV_UPDATE_KEY) - keep it secret
+# Without the file, the key is read from the environment variable FPV_UPDATE_KEY (base64, as -Export prints it): used by
+# the GitHub release workflow (.github/workflows/release.yml); no DPAPI, no user profile needed.
+param([switch]$New,[string]$Sign,[switch]$Export)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Security
 $dir=Join-Path $env:LOCALAPPDATA 'mxb-fpvdrone';$path=Join-Path $dir 'update-key.bin'
-function Load {
+function RawBlob {
+  if($env:FPV_UPDATE_KEY){return [Convert]::FromBase64String($env:FPV_UPDATE_KEY.Trim())}
   if(!(Test-Path $path)){throw "No key: run ./tools/UpdateKey.ps1 -New"}
-  $blob=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($path),$null,'CurrentUser')
+  [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($path),$null,'CurrentUser')
+}
+function Load {
+  $blob=RawBlob
   $key=[Security.Cryptography.CngKey]::Import($blob,[Security.Cryptography.CngKeyBlobFormat]::EccPrivateBlob)
   New-Object Security.Cryptography.ECDsaCng $key
 }
@@ -27,6 +34,7 @@ if($New){
   New-Item -ItemType Directory -Force $dir|Out-Null
   [IO.File]::WriteAllBytes($path,[Security.Cryptography.ProtectedData]::Protect($blob,$null,'CurrentUser'))
 }
+if($Export){[Convert]::ToBase64String((RawBlob));exit 0}
 $ec=Load
 if($Sign){
   $ec.HashAlgorithm=[Security.Cryptography.CngAlgorithm]::Sha256
