@@ -100,3 +100,7 @@ D-pad switch: the camera spring turns to the new rider in about 0.9 s (easing ba
 - Review of a centerline-off clip: with "Centerline OFF" the follower keeps a little more room - base 4.8-5.8 m (was 4.3-5.2), corner orbit radius 5.0 m (4.5), jump distance 5.6 m (5.0); the reactive corner estimate looks 0.65 s ahead (was 0.8). Max orbit 65 deg, catch-up 3.4, acceleration 10.5 unchanged. Centerline ON is unchanged.
 - Idea for later (from the review): a hybrid - the bike's real direction first, the centerline only for early jump / corner warning (turn about 75 % rider motion / 25 % centerline, trust the rider more when he is off the ideal line, fully reactive without a centerline).
 - OSD: the strip beside the state pill starts at the pill's round end (no double layer behind FOLLOW); no crosshair in follow / watch.
+
+## Follower pumping in halls (1.1.7)
+
+Report from a supercross hall: the drone closed in on the rider and backed off again over rhythm sections. Cause: the line-of-sight check (`zbuf::wall`) treated roof beams and lights, seen from below while the drone climbed for a jump, as a wall (cell top far above its floor) and pulled the goal in (fast in, slow out). Now only surfaces at most 1 m above the eye count as a wall top, walls are 1.2-6 m tall, the pull-in is slower (4/s) and holds 0.6 s before it relaxes (1.2/s).
