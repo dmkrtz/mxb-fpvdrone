@@ -93,9 +93,10 @@ static void draw(){
 static void aimCross(){
     if(!drone::enabled||chase::mode||drone::hideHud)return;
     auto& f=*H->frame3d;if(!f.haveProj)return;
-    const float* p=drone::landing?drone::landPos:drone::aimOk?drone::aimPos:nullptr;if(!p)return;
+    // only with a landing planned: Select held (aiming), or a landing under way
+    const float* p=(drone::landing||drone::freeLand)?drone::landPos:drone::aimOk?drone::aimPos:nullptr;if(!p)return;
     float dist=sqrtf((p[0]-drone::camEye[0])*(p[0]-drone::camEye[0])+(p[1]-drone::camEye[1])*(p[1]-drone::camEye[1])+(p[2]-drone::camEye[2])*(p[2]-drone::camEye[2]));
-    float puls=drone::landing?1+.25f*sinf(GetTickCount64()*.012f):1.f;
+    float puls=(drone::landing||drone::freeLand)?1+.25f*sinf(GetTickCount64()*.012f):1.f;
     float L=std::clamp(.25f+dist*.018f,.3f,3.5f)*puls,W=L*.22f,y=p[1]+.04f;
     float h=drone::heading,c=cosf(h),s=sinf(h),ax[2]={c,-s},az[2]={s,c};   // arms along and across the view
     glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);

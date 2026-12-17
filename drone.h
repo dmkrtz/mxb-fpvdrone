@@ -83,13 +83,13 @@ static bool aimGround(float* p){
         below(b,p);p[1]=ground::floorAt(p[0],p[2])-.3f;return true;}t0=t;}
     return false;
 }
-static bool aimOk;static float aimPos[3];   // where the camera looks on the ground (3D cross, model.h)
+static bool aimOk,selHeld,freeLand;static float aimPos[3];   // selHeld: Select down (aiming a landing); freeLand: free-flight landing under way   // where the camera looks on the ground (3D cross, model.h)
 static void landHere(){
     if(chase::mode){fx::note("land: let the rider go first\n");return;}
     float p[3];if(!aimGround(p)){fx::note("land: no ground in view\n");return;}
     memcpy(landPos,p,12);fx::note("land here: %.0f %.0f %.0f (%.0f m)\n",p[0],p[1],p[2],sqrtf((p[0]-eye[0])*(p[0]-eye[0])+(p[2]-eye[2])*(p[2]-eye[2])));
     if(acro::active){landing=true;landPh=0;return;}
-    wpPos[0]=p[0];wpPos[1]=p[1]+.65f;wpPos[2]=p[2];wpHead=heading;wpPitch=-.12f;wpOn=true;wpAt=0;
+    wpPos[0]=p[0];wpPos[1]=p[1]+.65f;wpPos[2]=p[2];wpHead=heading;wpPitch=-.12f;wpOn=true;wpAt=0;freeLand=true;
 }
 static void controls(HDC dc,bool track){
     static bool held;
@@ -123,7 +123,7 @@ static void controls(HDC dc,bool track){
     {static bool heldSpace;bool sp=kb&&(down('H')||down(VK_SPACE));if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
     // Select / V: first person <-> third person (camera behind a small drone model).
     // Select held 0.6 s / T: land where the camera looks.
-    {static bool held,switched;static float t;bool b=(state.Gamepad.wButtons&XINPUT_GAMEPAD_BACK)!=0;
+    {static bool held,switched;static float t;bool b=(state.Gamepad.wButtons&XINPUT_GAMEPAD_BACK)!=0;selHeld=b&&t>.15f&&!switched;
      if(b){t+=dt;if(t>=.6f&&!switched){landHere();switched=true;}}
      else{if(held&&!switched){thirdPerson=!thirdPerson;fx::note("view: %s person\n",thirdPerson?"third":"first");}t=0;switched=false;}
      held=b;}
@@ -186,7 +186,8 @@ static void controls(HDC dc,bool track){
                       else go(i);}
         hK[i]=k;}
      if(wpOn&&fabsf(forward)+fabsf(strafe)+fabsf(climb)>.3f)wpOn=false;}
-    aimOk=chase::mode==0&&aimGround(aimPos);
+    if(!wpOn)freeLand=false;
+    aimOk=chase::mode==0&&selHeld&&aimGround(aimPos);   // only while a landing is being aimed (Select held)
     {auto n=[](SHORT v){return std::clamp(v/32767.f,-1.f,1.f);};acro::stk[0]=n(g.sThumbLX);acro::stk[1]=n(g.sThumbLY);acro::stk[2]=n(g.sThumbRX);acro::stk[3]=n(g.sThumbRY);}   // OSD sticks, every mode
     if(!acro::active){signal=1;crt=0;}   // the video range applies to free acro flight
     if(chase::update((g.wButtons&XINPUT_GAMEPAD_A)||(kb&&down('L')),
