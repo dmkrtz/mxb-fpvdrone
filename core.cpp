@@ -17,6 +17,8 @@ namespace fs=std::filesystem;
 #include "core_api.h"
 #include "version.h"
 extern "C" __declspec(dllexport) const char MXBUI_UpdateInfo[]=FPV_UPDATE_INFO;
+// The loader reads this tag from the core file at load time to report the core's version to MXB-UI (loader.cpp).
+extern "C" __declspec(dllexport) const char FPVCORE_TAG[]="FPVCORE-VERSION:" FPV_VERSION ";";
 static const Host* H;
 static fs::path root;
 // The game makes a new GL context when the window mode changes (fullscreen <->
