@@ -235,6 +235,7 @@ static void update(){
     float F[3]={acc[0]+drag*sp*vel[0],acc[1]+9.81f+drag*sp*vel[1],acc[2]+drag*sp*vel[2]};
     float T=sqrtf(F[0]*F[0]+F[1]*F[1]+F[2]*F[2])/9.81f;
     if(acc[1]<-9.81f*.7f)T*=.4f;   // dropping: pilot is off the throttle (airmode idle)
+    if(acro::active)T=acro::thrustG;   // acro: the real throttle
     // Rotation: hover ~13 800 rpm (230 Hz), thrust ~ rpm^2, idle ~5 400 rpm, max ~33 600 rpm
     float rot=std::clamp(210.f*sqrtf(std::max(T,0.f)),80.f,420.f);
     static const float detune[4]={1.f,1.004f,.997f,1.002f},sx[4]={-1,1,-1,1},spin[4]={1,-1,-1,1};

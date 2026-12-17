@@ -164,6 +164,7 @@ static void frameInner(HDC dc){
     if(!drone::enabled)zbuf::release();   // drone off: no depth readback, every pixel buffer and fence freed
     memcpy(drone::drawnView,drone::glView,sizeof drone::drawnView);   // what is on screen now
     memcpy(drone::drawn,drone::eye,12);drone::drawn[3]=drone::heading;drone::drawn[4]=drone::bank;drone::drawn[5]=drone::bodyTilt;
+    memcpy(drone::drawnBody,acro::R,sizeof drone::drawnBody);drone::drawnAcro=acro::active;
     drone::frame(dc);
     buzz::update();
     if(drone::enabled){checkBlocked();overlay(dc);}

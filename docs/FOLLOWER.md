@@ -39,6 +39,7 @@ Goal: a cinematic FPV broadcast chase in the style of MXGP drone footage. Tuned 
 - Pitch is limited to -25 deg (horizon stays in the picture), but the limit yields so the rider is never lower than 55 % of the way from the centre to the bottom edge.
 - Roll: 0.25 of the bike's lean, at most 12 deg, none in the air.
 - Camera rotation (0.6.5) runs on a critically damped spring: the turn rate never jumps. Follower: time constant = "Look response" (min 0.04 s). LOCKED IN: "Lock smoothing" (0.22 s) - orbiting a locked rider by hand used to snap the view at every network step. The rider is kept in the picture by hard limits (yaw within 0.9, pitch within 0.8 of the vertical half field of view).
+- Manual movement while LOCKED IN (0.6.6): the picture leans only with the sideways stick (about 4 deg). Leaning by the measured acceleration (0.6.5) rolled it 25-30 deg and flipped sides while orbiting, because the camera turns with the rider.
 - Rider switch: the spring starts at 0.6 s and tightens back to its normal value over ~1.2 s (smoothstep), so the turn to the new rider eases in and out. Taking over from free flight starts from the drone's own view.
 
 ## Safety

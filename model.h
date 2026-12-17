@@ -72,6 +72,7 @@ static void draw(){
     float fw[3],up[3];
     for(int i=0;i<3;i++){float u0=i==1?1.f:0.f;fw[i]=f0[i]*cosf(a)-u0*sinf(a);up[i]=u0*cosf(a)+f0[i]*sinf(a);}
     for(int i=0;i<3;i++){U[0][i]=r0[i]*cosf(b)+up[i]*sinf(b);U[1][i]=up[i]*cosf(b)-r0[i]*sinf(b);U[2][i]=fw[i];O[i]=d[i];}
+    if(drone::drawnAcro)for(int a=0;a<3;a++)for(int i=0;i<3;i++)U[a][i]=drone::drawnBody[a*3+i];   // acro: the real attitude
     S=1.2f;   // a 5-inch quad, slightly enlarged to read on screen
     // Light: the game's sun if known, else a high sun from the front left.
     {float L[3]={.35f,.85f,.4f};if(f.haveSun)for(int i=0;i<3;i++)L[i]=f.sun[i];
