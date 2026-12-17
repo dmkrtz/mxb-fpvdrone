@@ -108,15 +108,24 @@ static void fly(float thr,float yaw,float pit,float rol,bool lb,bool rb,float dt
                 want[0]=pit*3.f;want[2]=rol*3.f;want[1]=0;}
             thr=0;latch=0;}
     }
+    // L1 + R1 = hover: levels the quad, brakes it to a stop (tilts against the drift)
+    // and holds the height, until pitch / roll / L1 / R1 is used again. The throttle
+    // then sets a climb / sink rate (Game layout and Mode 2 with centre = hover).
+    bool hovering=false;
     if(leveling){
-        if(fabsf(pit)>.25f||fabsf(rol)>.25f||hold!=0)leveling=false;
-        else{float pa=pitchAngle(),ra=rollAngle();
-            want[0]=std::clamp(-7.f*pa,-maxR*.7f,maxR*.7f);want[2]=std::clamp(-7.f*ra,-maxR*.7f,maxR*.7f);
-            if(fabsf(pa)<.03f&&fabsf(ra)<.03f&&R[1][1]>0)leveling=false;}
+        if(fabsf(pit)>.25f||fabsf(rol)>.25f||hold!=0||resting)leveling=false;
+        else{hovering=true;
+            float f[3]={R[2][0],0,R[2][2]},rr[3]={R[0][0],0,R[0][2]};unit(f);unit(rr);
+            float af=std::clamp(-1.6f*dot(vel,f),-7.f,7.f),ar=std::clamp(-1.6f*dot(vel,rr),-7.f,7.f);
+            float tp=atanf(af/9.81f),tr=atanf(ar/9.81f);   // nose down = forward, right down = right
+            float pa=pitchAngle(),ra=rollAngle();
+            want[0]=std::clamp(7.f*(tp-pa),-maxR*.7f,maxR*.7f);want[2]=std::clamp(7.f*(tr-ra),-maxR*.7f,maxR*.7f);
+            if(R[1][1]<0&&fabsf(ra)<.2f)want[2]=maxR*.7f;}   // upside down: roll over first
     }
     float Tmax=tune::g("twr")*9.81f;
     float T=resting?0.f:Tmax*powf(std::clamp(thr,0.f,1.f),1.5f);
-    if(tune::altHold&&!resting){   // throttle = climb / sink rate (deadband round hover), thrust tilt-compensated
+    if((tune::altHold||hovering)&&!resting){
+        if(hovering&&tune::layout==1&&tune::thrIn!=2)rawThr=hoverThr();   // trigger / 50 % stick: just hold   // throttle = climb / sink rate (deadband round hover), thrust tilt-compensated
         float hv=hoverThr(),c=rawThr>hv?(rawThr-hv)/std::max(.05f,1-hv):(rawThr-hv)/std::max(.05f,hv);
         c=std::clamp(c,-1.f,1.f);c=fabsf(c)<.08f?0.f:copysignf((fabsf(c)-.08f)/.92f,c);
         float vzWant=c*(c>0?8.f:5.f),sp=sqrtf(dot(vel,vel)),k0=.026f*tune::g("adrag");

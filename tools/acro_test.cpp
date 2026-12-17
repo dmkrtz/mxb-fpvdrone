@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <cstring>
 namespace fx{static void note(const char*,...){}}
-namespace tune{static int fmode=1;static bool airMode=true,altHold=false,turtle=false;static const char* fmodeNames[]={"Cinematic","Acro","Angle","Horizon","Acro Trainer"};
+namespace tune{static int fmode=1;static int layout=0,thrIn=2;static bool airMode=true,altHold=false,turtle=false;static const char* fmodeNames[]={"Cinematic","Acro","Angle","Horizon","Acro Trainer"};
  static float g(const char* id){if(!strcmp(id,"twr"))return 5;if(!strcmp(id,"rate"))return 670;if(!strcmp(id,"yawrate"))return 450;if(!strcmp(id,"expo"))return .35f;
   if(!strcmp(id,"uptilt"))return 25;if(!strcmp(id,"adrag"))return 1;if(!strcmp(id,"latch"))return 120;if(!strcmp(id,"maxtilt"))return 55;if(!strcmp(id,"crate"))return 200;if(!strcmp(id,"ycrate"))return 180;if(!strcmp(id,"thrmid"))return .35f;if(!strcmp(id,"threxpo"))return 0;if(!strcmp(id,"trainer"))return 35;return 0;}}
 #include "../acro.h"
@@ -63,5 +63,12 @@ int main(){
     tune::altHold=false;
     // Actual rates: centre 200, max 670 at full stick
     printf("rates: 10%% %.0f, 50%% %.0f, 100%% %.0f deg/s\n",rollCurve(.1f)*57.3f,rollCurve(.5f)*57.3f,rollCurve(1)*57.3f);
+    // Hover (L1 + R1): drifting at 12 m/s tilted, brakes to a stop and holds height
+    tune::fmode=1;begin(0.f);float w4[3]={12,0,3};
+    for(int i=0;i<30;i++)fly(hv,0,.6f,.3f,false,false,dt,w4);
+    float y0=0,y=0;fly(hv,0,0,0,true,true,dt,w4);
+    for(int i=0;i<600;i++){fly(hv,0,0,0,false,false,dt,w4);y+=w4[1]*dt;}
+    printf("hover: after 5 s speed %.2f m/s, height change %.2f m, up.y %.3f\n",sqrtf(w4[0]*w4[0]+w4[1]*w4[1]+w4[2]*w4[2]),y-y0,R[1][1]);
+    if(sqrtf(w4[0]*w4[0]+w4[2]*w4[2])>.8f||fabsf(y)>2.f||R[1][1]<.98f)bad++;
     printf(bad?"FAILED %d\n":"ok\n",bad);return bad;
 }

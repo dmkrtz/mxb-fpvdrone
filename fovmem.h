@@ -11,12 +11,14 @@
 // A memory-wide search (0.6.17) took 4 minutes over 10 GB and found nothing.
 namespace fovmem {
 // kind: 0 fovy deg, 1 fovy rad, 2 half fovy rad, 3 fovx deg, 4 fovx rad, 5 half fovx rad,
-//       6 tan(fovy/2), 7 tan(fovx/2), 8 1/tan(fovy/2)
+//       6 tan(fovy/2), 7 tan(fovx/2), 8 1/tan(fovy/2), 9 fovx deg of a 4:3 screen
+// MX Bikes: camera+0x04 = 75 at fovy 59.84 on 16:9 = the horizontal FOV setting for 4:3 (kind 9).
 static int off,kind=-1;static bool failed,logged;
 static std::vector<std::pair<int,int>> cands;static int at,phase,wait;static float g0;
 static float aspect=16.f/9;
 static float toFy(float v,int k){
     float a;
+    if(k==9)return 2*atanf(tanf(v*.0087266f)*.75f);
     switch(k){case 0:case 3:a=v*.0174533f;break;case 1:case 4:a=v;break;case 2:case 5:a=2*v;break;
         case 6:case 7:a=2*atanf(v);break;default:a=2*atanf(1/v);}
     if(k==3||k==4||k==5||k==7)a=2*atanf(tanf(a*.5f)/aspect);
@@ -24,6 +26,7 @@ static float toFy(float v,int k){
 }
 static float fromFy(float fy,int k){
     float t=tanf(fy*.5f);
+    if(k==9)return 2*atanf(t*4/3.f)*57.29578f;
     if(k==3||k==4||k==5||k==7)t*=aspect;
     float a=2*atanf(t);
     switch(k){case 0:case 3:return a*57.29578f;case 1:case 4:return a;case 2:case 5:return a*.5f;case 6:case 7:return t;default:return 1/t;}
@@ -39,7 +42,7 @@ static void search(float g5,float asp){
         float fy=2*atanf(1/g5);
         for(int i=1;i<128;i++){if(i>=24&&i<40)continue;   // 0x60..0x9F: the world matrix
             float v=C.raw[i];if(!(fabsf(v)>1e-3f&&fabsf(v)<200))continue;
-            for(int k=0;k<9;k++){float w=fromFy(fy,k);if(fabsf(v-w)<=fabsf(w)*2e-4f)cands.push_back({i*4,k});}}
+            for(int k=0;k<10;k++){float w=fromFy(fy,k);if(fabsf(v-w)<=fabsf(w)*2e-4f)cands.push_back({i*4,k});}}
         if(!logged){logged=true;
             fx::note("fov: game camera fovy %.3f deg, %zu matches\n",fy*57.29578f,cands.size());
             for(int r=0;r<8;r++){char b[64];std::string t;for(int i=r*16;i<r*16+16;i++){sprintf_s(b," %g",C.raw[i]);t+=b;}
