@@ -125,3 +125,10 @@ F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experi
 - V.SPD shows +0.0 instead of -0.0 when standing.
 - Status text (HOVER, MOTORS OFF, SIGNAL LOW) above the centre in third person, so it does not cover the quad.
 - Signal: 40 m grace around the track line's square before it starts to fall (pits, paddock, run-offs showed 96 % near home).
+
+## OSD as one panel (0.7.11)
+
+- Bottom: one rounded panel with orange corner accents: value row (icon + label centred, value + unit, a small gauge under each: ALT 0-50 m, SPD 0-150 km/h, V.SPD +-10 m/s centred, HOME = signal loss, G 0-5, THR orange, ROLL / PITCH +-90 centred, CAM 0-60), a raised centre notch with the two pad sticks as crosshairs and the throttle bar, and the control help as the panel's lower row.
+- Mode selector above the panel: the active mode in the orange pill, the other modes greyed beside it.
+- Text centring by ink: the glyph atlas now records each glyph's ink left / right and the capital height, so "ACRO" (and key tags, values) sit exactly centred, also italic.
+- Outer frame corners removed (doubled the panels' frames); compass shows degree numbers every 15.

@@ -4,7 +4,7 @@
 // - top centre a compass tape (N in orange, orange marker)
 // - top right the video signal (fades outside the track area; at 0 the picture breaks
 //   up like analog video and the drone mode ends, see drone.h)
-// - corner brackets round the screen, a thin centre cross and the
+// - a thin centre cross and the
 //   horizon line (first person)
 // - bottom left the flight mode pill; bottom a bar with icon + label + value cells:
 //   ALT, SPD, V.SPD, HOME | quad icon | G-FORCE, THR, ROLL, PITCH, CAM
@@ -13,7 +13,8 @@
 // Text from a glyph atlas built once with GDI; per frame only some hundred quads and
 // lines in immediate mode (well under the 0.05 ms budget).
 namespace osd {
-static GLuint tex;static float adv[97];static const int CW=64,CH=72,COLS=16,AW=1024,AH=512;
+static GLuint tex;static float adv[97],inkL[97],inkR[97],capTop=10,capBot=50;   // ink extents (atlas px at 52) for exact centring
+static const int CW=64,CH=72,COLS=16,AW=1024,AH=512;
 static float home[3];static bool haveHome;static float track;   // track: extra letter spacing (px)
 static int slot(wchar_t c){return c==L'°'?96:(c>=32&&c<127)?c-32:0;}
 static void build(){
@@ -28,6 +29,13 @@ static void build(){
             SIZE s{};GetTextExtentPoint32W(dc,&c,1,&s);adv[i]=float(s.cx);TextOutW(dc,x+8,y+4,&c,1);}
         GdiFlush();
         auto p=(BYTE*)bits;for(size_t i=0;i<size_t(AW)*AH;i++){BYTE* q=p+i*4;BYTE a=std::max(q[0],std::max(q[1],q[2]));q[0]=q[1]=q[2]=255;q[3]=a;}
+        auto A=[&](int x,int y){return p[(size_t(y)*AW+x)*4+3];};
+        for(int i=0;i<97;i++){int x0=(i%COLS)*CW,y0=(i/COLS)*CH,l=CW,rr=-1;
+            for(int x=0;x<CW;x++)for(int y=0;y<CH;y++)if(A(x0+x,y0+y)>60){l=std::min(l,x);rr=std::max(rr,x);}
+            inkL[i]=rr<0?0:float(l-8);inkR[i]=rr<0?adv[i]:float(rr+1-8);}
+        {int i='H'-32,x0=(i%COLS)*CW,y0=(i/COLS)*CH,t=CH,b=-1;
+         for(int y=0;y<CH;y++)for(int x=0;x<CW;x++)if(A(x0+x,y0+y)>60){t=std::min(t,y);b=std::max(b,y);}
+         if(b>t){capTop=float(t);capBot=float(b+1);}}
         if(!tex)glGenTextures(1,&tex);
         glBindTexture(GL_TEXTURE_2D,tex);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
@@ -40,6 +48,21 @@ static void build(){
     DeleteObject(font);DeleteObject(bmp);DeleteDC(dc);
 }
 static float width(const wchar_t* s,float px){float w=0,k=px/52.f;int n=0;for(;*s;s++,n++)w+=adv[slot(*s)]*k;return w+track*std::max(0,n-1);}
+// Ink box of a string at size px, relative to the pen start: left / right edge.
+static void ink(const wchar_t* s,float px,float& l,float& r){
+    float k=px/52.f,pen=0;l=0;r=0;bool first=true;
+    for(const wchar_t* c=s;*c;c++){int i=slot(*c);if(*c!=L' '){if(first){l=pen+inkL[i]*k;first=false;}r=pen+inkR[i]*k;}pen+=adv[i]*k+track;}
+}
+static float text(const wchar_t* s,float x,float y,float px,float r,float g,float b,float a,bool shadow);
+// Text centred on (cx, cy) by its ink (capital height), not by its advance box.
+static void textC(const wchar_t* s,float cx,float cy,float px,float r,float g,float b,float a=1,bool shadow=true){
+    float l,rr;ink(s,px,l,rr);float k=px/52.f;
+    text(s,cx-(l+rr)/2,cy-((capTop+capBot)/2-4)*k,px,r,g,b,a,shadow);
+}
+// Text whose capitals sit vertically centred on cy, starting at x.
+static float textV(const wchar_t* s,float x,float cy,float px,float r,float g,float b,float a=1,bool shadow=true){
+    float k=px/52.f;return text(s,x,cy-((capTop+capBot)/2-4)*k,px,r,g,b,a,shadow);
+}
 // x, y: top left of the text box; px: font size in pixels. Draws a soft shadow first.
 static float text(const wchar_t* s,float x,float y,float px,float r,float g,float b,float a=1,bool shadow=true){
     float k=px/52.f;
@@ -153,10 +176,6 @@ static void draw(const GLint* vp){
     if(drone::crt>.01f){if(!tex)build();crtStatic(W,Hh,drone::crt);
         glViewport(vp[0],vp[1],vp[2],vp[3]);glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();}
     const float panelA=.62f;
-    // ---- frame corners ----
-    {float m=22*u,l=46*u,w=3*u;col(1,1,1,.8f);
-     thick(m,m,m+l,m,w);thick(m,m,m,m+l,w);thick(W-m,m,W-m-l,m,w);thick(W-m,m,W-m,m+l,w);
-     thick(m,Hh-m,m+l,Hh-m,w);thick(m,Hh-m,m,Hh-m-l,w);thick(W-m,Hh-m,W-m-l,Hh-m,w);thick(W-m,Hh-m,W-m,Hh-m-l,w);}
     // ---- top left plate ----
     {col(.06f,.08f,.1f,panelA+.1f);quad(62*u,26*u,272*u,26*u,256*u,84*u,46*u,84*u);
      track=5*u;float tw=width(L"/  DRONE MODE",22*u);track=0;float e=286*u+tw+64*u;
@@ -173,7 +192,8 @@ static void draw(const GLint* vp){
      for(int d=d0;d<=hd+span;d+=5){float off=float(d)-hd,x=cx+off*k,a=1-powf(fabsf(off)/span,2);if(a<=0)continue;
         int dd=((d%360)+360)%360;bool big=dd%45==0,mid=dd%15==0;
         col(1,1,1,.85f*a);thick(x,(big?54:mid?58:61)*u,x,68*u,(big?2.4f:1.6f)*u);
-        if(big){const wchar_t* s=nm[dd/45];bool n=dd==0;text(s,x-width(s,23*u)/2,22*u,23*u,n?OR:1,n?OG:1,n?OB:1,a);}}
+        if(big){const wchar_t* s=nm[dd/45];bool n=dd==0;textC(s,x,32*u,23*u,n?OR:1,n?OG:1,n?OB:1,a);}
+        else if(mid){wchar_t b[8];swprintf(b,8,L"%d",dd);textC(b,x,45*u,13*u,1,1,1,.7f*a,false);}}
      col(1,1,1,.35f);thick(cx-span*k,68*u,cx+span*k,68*u,1.2f*u);
      col(OR,OG,OB,1);glBegin(GL_TRIANGLES);glVertex2f(cx,70*u);glVertex2f(cx+9*u,82*u);glVertex2f(cx-9*u,82*u);glEnd();}
     // ---- top right: video signal (fades outside the track area, see drone.h) ----
@@ -211,66 +231,80 @@ static void draw(const GLint* vp){
         L"TRAINER: stick = rotation speed, tilt limited, no flips. L1+R1 = hover"};
      if(now<until){const wchar_t* t=tip[std::clamp(tune::fmode,1,4)];float a=std::min(1.f,(until-now)/1000.f);
         text(t,cx-width(t,24*u)/2,cy+170*u,24*u,1,1,1,a);}}
-    // ---- bottom bar ----
-    float y0=Hh-152*u,y1=Hh-74*u,L0=36*u,R0=W-36*u;
-    {col(.06f,.08f,.1f,panelA);
-     quad(L0,y0,cx-102*u,y0,cx-124*u,y1,L0,y1);                     // left panel
-     quad(cx+102*u,y0,R0,y0,R0,y1,cx+124*u,y1);                     // right panel
-     col(.06f,.08f,.1f,panelA+.12f);quad(cx-80*u,y0-30*u,cx+80*u,y0-30*u,cx+104*u,y1,cx-104*u,y1);   // centre notch
-     col(1,1,1,.18f);thick(L0,y0,cx-102*u,y0,1.2f*u);thick(cx+102*u,y0,R0,y0,1.2f*u);thick(cx-80*u,y0-30*u,cx+80*u,y0-30*u,1.2f*u);
-     // the two sticks (as the pad gives them) and the throttle between them
-     {float bs=62*u,by=y0-22*u;
-      auto box=[&](float bx,float sx,float sy){col(0,0,0,.35f);quad(bx,by,bx+bs,by,bx+bs,by+bs,bx,by+bs);
-          col(OR,OG,OB,.85f);thick(bx+bs/2,by,bx+bs/2,by+bs,1.4f*u);thick(bx,by+bs/2,bx+bs,by+bs/2,1.4f*u);
-          float px=bx+bs/2+sx*bs*.42f,py=by+bs/2-sy*bs*.42f;col(OR,OG,OB,1);ring(px,py,5*u,2.4f*u,12);col(1,1,1,.9f);ring(px,py,2*u,2*u,8);};
-      box(cx-bs-9*u,acro::stk[0],acro::stk[1]);box(cx+9*u,acro::stk[2],acro::stk[3]);
-      float t=std::clamp(acro::throttle,0.f,1.f);col(1,1,1,.2f);quad(cx-2*u,by,cx+2*u,by,cx+2*u,by+bs,cx-2*u,by+bs);
-      col(OR,OG,OB,1);quad(cx-2*u,by+bs*(1-t),cx+2*u,by+bs*(1-t),cx+2*u,by+bs,cx-2*u,by+bs);}
-     col(OR,OG,OB,1);thick(cx-118*u,y1-2*u,cx-108*u,y1-36*u,6*u);thick(cx+118*u,y1-2*u,cx+108*u,y1-36*u,6*u);
-     thick(L0+2*u,y0,L0+2*u,y0+34*u,4*u);}
-    {const float* v=drone::velocity;wchar_t a[32],b[32];
+    // ---- bottom panel: values, centre sticks and the control help in one piece ----
+    float L0=40*u,R0=W-40*u,P0=Hh-206*u,Dy=Hh-112*u,P1=Hh-56*u,NT=P0-24*u;
+    {col(.06f,.08f,.1f,panelA);roundRect(L0,P0,R0,P1,16*u,true);
+     col(1,1,1,.12f);roundRect(L0,P0,R0,P1,16*u,false,1.2f*u);
+     col(1,1,1,.1f);thick(L0+14*u,Dy,R0-14*u,Dy,1.2f*u);
+     // orange accents on the outer top corners
+     col(OR,OG,OB,1);
+     for(int sd=0;sd<2;sd++){float x=sd?R0:L0,dir=sd?-1.f:1.f;
+        thick(x,P0+52*u,x,P0+16*u,3.5f*u);thick(x+dir*16*u,P0,x+dir*52*u,P0,3.5f*u);
+        for(int i=0;i<6;i++){float a0=1.5708f*i/6,a1=1.5708f*(i+1)/6;
+            thick(x+dir*(16*u-cosf(a0)*16*u),P0+16*u-sinf(a0)*16*u,x+dir*(16*u-cosf(a1)*16*u),P0+16*u-sinf(a1)*16*u,3.5f*u);}}
+     // centre notch, raised
+     col(.04f,.05f,.07f,.8f);quad(cx-132*u,NT,cx+132*u,NT,cx+152*u,Dy,cx-152*u,Dy);
+     col(1,1,1,.2f);thick(cx-132*u,NT,cx+132*u,NT,1.4f*u);thick(cx-132*u,NT,cx-152*u,Dy,1.4f*u);thick(cx+132*u,NT,cx+152*u,Dy,1.4f*u);
+     col(OR,OG,OB,1);thick(cx-170*u,Dy-8*u,cx-163*u,Dy-46*u,6*u);thick(cx+170*u,Dy-8*u,cx+163*u,Dy-46*u,6*u);
+     // the two pad sticks as crosshairs, the throttle between them
+     {float bw=82*u,bh=70*u,my=(NT+Dy)/2+2*u;
+      auto stick=[&](float sx0,float sx,float sy){float x0=sx0-bw/2,y0=my-bh/2;
+          col(OR,OG,OB,.75f);thick(x0,my,x0+bw,my,1.6f*u);thick(sx0,y0,sx0,y0+bh,1.6f*u);
+          col(OR,OG,OB,.4f);for(int i=-2;i<=2;i++)if(i){thick(sx0+i*bw/5,my-3*u,sx0+i*bw/5,my+3*u,1.2f*u);thick(sx0-3*u,my+i*bh/5,sx0+3*u,my+i*bh/5,1.2f*u);}
+          float px=sx0+sx*bw*.46f,py=my-sy*bh*.46f;col(OR,OG,OB,1);ring(px,py,6*u,2.6f*u,14);col(1,1,1,.95f);ring(px,py,2*u,2*u,8);};
+      stick(cx-56*u,acro::stk[0],acro::stk[1]);stick(cx+56*u,acro::stk[2],acro::stk[3]);
+      float t=std::clamp(acro::throttle,0.f,1.f),ty0=my-bh/2,ty1=my+bh/2;col(1,1,1,.18f);quad(cx-2.5f*u,ty0,cx+2.5f*u,ty0,cx+2.5f*u,ty1,cx-2.5f*u,ty1);
+      col(OR,OG,OB,1);quad(cx-2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1,cx-2.5f*u,ty1);}}
+    // value cells: icon + label, value + unit, a small gauge under it
+    {const float* v=drone::velocity;wchar_t a[32];
      float agl=drone::agl,vs=v[1],hs=hypotf(v[0],v[2]),dist=hypotf(drone::eye[0]-home[0],drone::eye[2]-home[2]);
-     float lw=(cx-124*u-L0-20*u)/4,x=L0+22*u;
+     auto cellG=[&](float x,float cw,int ic,const wchar_t* label,const wchar_t* val,const wchar_t* unit,float fill,bool centred,bool orange,bool warn){
+        float ix=x+cw/2-(width(label,17*u)+24*u)/2;   // icon + label centred in the cell
+        col(1,1,1,.85f);icon(ic,ix,P0+14*u,16*u,2*u);text(label,ix+24*u,P0+11*u,17*u,1,1,1,.82f,false);
+        float vw=width(val,36*u),uw=unit&&*unit?width(unit,19*u)+6*u:0,vx=x+cw/2-(vw+uw)/2;
+        float r=1,g=warn?.3f:1,b=warn?.25f:1;
+        textV(val,vx,P0+56*u,36*u,r,g,b);if(uw)textV(unit,vx+vw+6*u,P0+60*u,19*u,r,g,b,.85f);
+        float bx0=x+18*u,bx1=x+cw-18*u,by=P0+80*u;col(1,1,1,.16f);quad(bx0,by,bx1,by,bx1,by+4*u,bx0,by+4*u);
+        if(orange)col(OR,OG,OB,1);else col(1,1,1,.85f);
+        if(centred){float m=(bx0+bx1)/2,e=m+std::clamp(fill,-1.f,1.f)*(bx1-bx0)/2;quad(std::min(m,e),by,std::max(m,e),by,std::max(m,e),by+4*u,std::min(m,e),by+4*u);
+            col(1,1,1,.5f);quad(m-1*u,by-2*u,m+1*u,by-2*u,m+1*u,by+6*u,m-1*u,by+6*u);}
+        else{float e=bx0+std::clamp(fill,0.f,1.f)*(bx1-bx0);quad(bx0,by,e,by,e,by+4*u,bx0,by+4*u);}};
+     auto sep=[&](float x){col(1,1,1,.14f);thick(x+4*u,P0+16*u,x-4*u,Dy-12*u,1.2f*u);};
+     float lx0=L0+10*u,lx1=cx-170*u,lw=(lx1-lx0)/4,x=lx0;
      if(agl>=0)swprintf(a,32,agl<100?(drone::aglEst?L"~%.1f":L"%.1f"):(drone::aglEst?L"~%.0f":L"%.0f"),agl);else wcscpy(a,L"--");
-     cell(x,y0,u,0,L"ALT",a,L"m",agl>=0&&agl<1.f&&vs<-1.f);
-     col(1,1,1,.2f);thick(x+lw-14*u,y0+14*u,x+lw-20*u,y1-14*u,1.2f*u);x+=lw;
-     swprintf(a,32,L"%.1f",hs*3.6f);cell(x,y0,u,1,L"SPD",a,L"km/h");
-     col(1,1,1,.2f);thick(x+lw-14*u,y0+14*u,x+lw-20*u,y1-14*u,1.2f*u);x+=lw;
-     swprintf(a,32,L"%+.1f",fabsf(vs)<.05f?0.f:vs);cell(x,y0,u,2,L"V.SPD",a,L"m/s");
-     col(1,1,1,.2f);thick(x+lw-14*u,y0+14*u,x+lw-20*u,y1-14*u,1.2f*u);x+=lw;
-     swprintf(a,32,dist<100?L"%.1f":L"%.0f",dist);cell(x,y0,u,3,L"HOME",a,L"m");
-     float rw=(R0-(cx+124*u)-20*u)/5;x=cx+124*u+18*u;
-     swprintf(a,32,L"%.1f",acro::thrustG);cell(x,y0,u,4,L"G-FORCE",a,L"g");
-     col(1,1,1,.2f);thick(x+rw-14*u,y0+14*u,x+rw-20*u,y1-14*u,1.2f*u);x+=rw;
-     swprintf(a,32,L"%.0f",acro::throttle*100);cell(x,y0,u,5,L"THR",a,L"%");
-     col(1,1,1,.2f);thick(x+rw-14*u,y0+14*u,x+rw-20*u,y1-14*u,1.2f*u);x+=rw;
-     swprintf(b,32,L"%+.0f°",roundf(acro::rollAngle()*57.3f)+0.f);cell(x,y0,u,6,L"ROLL",b,L"");
-     col(1,1,1,.2f);thick(x+rw-14*u,y0+14*u,x+rw-20*u,y1-14*u,1.2f*u);x+=rw;
-     swprintf(b,32,L"%+.0f°",roundf(-acro::pitchAngle()*57.3f)+0.f);cell(x,y0,u,7,L"PITCH",b,L"");
-     col(1,1,1,.2f);thick(x+rw-14*u,y0+14*u,x+rw-20*u,y1-14*u,1.2f*u);x+=rw;
-     swprintf(b,32,L"%.0f°",tune::g("uptilt"));cell(x,y0,u,8,L"CAM",b,L"");}
-    // ---- mode pill ----
-    {static const wchar_t* m[]={L"",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER"};const wchar_t* s=m[std::clamp(tune::fmode,1,4)];
-     float h=44*u,tw=width(s,28*u),w=tw+h*1.2f,px=74*u,py=y0-h-14*u;
-     col(.06f,.08f,.1f,panelA+.1f);roundRect(px,py,px+w,py+h,h/2,true);
+     cellG(x,lw,0,L"ALT",a,L"m",agl/50.f,false,false,agl>=0&&agl<1.f&&vs<-1.f);sep(x+lw);x+=lw;
+     swprintf(a,32,L"%.1f",hs*3.6f);cellG(x,lw,1,L"SPD",a,L"km/h",hs*3.6f/150.f,false,false,false);sep(x+lw);x+=lw;
+     swprintf(a,32,L"%+.1f",fabsf(vs)<.05f?0.f:vs);cellG(x,lw,2,L"V.SPD",a,L"m/s",vs/10.f,true,false,false);sep(x+lw);x+=lw;
+     swprintf(a,32,dist<100?L"%.1f":L"%.0f",dist);cellG(x,lw,3,L"HOME",a,L"m",1-drone::signal,false,drone::signal<.5f,false);
+     float rx0=cx+170*u,rx1=R0-10*u,rw=(rx1-rx0)/5;x=rx0;
+     swprintf(a,32,L"%.1f",acro::thrustG);cellG(x,rw,4,L"G-FORCE",a,L"g",acro::thrustG/5.f,false,false,false);sep(x+rw);x+=rw;
+     swprintf(a,32,L"%.0f",acro::throttle*100);cellG(x,rw,5,L"THR",a,L"%",acro::throttle,false,true,false);sep(x+rw);x+=rw;
+     swprintf(a,32,L"%+.0f\u00b0",roundf(acro::rollAngle()*57.3f)+0.f);cellG(x,rw,6,L"ROLL",a,L"",acro::rollAngle()/1.5708f,true,false,false);sep(x+rw);x+=rw;
+     swprintf(a,32,L"%+.0f\u00b0",roundf(-acro::pitchAngle()*57.3f)+0.f);cellG(x,rw,7,L"PITCH",a,L"",-acro::pitchAngle()/1.5708f,true,false,false);sep(x+rw);x+=rw;
+     swprintf(a,32,L"%.0f\u00b0",tune::g("uptilt"));cellG(x,rw,8,L"CAM",a,L"",tune::g("uptilt")/60.f,false,false,false);}
+    // ---- mode selector above the panel: the active mode in the orange pill, the others greyed ----
+    {static const wchar_t* m[]={L"",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER"};int cur=std::clamp(tune::fmode,1,4);
+     float h=46*u,fs=28*u,tw=width(m[cur],fs),w=tw+h*1.3f,px=86*u,py=P0-h-16*u;
+     float ox=px+w+20*u,os=17*u,ow=0;for(int i=1;i<=4;i++)if(i!=cur)ow+=width(m[i],os)+30*u;
+     col(.06f,.08f,.1f,panelA-.08f);quad(px+w/2,py+7*u,ox+ow+6*u,py+7*u,ox+ow-4*u,py+h-7*u,px+w/2,py+h-7*u);
+     col(.06f,.08f,.1f,panelA+.12f);roundRect(px,py,px+w,py+h,h/2,true);
      col(OR,OG,OB,1);roundRect(px,py,px+w,py+h,h/2,false,2.6f*u);
-     thick(px-30*u,py+h-4*u,px-20*u,py+4*u,5*u);thick(px-16*u,py+h-4*u,px-6*u,py+4*u,5*u);
-     text(s,px+(w-tw)/2-2*u,py+h/2-17*u,28*u,1,1,1);}   // centred (minus the italic lean)
-    // ---- control help: a full-width strip under the bar, in the bar's style ----
+     thick(px-34*u,py+h-6*u,px-23*u,py+6*u,5*u);thick(px-19*u,py+h-6*u,px-8*u,py+6*u,5*u);
+     textC(m[cur],px+w/2,py+h/2,fs,1,1,1);
+     float xx=ox+6*u;for(int i=1;i<=4;i++)if(i!=cur){textV(m[i],xx,py+h/2,os,1,1,1,.55f,false);xx+=width(m[i],os)+30*u;}}
+    // ---- control help: the lower row of the panel ----
     {auto list=hud::hints();
-     float sy0=y1+8*u,sy1=y1+42*u,avail=R0-L0-60*u,ks=16*u,ls=19*u;   // under the bar
+     float avail=R0-L0-60*u,ks=16*u,ls=19*u,ty=(Dy+P1)/2;
      auto natural=[&](float k){float t=0;for(auto& h:list)t+=width(h.key,ks*k)+14*u*k+8*u*k+width(h.label.c_str(),ls*k);return t;};
      float k=1,nat=natural(1),minGap=22*u;
      if(nat+minGap*(list.size()-1)>avail){k=std::max(.7f,(avail-minGap*(list.size()-1))/nat);nat=natural(k);}
-     float gap=list.size()>1?std::min(70*u,(avail-nat)/(list.size()-1)):0,tot=nat+gap*(list.size()-1);
-     col(.06f,.08f,.1f,panelA-.12f);quad(L0,sy0,R0,sy0,R0,sy1,L0,sy1);
-     col(1,1,1,.14f);thick(L0,sy0,R0,sy0,1.2f*u);
-     float x=cx-tot/2,ty=(sy0+sy1)/2;
+     float gap=list.size()>1?std::min(64*u,(avail-nat)/(list.size()-1)):0,tot=nat+gap*(list.size()-1);
+     float x=cx-tot/2;
      for(auto& h:list){float kw=width(h.key,ks*k)+14*u*k;
-        col(1,1,1,.85f);roundRect(x,ty-12*u*k,x+kw,ty+12*u*k,4*u*k,false,1.5f*u);
-        text(h.key,x+7*u*k,ty-10*u*k,ks*k,1,1,1,1,false);
+        col(1,1,1,.8f);roundRect(x,ty-13*u*k,x+kw,ty+13*u*k,4*u*k,false,1.5f*u);
+        textC(h.key,x+kw/2,ty,ks*k,1,1,1,1,false);
         COLORREF c=h.col;float cr=c?GetRValue(c)/255.f:1,cg=c?GetGValue(c)/255.f:1,cb=c?GetBValue(c)/255.f:1;
-        float lw=text(h.label.c_str(),x+kw+8*u*k,ty-12*u*k,ls*k,cr,cg,cb,.92f);
+        float lw=textV(h.label.c_str(),x+kw+8*u*k,ty,ls*k,cr,cg,cb,.92f);
         x+=kw+8*u*k+lw+gap;}}
     glDisable(GL_TEXTURE_2D);
 }
