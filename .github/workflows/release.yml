@@ -14,6 +14,10 @@ on:
         description: 'Loader (.dlo) changed too: needs a game restart'
         type: boolean
         default: false
+      full:
+        description: 'Also a normal GitHub release (latest) with the full package mxb_fpvdrone-<version>.zip'
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # upload to the release "updates"
@@ -30,7 +34,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}
           LOADER: ${{ inputs.loader }}
+          FULL: ${{ inputs.full }}
         run: |
           if (-not $env:FPV_UPDATE_KEY) { throw 'Secret FPV_UPDATE_KEY is not set (docs/RELEASE-CI.md)' }
-          if ($env:LOADER -eq 'true') { .\release.ps1 -Loader -Notes $env:NOTES } else { .\release.ps1 -Notes $env:NOTES }
+          $a=@{Notes=$env:NOTES}
+          if ($env:LOADER -eq 'true') { $a.Loader=$true }
+          if ($env:FULL -eq 'true') { $a.Full=$true }
+          .\release.ps1 @a
           if ($LASTEXITCODE) { throw 'release' }
