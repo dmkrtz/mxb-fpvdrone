@@ -1,6 +1,6 @@
 # Acro and Angle flight
 
-State: version 0.6.13. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
+State: version 0.6.14. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
 
 ## Flight modes (free flight only)
 
@@ -56,5 +56,6 @@ Everything above was built and checked offline (`tools/acro_test.ps1`); the feel
 - F6 in Acro / Angle: the quad starts standing on the ground 1.6 m right of the own rider (the rider nearest to the game camera, within 12 m), facing the camera's direction, motors off (disarmed: no thrust, no sound, props standing still). Without a rider near it starts on the ground under the game camera. Cinematic mode still starts 2.5 m above the game camera.
 - Arming: throttle above 105 % of hover (RT in the "Game" layout, stick up in Mode 2) while upright.
 - Disarming: lying on the ground with the throttle held right down (L2 / low stick, under 30 % of hover) for 1.5 s. The props run down and stop, the sound goes quiet.
-- Landing (all modes): below 1.5 m/s horizontal speed (fully at 3 m/s and faster gone) the floor clearance drops from the flying value (depth surface + 0.3 m, or the highest of the neighbouring heightmap cells + 0.48 m) to depth surface + 0.2 m / the bilinear heightmap ground + 0.1 m, so the quad can sit on the ground. Surface + 0.08 m (0.6.12) sank the quad into the dirt: the depth surface per 1 m cell is its lowest point.
+- Landing (all modes): below 1.5 m/s horizontal speed (fully at 3 m/s and faster gone) the floor clearance drops from the flying value (depth surface + 0.3 m, or the highest of the neighbouring heightmap cells + 0.48 m) to depth surface + 0.15 m (0.6.14; + 0.08 sank it into the dirt, + 0.2 left it floating) / the bilinear heightmap ground + 0.1 m, so the quad can sit on the ground. Surface + 0.08 m (0.6.12) sank the quad into the dirt: the depth surface per 1 m cell is its lowest point.
 - Shadow: sized like the drawn model (motors at 0.1 m, props 0.076 m); frame, body and motors full, prop discs faint; darker and sharper in contact, always under the quad's body. It was one dark blob 1.7x the quad's size lying over the body when standing on the ground.
+- Orbit view (0.6.14, third person): hold the left mouse button and drag to turn the chase camera around the quad (2.4 m arm, from just above the ground to steeply above). The view stays until the quad flies faster than 1.5 m/s, then it swings back behind it.

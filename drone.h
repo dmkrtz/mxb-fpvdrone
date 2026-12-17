@@ -290,7 +290,18 @@ static void frame(HDC dc){
         if(hv>4){float vy=atan2f(velocity[0],velocity[2]),w=std::clamp((hv-4)/8,0.f,1.f);want+=chase::wrap(vy-want)*w;}
         if(!have){cy=want;}
         cy+=chase::wrap(want-cy)*(1-expf(-fdt*3.f));
-        float tgt[3]={eye[0]-sinf(cy)*2.3f,eye[1]+.7f,eye[2]-cosf(cy)*2.3f};
+        // Left mouse button held + drag: orbit the camera around the quad (to look at
+        // it standing on the ground). The view stays there until the quad flies off
+        // faster than 1.5 m/s, then swings back behind it.
+        static float oyaw,opit;static POINT lp;static bool drag;
+        {DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
+         bool lmb=pid==GetCurrentProcessId()&&down(VK_LBUTTON);POINT p;GetCursorPos(&p);
+         if(lmb&&drag){oyaw+=(p.x-lp.x)*.008f;opit=std::clamp(opit+(p.y-lp.y)*.006f,-.25f,1.25f);}
+         drag=lmb;lp=p;
+         float sp=sqrtf(velocity[0]*velocity[0]+velocity[1]*velocity[1]+velocity[2]*velocity[2]);
+         if(!lmb&&sp>1.5f){float k=expf(-fdt*1.5f);oyaw=chase::wrap(oyaw)*k;opit*=k;}}
+        float el=.295f+opit,oy=cy+oyaw;
+        float tgt[3]={eye[0]-sinf(oy)*cosf(el)*2.4f,eye[1]+sinf(el)*2.4f,eye[2]-cosf(oy)*cosf(el)*2.4f};
         float d2=0;for(int i=0;i<3;i++)d2+=(tgt[i]-cpos[i])*(tgt[i]-cpos[i]);
         if(!have||d2>15*15)memcpy(cpos,tgt,12);have=true;
         for(int i=0;i<3;i++)cpos[i]+=(tgt[i]-cpos[i])*(1-expf(-fdt*12.f));
