@@ -94,7 +94,7 @@ static void aimCross(){
     if(!drone::enabled||chase::mode||drone::hideHud)return;
     auto& f=*H->frame3d;if(!f.haveProj)return;
     // only with a landing planned: Select held (aiming), or a landing under way
-    const float* p=(drone::landing||drone::freeLand)?drone::landPos:drone::aimOk?drone::aimPos:nullptr;if(!p)return;
+    const float* p=(drone::landing||drone::freeLand||drone::landedMark)?drone::landPos:drone::aimOk?drone::aimPos:nullptr;if(!p)return;
     float dist=sqrtf((p[0]-drone::camEye[0])*(p[0]-drone::camEye[0])+(p[1]-drone::camEye[1])*(p[1]-drone::camEye[1])+(p[2]-drone::camEye[2])*(p[2]-drone::camEye[2]));
     float puls=(drone::landing||drone::freeLand)?1+.25f*sinf(GetTickCount64()*.012f):1.f;
     float L=std::clamp(.25f+dist*.018f,.3f,3.5f)*puls,W=L*.22f,y=p[1]+.04f;
