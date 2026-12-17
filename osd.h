@@ -59,7 +59,7 @@ static float item(float x,float y,float u,const wchar_t* top,const wchar_t* pre,
 static void line(float x0,float y0,float x1,float y1){glVertex2f(x0,y0);glVertex2f(x1,y1);}
 static void draw(const GLint* vp){
     if(!acro::active||!tune::osdOn||!drone::enabled){haveHome=false;return;}
-    if(!haveHome){memcpy(home,drone::eye,12);haveHome=true;}
+    if(!haveHome||acro::resting){memcpy(home,drone::eye,12);haveHome=true;}   // home = where it last took off
     if(!tex)build();if(!tex)return;
     float W=float(vp[2]),Hh=float(vp[3]),u=Hh/1080.f;
     glViewport(vp[0],vp[1],vp[2],vp[3]);
@@ -95,7 +95,9 @@ static void draw(const GLint* vp){
     const float* v=drone::velocity;wchar_t a[48],b[48];
     float vs=v[1],hs=hypotf(v[0],v[2]),agl=drone::agl;
     float dist=hypotf(drone::eye[0]-home[0],drone::eye[2]-home[2]);
-    float y0=Hh-150*u,xl=46*u;
+    // above the control hints while they show (and clear of the game's gear box)
+    static float lift;lift+=((hud::help?1.f:0.f)-lift)*.12f;
+    float y0=Hh-150*u-lift*110*u,xl=46*u;
     // Mode badge
     {static const wchar_t* m[]={L"",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER"};const wchar_t* s=m[std::clamp(tune::fmode,1,4)];
      float w=width(s,30*u)+28*u;glDisable(GL_TEXTURE_2D);glColor4f(1,1,1,.95f);
@@ -112,12 +114,12 @@ static void draw(const GLint* vp){
     float xr=W-46*u;wchar_t c[48];
     swprintf(a,48,L"CAM");swprintf(b,48,L"%.0f°",tune::g("uptilt"));
     {float w=std::max(width(b,38*u),width(a,24*u));xr-=w;item(xr,y0,u,a,L"",b);xr-=50*u;}
-    swprintf(a,48,L"R %+.0f°",acro::rollAngle()*57.3f);swprintf(c,48,L"%+.0f°",-acro::pitchAngle()*57.3f);
+    swprintf(a,48,L"R %+.0f°",roundf(acro::rollAngle()*57.3f)+0.f);swprintf(c,48,L"%+.0f°",roundf(-acro::pitchAngle()*57.3f)+0.f);
     {float w=std::max(width(c,38*u)+width(L"P",38*u)+10*u,width(a,24*u)+34*u);xr-=w;item(xr,y0,u,a,L"P",c);xr-=50*u;}
     swprintf(a,48,L"%.1fg",acro::thrustG);swprintf(c,48,L"%.0f%%",acro::throttle*100);
     {float w=std::max(width(c,38*u)+width(L"T",38*u)+10*u,width(a,24*u)+34*u);xr-=w;item(xr,y0,u,a,L"T",c);}
     // status in the middle, like the goggles' warnings
-    const wchar_t* st=!acro::armed?L"MOTORS OFF  -  throttle up to arm":tune::altHold?L"ALT HOLD":nullptr;
+    const wchar_t* st=!acro::armed?L"MOTORS OFF  -  throttle up to arm":acro::leveling?L"HOVER":tune::altHold?L"ALT HOLD":nullptr;
     if(st){float w=width(st,30*u);bool red=!acro::armed;text(st,(W-w)/2,Hh*.64f,30*u,1,red?.3f:1,red?.3f:1);}
     glDisable(GL_TEXTURE_2D);
 }
