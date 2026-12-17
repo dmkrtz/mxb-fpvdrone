@@ -12,3 +12,7 @@ uploads to the release `updates` - exactly what `./release.ps1` does locally. St
 
 The key stays the same, so MXB-UI's pinned public key still matches; `release.ps1` refuses to sign if it does not
 match the key in `version.h`. Local release with `./release.ps1` keeps working.
+
+## Loader must ship once (1.1.8)
+
+1.1.6 changed the loader (it reports the core's version to MXB-UI) but was released core-only, so the new `.dlo` never reached anyone and users kept seeing "installed: old". 1.1.8 ships the loader (restart needed). Rule: whenever `loader.cpp` or its includes changed since the last loader release, run the workflow with `loader` on.
