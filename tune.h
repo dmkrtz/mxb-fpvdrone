@@ -31,7 +31,7 @@ static P ps[]={
  {"expo","Expo (soft centre)","acro",.35f,0,.95f,.05f,"%.2f",{.35f,.35f,.35f},true},
  {"thrmid","Throttle mid","acro",.35f,.1f,.9f,.01f,"%.2f",{.35f,.35f,.35f},true},
  {"threxpo","Throttle expo","acro",0,0,1,.05f,"%.2f",{0,0,0},true},
- {"uptilt","Camera uptilt","acro",25,0,60,1,"%.0f deg",{25,25,25},true},
+ {"uptilt","Camera uptilt","acro",25,-30,60,1,"%.0f deg",{25,25,25},true},
  {"twr","Thrust / weight","acro",5,2,10,.5f,"%.1f",{5,5,5},true},
  {"adrag","Air drag","acro",1,.3f,2,.05f,"%.2fx",{1,1,1},true},
  {"latch","Roll set per L1/R1 tap","acro",120,30,360,10,"%.0f deg/s",{120,120,120},true},
@@ -60,6 +60,7 @@ static bool osdOn=true;   // pilot OSD (osd.h)
 static int pilot=5;
 // Drone design (model.h; meant to travel with the drone once there is a relay):
 // colours from one palette, accessories.
+static bool designPage;   // the F8 page "Drone design" is shown: live preview (osd.h)
 static int dFrame=0,dAccent=2,dProps=0,dTpu=0,dAnt=2,dCam=1;
 static const char* colNames="[\"Carbon black\",\"White\",\"Red\",\"Orange\",\"Yellow\",\"Green\",\"Blue\",\"Purple\",\"Pink\",\"Gunmetal\"]";
 static const float palette[10][3]={{.045f,.045f,.05f},{.78f,.78f,.8f},{.6f,.05f,.04f},{.85f,.3f,.02f},{.85f,.65f,.03f},{.1f,.55f,.08f},{.04f,.18f,.7f},{.35f,.08f,.6f},{.85f,.15f,.45f},{.2f,.21f,.23f}};
@@ -175,6 +176,9 @@ static void tick(){
         else if(strstr(e,"\"type\":\"profile\"")){int k=int(num(e,"\"index\":"));if(k>=0&&k<4){apply(k);changed=true;}}
         else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
         else if(strstr(e,"\"type\":\"open\"")){ui->Publish(handle,json().c_str());}
+        if(strstr(e,"\"type\":\"open\"")||strstr(e,"\"type\":\"page\"")||strstr(e,"\"type\":\"preview\""))
+            designPage=strstr(e,"\"page\":\"design\"")&&!strstr(e,"\"on\":false");
+        if(strstr(e,"\"type\":\"close\""))designPage=false;
     }
     if(changed){save();ui->Publish(handle,json().c_str());}
 }

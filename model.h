@@ -63,6 +63,7 @@ static void arm(float x0,float z0,float x1,float z1,float w0,float w1,float y,fl
     nrm(-nx,0,-nz);vtx(ex,y,ez);vtx(cx,y,cz);vtx(cx,y+t,cz);vtx(ex,y+t,ez);
     glEnd();
 }
+static void parts();
 static void draw(){
     if(!drone::thirdPerson||!drone::init)return;
     auto& f=*H->frame3d;if(!f.haveProj)return;
@@ -84,6 +85,10 @@ static void draw(){
      l=sqrtf(h[0]*h[0]+h[1]*h[1]+h[2]*h[2]);if(l<1e-4f){h[1]=1;l=1;}for(int i=0;i<3;i++)Hd[i]=h[i]/l;}
     glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);
     glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);
+    parts();
+}
+// The quad itself (O, U, S, light set by the caller).
+static void parts(){
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
     alpha=1;
     // Colours from the drone design (F8 "Drone design")
@@ -170,5 +175,22 @@ static void draw(){
             glColor4f(pc[0],pc[1],pc[2],.12f*blur);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
         glEnd();}
     glDepthMask(GL_TRUE);glDisable(GL_DEPTH_TEST);
+}
+// Live preview for the F8 design page: the quad turning slowly in a box (screen px,
+// top-left origin), lit from the upper left, seen a little from above.
+static void preview(int x,int y,int w,int h,int Hh){
+    glEnable(GL_SCISSOR_TEST);glViewport(x,Hh-y-h,w,h);glScissor(x,Hh-y-h,w,h);
+    glDepthMask(GL_TRUE);glClear(GL_DEPTH_BUFFER_BIT);
+    float a=.05f*tanf(.2618f),asp=float(w)/h;
+    glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-a*asp,a*asp,-a,a,.05,5);
+    glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+    float t=float(GetTickCount64()%12000)/12000*6.2831853f,p=.5f,cp=cosf(p),sp=sinf(p);
+    float B[3][3]={{cosf(t),0,-sinf(t)},{0,1,0},{sinf(t),0,cosf(t)}};
+    for(int k=0;k<3;k++){U[k][0]=B[k][0];U[k][1]=B[k][1]*cp-B[k][2]*sp;U[k][2]=B[k][1]*sp+B[k][2]*cp;}
+    O[0]=0;O[1]=-.005f;O[2]=-.62f;S=1.2f;
+    float L[3]={-.4f,.8f,.45f},l=sqrtf(L[0]*L[0]+L[1]*L[1]+L[2]*L[2]);for(int i=0;i<3;i++)Ld[i]=L[i]/l;
+    Vd[0]=0;Vd[1]=0;Vd[2]=1;float hh[3]={Ld[0],Ld[1],Ld[2]+1};l=sqrtf(hh[0]*hh[0]+hh[1]*hh[1]+hh[2]*hh[2]);for(int i=0;i<3;i++)Hd[i]=hh[i]/l;
+    parts();
+    glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glEnable(GL_BLEND);
 }
 }

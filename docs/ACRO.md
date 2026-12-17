@@ -140,3 +140,8 @@ F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experi
 - The values live in tune (local ini). Showing them to others needs the relay: send the six small ints with the drone pose and draw remote drones with them. Not built yet.
 - OSD bottom panel reaches the screen edges (14 px margin); the raised centre is part of the panel (same fill, one outline round the whole shape, a slightly deeper well behind the sticks) instead of a darker overlapping block.
 - Space toggles the HUD/OSD like H.
+
+## Design preview, negative uptilt (0.8.3-0.8.4)
+
+- F8 "Drone design": while the page is shown (MXB-UI events open / page / preview with page "design", until close) a framed live preview draws the quad turning slowly, left of the settings window - also with the drone off (osd::designPreview, model::preview; model::draw split into draw + parts).
+- Camera uptilt now -30..60 deg (D-pad up / down or F8): negative points the FPV camera down. The small FPV camera is what you fly with; the GoPro is the HD camera you film with - real quads carry both.
