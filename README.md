@@ -10,7 +10,7 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 2. Unpack it into `MX Bikes\plugins` (with the game closed). You get `plugins\mxb_fpvdrone.dlo` and the folder `plugins\mxb_fpvdrone` (core, controller icons).
 3. Start the game, get on the track and press **F6** (or Options on the pad).
 
-Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin runs with its defaults. Updates arrive through MXB-UI's plugin updater. Works in single player and online (the camera only changes your own view).
+Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin runs with its defaults. Updates arrive through MXB-UI's plugin updater. The drone only changes your own camera: it works in single player and online, but other riders do not see your drone (yet; see [docs/ROADMAP.md](docs/ROADMAP.md)). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
 
 ## Controls
 
@@ -61,8 +61,12 @@ The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thr
 - [docs/FINDINGS.md](docs/FINDINGS.md) - what we learned about the game (addresses, render order, audio, pitfalls)
 - [docs/ROADMAP.md](docs/ROADMAP.md) - open work, known weaknesses, design for drones visible to other players (relay)
 - [MXBUI-UPDATES.md](MXBUI-UPDATES.md) - releasing through MXB-UI's updater
+- [docs/RELEASE-CI.md](docs/RELEASE-CI.md) - releasing from GitHub Actions (signing key as a repository secret)
 
 ## Build
+
+Releases: the GitHub workflow *Release* (Actions -> Release -> Run workflow) builds, signs and publishes an update to the `updates` channel; `./release.ps1` does the same locally.
+
 
 Visual Studio 2022 with C++ tools. `./build.ps1` builds; `./build.ps1 -Publish` publishes the core (`mxb_fpvdrone/fpvdrone_core.dll`, the running game reloads it within a second); `./build.ps1 -Install` also copies the loader `mxb_fpvdrone.dlo` to the plugins folder (game closed). Log: `plugins/mxb_fpvdrone/fpvdrone.log`.
 
