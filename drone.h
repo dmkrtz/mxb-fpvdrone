@@ -90,11 +90,11 @@ static bool aimGround(float* p){
 // aimPos: where the camera looks on the ground (3D cross, model.h). selHeld: Select down
 // (aiming a landing). freeLand: free-flight landing under way. landedMark: acro landed
 // by "land here" - the cross stays until take-off.
-static bool aimOk,selHeld,freeLand,landedMark;static float aimPos[3];
+static bool aimOk,selHeld,freeLand,landedMark;static float aimPos[3];static ULONGLONG landDoneT;   // landDoneT: touch-down (the cross fades 1 s later)
 static void landHere(){
     if(chase::mode){fx::note("land: let the rider go first\n");return;}
     float p[3];if(!aimGround(p)){fx::note("land: no ground in view\n");return;}
-    memcpy(landPos,p,12);fx::note("land here: %.0f %.0f %.0f (%.0f m)\n",p[0],p[1],p[2],sqrtf((p[0]-eye[0])*(p[0]-eye[0])+(p[2]-eye[2])*(p[2]-eye[2])));
+    landDoneT=0;memcpy(landPos,p,12);fx::note("land here: %.0f %.0f %.0f (%.0f m)\n",p[0],p[1],p[2],sqrtf((p[0]-eye[0])*(p[0]-eye[0])+(p[2]-eye[2])*(p[2]-eye[2])));
     if(acro::active){landing=true;landPh=0;return;}
     wpPos[0]=p[0];wpPos[1]=p[1]+.65f;wpPos[2]=p[2];wpHead=heading;wpPitch=-.12f;wpOn=true;wpAt=0;freeLand=true;
 }
@@ -194,6 +194,7 @@ static void controls(HDC dc,bool track){
         hK[i]=k;}
      if(wpOn&&fabsf(forward)+fabsf(strafe)+fabsf(climb)>.3f)wpOn=false;}
     if(!wpOn)freeLand=false;
+    if(freeLand&&!landDoneT&&fabsf(wpPos[0]-eye[0])+fabsf(wpPos[1]-eye[1])+fabsf(wpPos[2]-eye[2])<.25f)landDoneT=GetTickCount64();   // free flight: arrived
     if(landedMark&&(!acro::active||!acro::resting||chase::mode))landedMark=false;   // took off: the cross goes
     aimOk=chase::mode==0&&selHeld&&aimGround(aimPos);   // only while a landing is being aimed (Select held)
     {auto n=[](SHORT v){return std::clamp(v/32767.f,-1.f,1.f);};acro::stk[0]=n(g.sThumbLX);acro::stk[1]=n(g.sThumbLY);acro::stk[2]=n(g.sThumbRX);acro::stk[3]=n(g.sThumbRY);}   // OSD sticks, every mode
@@ -228,7 +229,7 @@ static void controls(HDC dc,bool track){
         if(tune::invPitch)pit=-pit;
         // land here: fly over the spot, then sink onto it, level; any stick takes over
         if(landing){bool any=fabsf(acro::stk[0])>.35f||fabsf(acro::stk[2])>.35f||fabsf(acro::stk[3])>.35f||(tune::layout==0&&fabsf(acro::stk[1])>.35f)||trigger(g.bRightTrigger)>.3f||trigger(g.bLeftTrigger)>.3f;
-            if(any||acro::resting){landing=false;if(!any){acro::armed=false;landedMark=true;}   // down: motors off, throttle up arms again
+            if(any||acro::resting){landing=false;if(!any){acro::armed=false;landedMark=true;landDoneT=GetTickCount64();}   // down: motors off, throttle up arms again
                 fx::note(any?"land: cancelled\n":"land: down, motors off\n");}
             else{pit=rol=yaw=0;acro::leveling=true;float dx=landPos[0]-eye[0],dz=landPos[2]-eye[2];
                 if(landPh==0&&hypotf(dx,dz)<.8f){landPh=1;fx::note("land: over the spot, sinking\n");}

@@ -161,3 +161,4 @@ F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experi
 - 0.9.10: the aim cross only shows with a landing planned: while Select is held (from 0.15 s, aiming; it lands at 0.6 s) and while a landing is under way (acro or free flight, pulsing). Not all the time any more.
 - 0.9.11: the cross also stays after touching down (acro: until it lifts off again; free flight: until the sticks move) and goes with the take-off.
 - 0.9.12: third person aims from the chase camera through the middle of the picture (it used the drone's own FPV camera direction, which mostly looks up in third person - no ground, no cross).
+- 0.9.13: after touch-down the cross stays 1 s and fades out (0.3 s); aiming again (Select held) always shows the new aim point.
