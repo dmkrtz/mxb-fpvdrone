@@ -16,7 +16,7 @@ try {
  $out='build/pkg';Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue
  New-Item -ItemType Directory -Force "$out/pack/mxb_fpvdrone" | Out-Null
  if($Loader){Copy-Item build/Release/mxb_fpvdrone.dlo "$out/pack/"}
- Copy-Item build/Release/core/fpvdrone_core.dll "$out/pack/mxb_fpvdrone/"
+ Copy-Item build/Release/core/fpvdrone_core.dll "$out/pack/mxb_fpvdrone/" ; New-Item -ItemType Directory -Force "$out/pack/mxb_fpvdrone/prompts" | Out-Null; Copy-Item assets/prompts/* "$out/pack/mxb_fpvdrone/prompts/"
  $zip="$out/fpvdrone-update-$Version.zip"
  Compress-Archive -Path "$out/pack/*" -DestinationPath $zip
  $desc=[ordered]@{

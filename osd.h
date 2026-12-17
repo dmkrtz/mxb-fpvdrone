@@ -47,6 +47,39 @@ static void build(){
     }
     DeleteObject(font);DeleteObject(bmp);DeleteDC(dc);
 }
+// ---- gamepad glyphs (Kenney "Input Prompts", CC0, Xbox Series set) from <plugin>/prompts/,
+// loaded once with WIC; a missing file keeps the old text keycap ----
+struct Glyph{const wchar_t* key;const wchar_t* file;GLuint t;};
+static Glyph glyphs[]={{L"A",L"xbox_button_color_a"},{L"B",L"xbox_button_color_b"},{L"X",L"xbox_button_color_x"},{L"Y",L"xbox_button_color_y"},
+    {L"D-PAD",L"xbox_dpad"},{L"LS",L"xbox_stick_l"},{L"RS",L"xbox_stick_r"},{L"L3",L"xbox_stick_l_press"},{L"R3",L"xbox_stick_r_press"},
+    {L"LT",L"xbox_lt"},{L"RT",L"xbox_rt"},{L"LB",L"xbox_lb"},{L"RB",L"xbox_rb"},{L"SEL",L"xbox_button_view"},
+    {L"F6",L"keyboard_f6"},{L"M",L"keyboard_m"},{L"SPACE",L"keyboard_space"}};
+static bool glyphsTried;
+static GLuint loadPng(const fs::path& f){
+    GLuint t=0;IWICImagingFactory* fac=nullptr;
+    HRESULT ci=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+    if(SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&fac)))){
+        IWICBitmapDecoder* dec=nullptr;IWICBitmapFrameDecode* fr=nullptr;IWICFormatConverter* cv=nullptr;
+        if(SUCCEEDED(fac->CreateDecoderFromFilename(f.c_str(),nullptr,GENERIC_READ,WICDecodeMetadataCacheOnLoad,&dec))&&SUCCEEDED(dec->GetFrame(0,&fr))
+           &&SUCCEEDED(fac->CreateFormatConverter(&cv))&&SUCCEEDED(cv->Initialize(fr,GUID_WICPixelFormat32bppBGRA,WICBitmapDitherTypeNone,nullptr,0,WICBitmapPaletteTypeCustom))){
+            UINT w=0,h=0;cv->GetSize(&w,&h);std::vector<BYTE> px(size_t(w)*h*4);
+            if(w&&h&&SUCCEEDED(cv->CopyPixels(nullptr,w*4,UINT(px.size()),px.data()))){
+                glGenTextures(1,&t);glBindTexture(GL_TEXTURE_2D,t);
+                glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+                glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);glPixelStorei(GL_UNPACK_ALIGNMENT,4);glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
+                glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_BGRA_EXT,GL_UNSIGNED_BYTE,px.data());glPopClientAttrib();}}
+        if(cv)cv->Release();if(fr)fr->Release();if(dec)dec->Release();fac->Release();}
+    if(SUCCEEDED(ci))CoUninitialize();
+    return t;
+}
+static void loadGlyphs(){glyphsTried=true;int n=0;fs::path dir=tune::file.parent_path()/L"prompts";
+    for(auto& g:glyphs){g.t=loadPng(dir/(std::wstring(g.file)+L".png"));if(g.t)n++;}
+    fx::note("osd: %d/%d gamepad glyphs from prompts\n",n,int(sizeof glyphs/sizeof*glyphs));}
+static GLuint glyph(const std::wstring& k){for(auto& g:glyphs)if(k==g.key)return g.t;return 0;}
+// The textures of one key ("LB+RB" / "LB/RB" -> two), empty when any is missing.
+static int glyphsFor(const wchar_t* key,GLuint* out){std::wstring k=key;size_t p=k.find_first_of(L"+/");
+    if(p==std::wstring::npos){out[0]=glyph(k);return out[0]?1:0;}
+    out[0]=glyph(k.substr(0,p));out[1]=glyph(k.substr(p+1));return out[0]&&out[1]?2:0;}
 static float width(const wchar_t* s,float px){float w=0,k=px/52.f;int n=0;for(;*s;s++,n++)w+=adv[slot(*s)]*k;return w+track*std::max(0,n-1);}
 // Ink box of a string at size px, relative to the pen start: left / right edge.
 static void ink(const wchar_t* s,float px,float& l,float& r){
@@ -323,14 +356,22 @@ static void draw(const GLint* vp){
     // ---- control help: the lower row of the panel ----
     {auto& list=hl;
      float avail=R0-L0-60*u,ks=16*u,ls=19*u,ty=(Dy+P1)/2;
-     auto natural=[&](float k){float t=0;for(auto& h:list)t+=width(h.key,ks*k)+14*u*k+8*u*k+width(h.label.c_str(),ls*k);return t;};
+     if(!glyphsTried)loadGlyphs();
+     const float gs=34*u;   // glyph size
+     auto keyW=[&](const wchar_t* key,float k){GLuint g[2];int n=glyphsFor(key,g);return n?n*gs*k-(n-1)*6*u*k:width(key,ks*k)+14*u*k;};
+     auto natural=[&](float k){float t=0;for(auto& h:list)t+=keyW(h.key,k)+8*u*k+width(h.label.c_str(),ls*k);return t;};
      float k=1,nat=natural(1),minGap=22*u;
      if(nat+minGap*(list.size()-1)>avail){k=std::max(.7f,(avail-minGap*(list.size()-1))/nat);nat=natural(k);}
      float gap=list.size()>1?std::min(64*u,(avail-nat)/(list.size()-1)):0,tot=nat+gap*(list.size()-1);
      float x=cx-tot/2;
-     for(auto& h:list){float kw=width(h.key,ks*k)+14*u*k;
-        col(1,1,1,.8f);roundRect(x,ty-13*u*k,x+kw,ty+13*u*k,4*u*k,false,1.5f*u);
-        textC(h.key,x+kw/2,ty,ks*k,1,1,1,1,false);
+     for(auto& h:list){float kw=keyW(h.key,k);GLuint g[2];int n=glyphsFor(h.key,g);
+        if(n){float s2=gs*k;glEnable(GL_TEXTURE_2D);glColor4f(1,1,1,1);
+            for(int i=0;i<n;i++){float gx=x+i*(s2-6*u*k);glBindTexture(GL_TEXTURE_2D,g[i]);glBegin(GL_QUADS);
+                glTexCoord2f(0,0);glVertex2f(gx,ty-s2/2);glTexCoord2f(1,0);glVertex2f(gx+s2,ty-s2/2);
+                glTexCoord2f(1,1);glVertex2f(gx+s2,ty+s2/2);glTexCoord2f(0,1);glVertex2f(gx,ty+s2/2);glEnd();}
+            glDisable(GL_TEXTURE_2D);}
+        else{col(1,1,1,.8f);roundRect(x,ty-13*u*k,x+kw,ty+13*u*k,4*u*k,false,1.5f*u);
+            textC(h.key,x+kw/2,ty,ks*k,1,1,1,1,false);}
         COLORREF c=h.col;float cr=c?GetRValue(c)/255.f:1,cg=c?GetGValue(c)/255.f:1,cb=c?GetBValue(c)/255.f:1;
         float lw=textV(h.label.c_str(),x+kw+8*u*k,ty,ls*k,cr,cg,cb,.92f);
         x+=kw+8*u*k+lw+gap;}}

@@ -2,6 +2,9 @@
 // while the game runs. Moves the drone, draws HUD and shadow.
 #include <windows.h>
 #include <psapi.h>
+#include <wincodec.h>
+#undef small   // (rpcndr.h)
+#include <vector>
 #include <gl/GL.h>
 #include <filesystem>
 #include <algorithm>
