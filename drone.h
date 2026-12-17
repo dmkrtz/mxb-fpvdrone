@@ -134,7 +134,12 @@ static void controls(HDC dc,bool track){
         auto& F=*H->frame3d;float used=F.fovScale>.2f?F.fovScale:1.f;
         if(F.haveProj&&F.proj[0]!=0)fovmem::search(F.proj[5]*used,F.proj[5]/F.proj[0]);
         fovmem::settle();
-        if(fovmem::ok()){fovmem::apply(fovK);F.fovScale=1;}else F.fovScale=fovK;}
+        if(fovmem::ok()){fovmem::apply(fovK);F.fovScale=1;}else F.fovScale=fovK;
+        // check: the main projection must not jump between frames at a steady zoom
+        {static float lp,lk;static int flips,frames;static ULONGLONG next;
+         if(F.haveProj&&lp>0&&fabsf(fovK-lk)<1e-4f&&fabsf(F.proj[5]-lp)>lp*.02f)flips++;
+         lp=F.proj[5];lk=fovK;frames++;
+         if(GetTickCount64()>next){if(next)fx::note("fov check: %d jumps in %d frames, proj5 %.3f, zoom %.2f\n",flips,frames,lp,fovK);flips=frames=0;next=GetTickCount64()+5000;}}}
     {static bool heldL,heldR;bool l=g.wButtons&XINPUT_GAMEPAD_DPAD_LEFT,r=g.wButtons&XINPUT_GAMEPAD_DPAD_RIGHT;
      l=l||(kb&&down(VK_OEM_COMMA));r=r||(kb&&down(VK_OEM_PERIOD));
      if(l&&!heldL)chase::cycle=-1;if(r&&!heldR)chase::cycle=1;heldL=l;heldR=r;}

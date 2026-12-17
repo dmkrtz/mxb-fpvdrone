@@ -78,3 +78,7 @@ The exe on disk is packed (no call to setupView found in it); a dump of the runn
 - Setter exe+0x255FB0 (camera 1..12, xmm1 = fov) writes `array[(i-1)*0xE4+4]`; its only caller is the script VM dispatcher exe+0x120C40 (a switch over ~970 ids): camera scripts set the FOV every frame. A value written from outside is back within 100 ms.
 - The renderer exe+0x252E30 picks the active view from a table at exe+0x57CC60 (stride 0x750, +0x30 = pointer to the source camera), copies the camera (0xE4 bytes) to its stack (rsp+0x150) and the view (0x750) to rsp+0x238, then runs the passes (exe+0x24F9C0, which calls setupView exe+0x249790 with ctx = view; ctx - 0xE8 = the camera copy).
 - So the FOV written by camhook into the copy (0.7.x) is what all passes of the frame see. Writing the source array instead would need a hook on the setter (loader, game closed).
+
+## FOV judder / double image (0.8.5)
+
+setupView runs more than once per frame on the main camera copy. The core took the FOV base from the loader's raw copy; once that copy already carried the drone value, the base became the drone value and was scaled again, so the FOV flipped between frames (judder, everything doubled, shadows refitted every frame). fovmem::apply now remembers the game's own value and never scales its own result. A check logs "fov check: N jumps in M frames" every 5 s (jumps = main projection changing > 2 % between frames at a steady zoom); after the fix: 0 jumps.
