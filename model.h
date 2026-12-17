@@ -75,7 +75,7 @@ static void draw(){
     if(drone::drawnAcro)for(int a=0;a<3;a++)for(int i=0;i<3;i++)U[a][i]=drone::drawnBody[a*3+i];   // acro: the real attitude
     S=1.2f;   // a 5-inch quad, slightly enlarged to read on screen
     // Light: the game's sun if known, else a high sun from the front left.
-    {float L[3]={.35f,.85f,.4f};if(f.haveSun)for(int i=0;i<3;i++)L[i]=f.sun[i];
+    {float L[3]={.35f,.85f,.4f};if(shadow::sunOk)for(int i=0;i<3;i++)L[i]=shadow::sunW[i];
      if(L[1]<.15f)L[1]=.15f;
      float l=sqrtf(L[0]*L[0]+L[1]*L[1]+L[2]*L[2]);for(int i=0;i<3;i++)Ld[i]=L[i]/l;
      float v[3];for(int i=0;i<3;i++)v[i]=drone::camEye[i]-d[i];

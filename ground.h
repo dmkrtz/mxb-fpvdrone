@@ -37,7 +37,7 @@ static float heightAt(int x,int z){
 static float land;
 static float floorAt(float x,float z){
     if(!std::isfinite(x)||!std::isfinite(z))return -1e9f;
-    {float s;if(zbuf::at(x,z,s))return s+.3f-.15f*land;}         // what the game really drew
+    {float s;if(zbuf::at(x,z,s))return s+.3f-(.17f-tune::g("landh")*.01f)*land;}         // what the game really drew
     if(heights.empty())return learnedAt(x,z)-.1f*land;
     float u=std::clamp((x-ox)/width,0.f,1.f)*(dim-1),v=std::clamp((z-oz)/depth,0.f,1.f)*(dim-1);
     int ix=int(u),iz=int(v);

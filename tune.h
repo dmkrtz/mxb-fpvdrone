@@ -32,6 +32,7 @@ static P ps[]={
  {"adrag","Air drag","acro",1,.3f,2,.05f,"%.2fx",{1,1,1},true},
  {"latch","Roll set per L1/R1 tap","acro",120,30,360,10,"%.0f deg/s",{120,120,120},true},
  {"maxtilt","Angle mode: max tilt","acro",55,20,80,1,"%.0f deg",{55,55,55},true},
+ {"landh","Landing height (fine tune)","acro",0,-10,15,1,"%+.0f cm",{0,0,0},true},
 };
 static const char* presetNames[]={"Smooth","Balanced","Aggressive","Custom"};
 static int preset=1;

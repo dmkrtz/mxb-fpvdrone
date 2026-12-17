@@ -16,11 +16,32 @@ static bool groundAt(float x,float z,float& y){
     }
     return hit;
 }
+// The loader reads the sun from glLightfv(GL_POSITION) as M^T * p (M = modelview at
+// that moment). Depending on what the game had loaded then, that is not the world
+// direction: the shadow and the model's light turned with the camera (orbit view).
+// Two readings: A = V * w (light given in world space under the view matrix V),
+// B = V^T * w (light given in eye space). The true sun does not move when the
+// camera turns: keep the one that stays still.
+static float sunW[3]={.35f,.85f,.4f};static bool sunOk;
+static void updateSun(){
+    auto& f=*H->frame3d;if(!f.haveSun)return;
+    const float* m=drone::drawnView;const float* w=f.sun;
+    float A[3],B[3];
+    for(int i=0;i<3;i++){A[i]=m[0*4+i]*w[0]+m[1*4+i]*w[1]+m[2*4+i]*w[2];B[i]=m[i*4+0]*w[0]+m[i*4+1]*w[1]+m[i*4+2]*w[2];}
+    static float pA[3],pB[3],dA,dB;static int pick=-1;static bool have;
+    if(have){float a=0,b=0;for(int i=0;i<3;i++){a+=fabsf(A[i]-pA[i]);b+=fabsf(B[i]-pB[i]);}
+        dA=dA*.995f+a;dB=dB*.995f+b;
+        int np=dA<dB*.5f?0:dB<dA*.5f?1:pick;
+        if(np!=pick&&np>=0){pick=np;fx::note("shadow: sun is %s (drift A %.3f B %.3f), world %.2f %.2f %.2f\n",pick?"eye-space":"world-space",dA,dB,pick?B[0]:A[0],pick?B[1]:A[1],pick?B[2]:A[2]);}}
+    memcpy(pA,A,12);memcpy(pB,B,12);have=true;
+    const float* s=pick==0?A:pick==1?B:nullptr;
+    if(s){memcpy(sunW,s,12);sunOk=true;}
+}
 static const char* why="";
 static void draw(){
     {static ULONGLONG n;if(GetTickCount64()>n){n=GetTickCount64()+3000;fx::note("shadow: %s\n",why);}}
     auto& f=*H->frame3d;why=blocked?"blocked":!f.haveProj?"no projection":!drone::init?"no init":"";if(*why)return;
-    const float* sun=f.sun;bool haveSun=f.haveSun;
+    updateSun();const float* sun=sunW;bool haveSun=sunOk;
     const float* e=drone::eye;
     float gy;if(!groundAt(e[0],e[2],gy)){why="no ground";return;}
     float h=e[1]-gy;if(h<0||h>12){why="too high";return;}
