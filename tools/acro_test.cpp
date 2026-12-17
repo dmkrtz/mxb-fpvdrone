@@ -32,5 +32,12 @@ int main(){
     tune::fmode=2;for(int i=0;i<120;i++)fly(.5f,0,1,0,false,false,dt,v);float p1=pitchAngle()*57.3f;
     for(int i=0;i<120;i++)fly(.5f,0,0,0,false,false,dt,v);printf("angle: stick fwd %.1f deg, released %.1f deg, speed %.1f m/s\n",p1,pitchAngle()*57.3f,sqrtf(dot(v,v)));
     if(fabsf(p1-55)>3||fabsf(pitchAngle()*57.3f)>2)bad++;
+    // crash: upside down on the ground, sliding, throttle at hover -> lies, turns upright, stops
+    tune::fmode=1;begin(0.f);for(int i=0;i<3;i++){R[1][i]=-R[1][i];R[0][i]=-R[0][i];}
+    float w[3]={8,0,3};onGround=true;
+    for(int i=0;i<240;i++){fly(hv,0,0,0,false,false,dt,w);if(w[1]<0)w[1]=0;}
+    printf("crash: resting %d up.y %.3f speed %.2f m/s\n",int(resting),R[1][1],sqrtf(dot(w,w)));if(!resting||R[1][1]<.98f||sqrtf(dot(w,w))>.1f)bad++;
+    for(int i=0;i<60;i++){fly(.8f,0,0,0,false,false,dt,w);if(i==0)onGround=false;}
+    printf("take-off: resting %d vy %.2f\n",int(resting),w[1]);if(resting||w[1]<1)bad++;
     printf(bad?"FAILED %d\n":"ok\n",bad);return bad;
 }

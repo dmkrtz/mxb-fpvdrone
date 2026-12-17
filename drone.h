@@ -210,6 +210,8 @@ static void controls(HDC dc,bool track){
         velocity[0]+=nx*push*25.f*dt;velocity[2]+=nz*push*25.f*dt;
         if(d<.9f){eye[0]=q.x+nx*.9f;eye[2]=q.z+nz*.9f;}}
     ground::move(eye,velocity,dt);
+    if(acro::active){float fl=ground::floorFor(eye);acro::onGround=fl>-1e8f&&eye[1]<fl+.3f;
+        if(acro::resting&&acro::onGround&&velocity[1]<0)velocity[1]=0;}   // lying: no bouncing
 }
 // Per frame, from the SwapBuffers hook.
 static void frame(HDC dc){

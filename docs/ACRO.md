@@ -1,6 +1,6 @@
 # Acro and Angle flight
 
-State: version 0.6.7. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
+State: version 0.6.8. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
 
 ## Flight modes (free flight only)
 
@@ -38,7 +38,8 @@ Switch: hold **Select** for 0.6 s (a short press still toggles first / third per
 - Rates: `rate * (x * (1 - expo) + x^3 * expo)`; defaults 670 deg/s roll / pitch, 450 deg/s yaw, expo 0.35. Actual rates follow with 30 ms lag.
 - Thrust only along the body's up axis: `thrust/weight * g * throttle^1.5` (hover at throttle `(1/TWR)^(2/3)`, 0.34 at TWR 5), spool lag 35 ms. Gravity, drag `0.026 * air drag * |v| v + 0.08 v`.
 - The FPV camera is pitched up by "Camera uptilt" (25 deg): flying fast with the nose down, the view stays level.
-- Ground and riders: the same floor collision and 1.6 m rider bubble as in free flight.
+- Ground and riders: the same floor collision and 1.6 m rider bubble as in free flight. On the floor the quad skids to a stop (friction).
+- Crash / landing (0.6.8): touching the floor tilted more than 60 deg, upside down, or with the throttle under 85 % of hover, the quad lies still: motors idle, it turns itself upright (heading kept) and stays standing. Throttle above 105 % of hover takes off again. Before, it kept sliding and tumbling on the ground.
 - The sound takes the real thrust from here.
 
 ## Settings (F8 -> Acro / Angle)

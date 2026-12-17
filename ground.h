@@ -62,6 +62,12 @@ static void constrain(float* pos,float* vel){
     pos[2]=std::clamp(pos[2],oz+.1f,oz+depth-.1f);
     soft(pos,vel,floorAt(pos[0],pos[2]));
 }
+// The floor height constrain() holds the drone above (for ground contact).
+static float floorFor(const float* pos){
+    float y=floorAt(pos[0],pos[2]);
+    if(heights.empty()&&y>-1e8f)y+=.2f;
+    return y;
+}
 static void move(float* pos,float* vel,float dt){
     int steps=std::max(1,int(ceilf(dt*std::max(fabsf(vel[0]),fabsf(vel[2]))/.075f)));
     stepDt=dt/steps;
