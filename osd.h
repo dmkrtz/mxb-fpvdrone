@@ -260,8 +260,8 @@ static void draw(const GLint* vp){
           col(OR,OG,OB,.4f);for(int i=-2;i<=2;i++)if(i){thick(sx0+i*bw/5,my-3*u,sx0+i*bw/5,my+3*u,1.2f*u);thick(sx0-3*u,my+i*bh/5,sx0+3*u,my+i*bh/5,1.2f*u);}
           float px=sx0+sx*bw*.46f,py=my-sy*bh*.46f;col(OR,OG,OB,1);ring(px,py,6*u,2.6f*u,14);col(1,1,1,.95f);ring(px,py,2*u,2*u,8);};
       stick(cx-56*u,acro::stk[0],acro::stk[1]);stick(cx+56*u,acro::stk[2],acro::stk[3]);
-      float t=AC?std::clamp(acro::throttle,0.f,1.f):0,ty0=my-bh/2,ty1=my+bh/2;col(1,1,1,.18f);quad(cx-2.5f*u,ty0,cx+2.5f*u,ty0,cx+2.5f*u,ty1,cx-2.5f*u,ty1);
-      col(OR,OG,OB,1);quad(cx-2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1,cx-2.5f*u,ty1);}}
+      if(AC){float t=std::clamp(acro::throttle,0.f,1.f),ty0=my-bh/2,ty1=my+bh/2;col(1,1,1,.18f);quad(cx-2.5f*u,ty0,cx+2.5f*u,ty0,cx+2.5f*u,ty1,cx-2.5f*u,ty1);
+      col(OR,OG,OB,1);quad(cx-2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1,cx-2.5f*u,ty1);}}   // throttle only in acro}
     // value cells: icon + label, value + unit, a small gauge under it
     {const float* v=drone::velocity;wchar_t a[32];
      float agl=drone::agl,vs=v[1],hs=hypotf(v[0],v[2]),dist=hypotf(drone::eye[0]-home[0],drone::eye[2]-home[2]);
@@ -271,11 +271,7 @@ static void draw(const GLint* vp){
         float vw=width(val,36*u),uw=unit&&*unit?width(unit,19*u)+6*u:0,vx=x+cw/2-(vw+uw)/2;
         float r=1,g=warn?.3f:1,b=warn?.25f:1;
         textV(val,vx,P0+56*u,36*u,r,g,b);if(uw)textV(unit,vx+vw+6*u,P0+60*u,19*u,r,g,b,.85f);
-        float bx0=x+18*u,bx1=x+cw-18*u,by=P0+80*u;col(1,1,1,.16f);quad(bx0,by,bx1,by,bx1,by+4*u,bx0,by+4*u);
-        if(orange)col(OR,OG,OB,1);else col(1,1,1,.85f);
-        if(centred){float m=(bx0+bx1)/2,e=m+std::clamp(fill,-1.f,1.f)*(bx1-bx0)/2;quad(std::min(m,e),by,std::max(m,e),by,std::max(m,e),by+4*u,std::min(m,e),by+4*u);
-            col(1,1,1,.5f);quad(m-1*u,by-2*u,m+1*u,by-2*u,m+1*u,by+6*u,m-1*u,by+6*u);}
-        else{float e=bx0+std::clamp(fill,0.f,1.f)*(bx1-bx0);quad(bx0,by,e,by,e,by+4*u,bx0,by+4*u);}};
+        (void)fill;(void)centred;(void)orange;};   // (the small gauges under the values read as stray lines - removed)
      auto sep=[&](float x){col(1,1,1,.14f);thick(x+4*u,P0+16*u,x-4*u,Dy-12*u,1.2f*u);};
      float lx0=L0+10*u,lx1=cx-170*u,lw=(lx1-lx0)/4,x=lx0;
      if(!AC){float fl=ground::floorAt(drone::eye[0],drone::eye[2]);agl=fl>-1e8f?std::max(0.f,drone::eye[1]-fl):-1;}

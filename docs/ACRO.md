@@ -152,3 +152,4 @@ F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experi
 - Values per state: acro as before; follow / watch: ALT, SPD, V.SPD, RIDER (distance) | R.SPD, PITCH, ZOOM, VIEW; free: HOME and HDG instead of the rider cells. Sticks always live; the throttle bar only in acro.
 - Buttons: in free flight A = follow the rider under the crosshair, Y = watch him (aim only). Locked: A = let go, Y = follow <-> watch. Locking switches acro off (it used to stay on behind the follower, so the OSD still said ACRO); letting go restarts acro level.
 - Distance: on locking (and watch -> follow) the current distance and height become the follower's base (offFar up to 6x, offUp), also used for the jump distance, the corner orbit radius, the idle orbit and the crash camera (at least 6 m). B resets it.
+- 0.9.3: the small gauges under the values are gone (they read as stray lines over the control row); the throttle bar between the sticks only in acro.
