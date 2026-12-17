@@ -314,4 +314,18 @@ static void draw(const GLint* vp){
         x+=kw+8*u*k+lw+gap;}}
     glDisable(GL_TEXTURE_2D);
 }
+// F8 "Drone design" open: a framed live preview left of the settings window.
+static void designPreview(const GLint* vp){
+    if(!tune::designPage)return;
+    if(!tex)build();if(!tex)return;
+    float W=float(vp[2]),Hh=float(vp[3]),u=Hh/1080.f,bw=560*u,bh=440*u,x0=W-580*u-bw,y0=Hh*.46f-bh/2;
+    glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+    glDisable(GL_TEXTURE_2D);
+    col(.06f,.08f,.1f,.82f);roundRect(x0,y0,x0+bw,y0+bh,16*u,true);
+    col(1,1,1,.16f);roundRect(x0,y0,x0+bw,y0+bh,16*u,false,1.3f*u);
+    col(OR,OG,OB,1);thick(x0,y0+52*u,x0,y0+16*u,3.5f*u);thick(x0+16*u,y0,x0+52*u,y0,3.5f*u);
+    track=4*u;text(L"PREVIEW",x0+24*u,y0+14*u,20*u,1,1,1,.85f);track=0;
+    model::preview(int(x0+8*u),int(y0+44*u),int(bw-16*u),int(bh-52*u),int(Hh));
+    glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+}
 }
