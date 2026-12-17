@@ -96,3 +96,7 @@ Even with the game's own FOV field set, a FOV wider than the game's shows missin
   - The object's array header was already garbage (count -32100, buffer pointer into the stack), so the grow/memset ran up the stack until its end. The memset destroyed every frame above it; while the exception was dispatched the GS cookie check of a destroyed frame failed -> 0xC0000409 (that is the code Windows shows).
   - mxbmrp3.dlo is on the stack only below the exception record: its vectored exception handler (crash reporter) ran during the dispatch. It is not in the call chain that crashed.
   - Root cause: corrupted memory of a game object (use after free or an overrun by someone) before this moment. A minidump cannot show who corrupted it. Neither our loader nor our core is on the stack.
+
+## Replay camera "Free Roam" (1.1.3, untested at release)
+
+The replay UI is the game dialog `idd_replay`; its Camera dropdown is the item `id_change_camera` (type 9, pull). `replaycam.h` finds the dialog stack, the dialog lookup and `post_event` by the byte patterns MXB-UI uses (sigs.h), finds the entry "Free Roam" in the dropdown (sub+0x4C8 count, +0x4D0 selection 1-based, +0x4E0 text buffer, +0x4F0 offsets) and selects it like a click: sets +0x4D0 / +0x4D4, then post_event(handle, 0x12, index, item). The previous camera is selected again when the drone ends. No MXB-UI needed. Log lines: `replaycam: ...` (camera list, switches, failures).
