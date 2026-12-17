@@ -39,9 +39,13 @@ static std::wstring rider(int id){
     if(H->riderName(id,n,sizeof n)){wchar_t b[128];MultiByteToWideChar(CP_UTF8,0,n,-1,b,128);w+=L" ";w+=b;}
     return w;
 }
+static Hint soundHint(){
+    if(!tune::soundOn)return {L"M",L"Sound OFF",RGB(150,154,160)};
+    return {L"M",L"Sound "+std::to_wstring(int(tune::soundVol*100+.5f))+L" %"};
+}
 static std::vector<Hint> hints(){
     if(chase::mode==0)return {{L"D-PAD",L"Pick rider"},{L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)},{L"Y",L"Follow"},{L"LS",L"Move"},{L"RS",L"Look"},
-                              {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},{L"F6",L"Exit"}};
+                              {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
     std::wstring who=(chase::mode==1?L"Watching ":L"Following ");
     {int pos=0,n=0;auto& F=chase::frame;const race::Rider* me=nullptr;
      for(int i=0;i<F.count;i++)if(F.riders[i].id==chase::id)me=&F.riders[i];
@@ -50,9 +54,9 @@ static std::vector<Hint> hints(){
     who+=rider(chase::id);
     if(chase::mode==2&&chase::debug){wchar_t b[96];swprintf(b,96,L"   Curv %+.0f\u00b0 | Orbit %+.0f/%+.0f\u00b0 | %.1f m | Air %d%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgWant*57.3f,chase::dbgDist,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE");who+=b;}if(chase::mode==2&&chase::debug&&chase::blocked)who+=L" | WALL";
     COLORREF wc=0;{int ms=pingOf(chase::id);if(ms>0){who+=L"  "+std::to_wstring(ms)+L" ms";wc=pingColor(ms);}}
-    if(chase::mode==1)return {{L"D-PAD",who,wc},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},{L"F6",L"Exit"}};
+    if(chase::mode==1)return {{L"D-PAD",who,wc},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
     return {{L"D-PAD",who,wc},{L"A",L"Release"},{L"Y",L"Aim only"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
-            {L"LS",L"Side/Dist"},{L"LT",L"Lower"},{L"RT",L"Higher"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},{L"F6",L"Exit"}};
+            {L"LS",L"Side/Dist"},{L"LT",L"Lower"},{L"RT",L"Higher"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
 }
 static COLORREF glyphColor(const wchar_t* k){
     if(!wcscmp(k,L"A"))return RGB(92,180,40);

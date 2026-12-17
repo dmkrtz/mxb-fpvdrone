@@ -24,7 +24,10 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 | Select | V | First person / third person (a small camera quad flies ahead of the camera) |
 | R3 | 0 | Viewpoints: overview above the track centre, then the saved ones |
 | | 1-4 / Ctrl+1-4 | Fly to / save a viewpoint (kept until the game closes) |
+| | M | Drone sound on / off |
 | | Ctrl+D | Debug line in the HUD and `flw` lines in the log |
+
+Free flight and LOCKED IN have momentum: the drone overshoots a little when it stops or changes direction and leans into its acceleration. It cannot fly through riders (1.6 m bubble around each bike).
 
 While the drone flies, the controller is routed away from the bike. Without window focus the follower keeps tracking and input is ignored.
 

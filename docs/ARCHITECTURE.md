@@ -1,6 +1,6 @@
 # Architecture
 
-State: version 0.6.3, December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-function style GL calls).
+State: version 0.6.5, December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-function style GL calls).
 
 ## Two modules
 

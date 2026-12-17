@@ -11,7 +11,7 @@ static bool enabled,init,hideHud,thirdPerson,wpOn;
 static float fovK=1;static int wpAt;static float wpPos[3],wpHead,wpPitch;
 struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
 static float drawn[6],bodyTilt,camEye[3];   // drawn: drone pose of the image on screen (model.h)
-static float eye[3],heading,pitch,bank,velocity[3],camera[16];
+static float eye[3],heading,pitch,bank,velocity[3],accel[3],camera[16];
 // camera[] is in the game's convention (row 2 = forward). OpenGL looks down -z:
 // glView = camera with row 2 negated - for unprojecting the depth buffer and for
 // drawing our own things (shadow) into the game's 3D view.
@@ -54,7 +54,7 @@ static void toggle(bool on){
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
     if(!on){spatial::restore();H->camera->override_=false;}
     else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
-    chase::reset();enabled=on;if(tune::uiSwitch())tune::hideUi(on);else replayUi(on);init=false;bank=0;memset(velocity,0,sizeof velocity);
+    chase::reset();enabled=on;if(tune::uiSwitch())tune::hideUi(on);else replayUi(on);init=false;bank=0;memset(velocity,0,sizeof velocity);memset(accel,0,sizeof accel);
     fx::note("drone on=%d suppressed=%d\n",int(on),polls);
 }
 static void shutdown(){
@@ -93,6 +93,8 @@ static void controls(HDC dc,bool track){
     {static bool heldSpace;bool sp=kb&&down('H');if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
     // Select / V: first person <-> third person (camera behind a small drone model).
     {static bool held;bool b=(state.Gamepad.wButtons&XINPUT_GAMEPAD_BACK)||(kb&&down('V'));if(b&&!held){thirdPerson=!thirdPerson;fx::note("view: %s person\n",thirdPerson?"third":"first");}held=b;}
+    // M: drone sound on / off (Ctrl+M is left alone - other plugins use it)
+    {static bool held;bool b=kb&&down('M')&&!down(VK_CONTROL);if(b&&!held)tune::toggleSound();held=b;}
     // Ctrl+D: debug values in the HUD and the follow log.
     {static bool held;bool b=kb&&down(VK_CONTROL)&&down('D');if(b&&!held)chase::debug=!chase::debug;held=b;}
     const auto& g=state.Gamepad;
@@ -129,14 +131,20 @@ static void controls(HDC dc,bool track){
         (g.wButtons&XINPUT_GAMEPAD_Y)||(kb&&down('F')),
         (g.wButtons&XINPUT_GAMEPAD_X)||(kb&&down('C')),
         (g.wButtons&XINPUT_GAMEPAD_B)||(kb&&down('R')),
-        strafe,forward,climb,dt,camera,lens,eye,velocity,heading,pitch,bank))return;
+        strafe,forward,climb,dt,camera,lens,eye,velocity,heading,pitch,bank)){memset(accel,0,sizeof accel);return;}   // follower flies itself
     float tilt=axis(g.sThumbRY)+(!kb?0:down(VK_UP)-down(VK_DOWN));
     float roll=bool(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)-bool(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER);
     if(chase::mode)turn=tilt=0;
-    heading+=dt*turn*1.65f;
-    pitch=std::clamp(pitch+dt*tilt*1.25f,-1.43f,1.43f);
+    // Turning has a little inertia (rates ramp in ~0.1 s), like a real quad's yaw.
+    static float yawRate,tiltRate;
+    yawRate+=(turn*1.65f-yawRate)*(1-expf(-dt*10.f));tiltRate+=(tilt*1.25f-tiltRate)*(1-expf(-dt*12.f));
+    heading+=dt*yawRate;
+    pitch=std::clamp(pitch+dt*tiltRate,-1.43f,1.43f);
     float blend=1-expf(-dt*5.f);
-    bank+=blend*(.65f*roll-.21f*strafe-.09f*turn-bank);
+    // The frame leans into its real acceleration (thrust tilts the quad): sideways
+    // acceleration rolls it, so stopping a strafe swings it back past level.
+    float aLat=accel[0]*cosf(heading)-accel[2]*sinf(heading);
+    bank+=blend*(.65f*roll-.09f*turn-std::clamp(atanf(aLat/9.81f)*.55f,-.38f,.38f)-bank);
     float speed=(g.wButtons&XINPUT_GAMEPAD_LEFT_THUMB)||(kb&&down(VK_SHIFT))?tune::g("boost"):tune::g("manual");
     float target[]={speed*(sinf(heading)*forward+cosf(heading)*strafe),speed*.66f*climb,
                     speed*(cosf(heading)*forward-sinf(heading)*strafe)};
@@ -144,7 +152,22 @@ static void controls(HDC dc,bool track){
         float sp=std::min(tune::g("boost"),D*1.1f);   // slows down as it arrives
         if(D>.05f){target[0]=dx/D*sp;target[1]=dy/D*sp;target[2]=dz/D*sp;}else target[0]=target[1]=target[2]=0;
         if(chase::mode==0){float k=1-expf(-1.8f*dt);heading+=chase::wrap(wpHead-heading)*k;pitch+=(wpPitch-pitch)*k;}}
-    for(int i=0;i<3;i++)velocity[i]+=blend*(target[i]-velocity[i]);
+    // Momentum: speed follows the sticks as a damped spring (damping 0.62), so a
+    // stop or a change of direction overshoots by ~7 % and settles, instead of
+    // the old exponential that crept to a dead stop. Viewpoint flights stay calm.
+    {const float w=wpOn?3.5f:5.5f,z=wpOn?1.f:.62f;
+     int n=std::max(1,int(ceilf(dt/.01f)));float h=dt/n;
+     for(int k=0;k<n;k++)for(int i=0;i<3;i++){accel[i]+=(w*w*(target[i]-velocity[i])-2*z*w*accel[i])*h;velocity[i]+=accel[i]*h;}}
+    // Riders are solid: the drone is pushed out of a 1.6 m bubble around each bike
+    // (it flew straight through riders and bikes before).
+    for(int i=0;i<chase::frame.count;i++){auto& r=chase::frame.riders[i];if(!chase::valid(r))continue;
+        auto q=chase::point(r);float dx=eye[0]-q.x,dz=eye[2]-q.z,dy=eye[1]-q.y,d=hypotf(dx,dz);
+        if(d>=1.6f||dy<-1.4f||dy>1.1f)continue;
+        if(d<.05f){dx=sinf(heading);dz=cosf(heading);d=1;}
+        float push=(1.6f-d)/1.6f,nx=dx/d,nz=dz/d;
+        float vin=velocity[0]*nx+velocity[2]*nz;if(vin<0){velocity[0]-=vin*nx*.9f;velocity[2]-=vin*nz*.9f;}   // no closing speed
+        velocity[0]+=nx*push*25.f*dt;velocity[2]+=nz*push*25.f*dt;
+        if(d<.9f){eye[0]=q.x+nx*.9f;eye[2]=q.z+nz*.9f;}}
     ground::move(eye,velocity,dt);
 }
 // Per frame, from the SwapBuffers hook.
@@ -181,8 +204,8 @@ static void frame(HDC dc){
         init=true;fx::note("drone start at game camera %.1f %.1f %.1f\n",eye[0],eye[1],eye[2]);
     }
     // Never hand the game a broken camera.
-    for(int i=0;i<3;i++)if(!std::isfinite(eye[i])||!std::isfinite(velocity[i])){
-        fx::note("drone state invalid, reset to game camera\n");init=false;memset(velocity,0,sizeof velocity);chase::reset();return;}
+    for(int i=0;i<3;i++)if(!std::isfinite(eye[i])||!std::isfinite(velocity[i])||!std::isfinite(accel[i])){
+        fx::note("drone state invalid, reset to game camera\n");init=false;memset(velocity,0,sizeof velocity);memset(accel,0,sizeof accel);chase::reset();return;}
     if(!std::isfinite(heading))heading=0;if(!std::isfinite(pitch))pitch=0;if(!std::isfinite(bank))bank=0;
     ground::constrain(eye,velocity);
     float c=cosf(heading),s=sinf(heading),cp=cosf(pitch),sp=sinf(pitch);

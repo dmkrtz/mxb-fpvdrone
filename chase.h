@@ -155,6 +155,7 @@ static float bearing,accel;
 static double delayNow=.1;
 static float crashT,jumpAhead,tilt,yawSpeed;   // seconds left of the fly-past after a sudden stop
 static ULONGLONG stamp;
+static bool springInit=true;   // camera spring starts from the drone's own view
 static void reset(){
     mode=0;heldA=heldY=true;speed={};stamp=0;accel=0;
 }
@@ -220,7 +221,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         speed={};accel=0;bearing=heading;mode=1;aim=point(r);baseY=lookY=aim.y;
         fx::note("chase locked id=%d progress=%.4f length=%.1f\n",id,r.progress,total);
     }
-    if(!mode)return false;
+    if(!mode){springInit=true;return false;}
     if(follow){mode=mode==1?2:1;fx::note("chase mode=%d\n",mode);}
     const race::Rider* rider=nullptr;
     for(int i=0;i<frame.count;i++)if(frame.riders[i].id==id&&valid(frame.riders[i]))rider=&frame.riders[i];
@@ -526,12 +527,12 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // so the camera looks into the corner and the rider sits on the far side.
     if(mode==2&&speed.flat().len()>2.f){float of=std::clamp(fabsf(orbitA)/std::max(.2f,tune::g("orbit")*.01745f),0.f,1.f);
         look=look+speed.flat().unit()*((.25f+.4f*std::clamp(speed.flat().len()/25.f,0.f,1.f))*of);}                  // bike + 1.1 m (point() is 1 m up)
-    {static V ls;static bool have;static float pan,lastSw;
-     if(switchT>lastSw+1.f)pan=1.6f;lastSw=switchT;           // rider switch: a soft pan over ~1.5 s instead of snapping
-     if(pan>0)pan-=dt;
-     if(!have||(pan<=0&&(look-ls).len()>8))ls=look;have=true;
-     float tau=pan>0?std::max(tune::g("lookresp"),.45f*std::min(pan,1.f)+.05f):tune::g("lookresp");
-     ls=ls+(look-ls)*(1-expf(-dt/tau));look=ls;}   // 0.06 s gimbal-like smoothing against network jitter
+    static float pan,lastSw;
+    if(switchT>lastSw+1.f)pan=1.f;lastSw=switchT;              // rider switch: the camera spring below turns slowly
+    {static V ls;static bool have;
+     if(!have||(look-ls).len()>8)ls=look;have=true;          // a new rider: the spring does the turn
+     float tau=tune::g("lookresp");
+     ls=ls+(look-ls)*(1-expf(-dt/tau));look=ls;}   // gimbal-like smoothing against network jitter
     V d=look-V{eye[0],eye[1],eye[2]};
     // No delay, no cap: the camera points straight at the bike every frame
     // (the aim point itself is already smoothed); never steeper than -25 deg.
@@ -540,8 +541,27 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // him (landing, downhill), the limit gives way so that he is never lower than
     // 55 % of the way from the centre to the bottom edge.
     {float half=proj&&proj[5]>.1f?atanf(1/proj[5]):.6f;wantPitch=std::min(wantPitch,rawPitch+half*.55f);}
-    yawSpeed=dt>0?wrap(wantYaw-heading)/dt:0;
-    heading=wantYaw;pitch=wantPitch;
+    // Camera rotation on a critically damped spring: its turn rate never jumps, so
+    // orbiting a locked rider, the rider's network steps and a switch to another
+    // rider all turn the view smoothly. Locked: "Lock smoothing"; follower: the
+    // short "Look response"; after a switch it starts slow (0.6 s) and tightens
+    // again over about a second. Taking over from free flight starts from the
+    // drone's own view.
+    {static float hS,pS,hV,pV;
+     if(springInit){hS=heading;pS=pitch;hV=pV=0;springInit=false;}
+     if(pan>0)pan=std::max(0.f,pan-dt*.8f);
+     float base=mode==1?tune::g("locksmooth"):std::max(.04f,tune::g("lookresp"));
+     float tau=base+(std::max(base,.6f)-base)*pan*pan*(3-2*pan);
+     float w=2/tau,k=std::min(dt,.05f);
+     float eh=wrap(wantYaw-hS),ep=wantPitch-pS;
+     hV+=(w*w*eh-2*w*hV)*k;pV+=(w*w*ep-2*w*pV)*k;
+     hS=wrap(hS+hV*k);pS+=pV*k;
+     // the rider must never leave the picture: hard limits as before
+     {float half=proj&&proj[5]>.1f?atanf(1/proj[5]):.6f;float lim=half*.9f;
+      float off=wrap(wantYaw-hS);if(fabsf(off)>lim){hS=wrap(wantYaw-copysignf(lim,off));hV*=.5f;}
+      if(pS<wantPitch-half*.8f)pS=wantPitch-half*.8f;if(pS>wantPitch+half*.8f)pS=wantPitch+half*.8f;}
+     yawSpeed=hV;
+     heading=hS;pitch=pS;}
     return mode==2;
 }
 }

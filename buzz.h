@@ -49,7 +49,7 @@ static void tables(){
 static inline float look(const float* t,float p){float x=p*TAB;int i=int(x);float f=x-i;return t[i]+(t[i+1]-t[i])*f;}
 struct Svf{float lo=0,bp=0;inline float run(float in,float f,float q){lo+=f*bp;float hi=in-lo-q*bp;bp+=f*hi;return bp;}};
 struct Synth{
-    float rot[4]{},phase[4]{},whine[4]{},wob[4]{},wobT[4]{},amp[4]{1,1,1,1},ampT[4]{1,1,1,1};
+    float rot[4]{},phase[4]{},whine[4]{},wob[4]{},wobT[4]{},jit[4]{},jit2[4]{},amp[4]{1,1,1,1},ampT[4]{1,1,1,1};
     float wash=0,air=0,level=0,dist=0,width=0;
     float rumble1=0,rumble2=0,ramS=0,ramT=0,lpL=0,lpR=0,lpL2=0,lpR2=0,windLo=0;
     Svf aero,wind;int tick=0;
@@ -73,11 +73,14 @@ struct Synth{
             for(int m=0;m<4;m++){
                 rot[m]+=(tgt[m]-rot[m])*(tgt[m]>rot[m]?kUp:kDn);
                 wob[m]+=(wobT[m]-wob[m])*.004f;amp[m]+=(ampT[m]-amp[m])*.0005f;
-                float f=rot[m]*(1+wash*.07f*wob[m]+.004f*wob[m]);
+                // flight controller corrections: every motor hunts on its own by ~1 %
+                // a few times a second - a hovering quad never holds one steady tone
+                jit[m]+=(wobT[m]-jit[m])*.0012f;jit2[m]+=(jit[m]-jit2[m])*.0012f;
+                float f=rot[m]*(1+wash*.07f*wob[m]+.003f*wob[m]+.03f*jit2[m]);
                 float ld=std::clamp((f-80.f)/340.f,0.f,1.f);load+=ld*.25f;
                 phase[m]+=f*dt;phase[m]-=floorf(phase[m]);
                 float s=look(soft,phase[m])+(look(hard,phase[m])-look(soft,phase[m]))*ld;
-                s*=(.3f+.7f*powf(ld,.8f))*amp[m];
+                s*=(.12f+.88f*powf(ld,.9f))*amp[m];   // idle (throttle cut) stays in the background
                 float p=pan[m]*.35f*width;l+=s*(1-p);r+=s*(1+p);
             }
             float bpf=look(sine,phase[0]*3-floorf(phase[0]*3));
@@ -234,7 +237,7 @@ static void update(){
     if(acc[1]<-9.81f*.7f)T*=.4f;   // dropping: pilot is off the throttle (airmode idle)
     // Rotation: hover ~13 800 rpm (230 Hz), thrust ~ rpm^2, idle ~5 400 rpm, max ~33 600 rpm
     float rot=std::clamp(210.f*sqrtf(std::max(T,0.f)),80.f,420.f);
-    static const float detune[4]={1.f,1.011f,.993f,1.006f},sx[4]={-1,1,-1,1},spin[4]={1,-1,-1,1};
+    static const float detune[4]={1.f,1.004f,.997f,1.002f},sx[4]={-1,1,-1,1},spin[4]={1,-1,-1,1};
     float y=std::clamp(yawRate/3.f,-1.f,1.f)*.06f,r=std::clamp(rollRate/2.f,-1.f,1.f)*.05f;
     Ctl c;
     for(int m=0;m<4;m++)c.rot[m]=std::clamp(rot*detune[m]*(1+y*spin[m]+r*sx[m]),70.f,440.f);
