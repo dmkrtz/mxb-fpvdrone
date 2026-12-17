@@ -11,6 +11,8 @@ param([switch]$New,[string]$Sign,[switch]$Export)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Security
 $dir=Join-Path $env:LOCALAPPDATA 'mxb-fpvdrone';$path=Join-Path $dir 'update-key.bin'
+# The Claude app (MSIX) redirects AppData writes of the sessions it starts into its package folder: look there too.
+if(!(Test-Path $path)){$alt=Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter 'Claude_*' -ErrorAction SilentlyContinue|ForEach-Object{Join-Path $_.FullName 'LocalCache\Local\mxb-fpvdrone\update-key.bin'}|Where-Object{Test-Path $_}|Select-Object -First 1;if($alt){$path=$alt}}
 function RawBlob {
   if($env:FPV_UPDATE_KEY){return [Convert]::FromBase64String($env:FPV_UPDATE_KEY.Trim())}
   if(!(Test-Path $path)){throw "No key: run ./tools/UpdateKey.ps1 -New"}
