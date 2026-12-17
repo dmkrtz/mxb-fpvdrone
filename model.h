@@ -87,6 +87,29 @@ static void draw(){
     glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);
     parts();
 }
+// A small orange cross lying on the ground where the camera looks (the "land here"
+// target; while landing it marks the spot and pulses). Grows with distance a little so
+// it stays readable; depth-tested against the game, lifted 4 cm.
+static void aimCross(){
+    if(!drone::enabled||chase::mode||drone::hideHud)return;
+    auto& f=*H->frame3d;if(!f.haveProj)return;
+    const float* p=drone::landing?drone::landPos:drone::aimOk?drone::aimPos:nullptr;if(!p)return;
+    float dist=sqrtf((p[0]-drone::camEye[0])*(p[0]-drone::camEye[0])+(p[1]-drone::camEye[1])*(p[1]-drone::camEye[1])+(p[2]-drone::camEye[2])*(p[2]-drone::camEye[2]));
+    float puls=drone::landing?1+.25f*sinf(GetTickCount64()*.012f):1.f;
+    float L=std::clamp(.25f+dist*.018f,.3f,3.5f)*puls,W=L*.22f,y=p[1]+.04f;
+    float h=drone::heading,c=cosf(h),s=sinf(h),ax[2]={c,-s},az[2]={s,c};   // arms along and across the view
+    glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);
+    glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glDisable(GL_CULL_FACE);
+    glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(-2,-2);
+    auto bar=[&](const float* a,const float* b,float len,float wid,float r,float g,float bl,float al){
+        glColor4f(r,g,bl,al);glBegin(GL_QUADS);
+        glVertex3f(p[0]-a[0]*len-b[0]*wid,y,p[2]-a[1]*len-b[1]*wid);glVertex3f(p[0]+a[0]*len-b[0]*wid,y,p[2]+a[1]*len-b[1]*wid);
+        glVertex3f(p[0]+a[0]*len+b[0]*wid,y,p[2]+a[1]*len+b[1]*wid);glVertex3f(p[0]-a[0]*len+b[0]*wid,y,p[2]-a[1]*len+b[1]*wid);glEnd();};
+    float o=W*.45f;   // dark outline, then the orange cross
+    bar(ax,az,L+o,W/2+o,0,0,0,.55f);bar(az,ax,L+o,W/2+o,0,0,0,.55f);
+    bar(ax,az,L,W/2,1,.45f,.05f,.95f);bar(az,ax,L,W/2,1,.45f,.05f,.95f);
+    glDisable(GL_POLYGON_OFFSET_FILL);glDepthMask(GL_TRUE);
+}
 // The quad itself (O, U, S, light set by the caller).
 static void parts(){
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
