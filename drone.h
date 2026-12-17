@@ -236,7 +236,7 @@ static void controls(HDC dc,bool track){
     if(acro::active){
         {static ULONGLONG nb;static float bc[3],bext;static bool hb;static float lostT;
          if(GetTickCount64()>nb){nb=GetTickCount64()+1000;hb=chase::center(bc,bext);}
-         if(hb){float out=std::max(fabsf(eye[0]-bc[0]),fabsf(eye[2]-bc[2]))-bext;
+         if(hb){float out=std::max(fabsf(eye[0]-bc[0]),fabsf(eye[2]-bc[2]))-bext-40.f;   // 40 m grace: pits, paddock, run-offs
             out=std::max(out,eye[1]-(bc[1]+250.f));
             signal=std::clamp(1-out/std::max(10.f,tune::g("range")),0.f,1.f);}else signal=1;
          crt=signal<.4f?(.4f-signal)/.4f*.7f:0;
