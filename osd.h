@@ -256,7 +256,7 @@ static void draw(const GLint* vp){
     }
     // ---- status under the reticle, mode tip ----
     if(AC){bool weak=drone::signal<.4f&&(GetTickCount64()/400)%2==0;
-     const wchar_t* st=!acro::armed?L"MOTORS OFF  -  THROTTLE UP TO ARM":drone::signal<.4f?(weak?L"SIGNAL LOW  -  TURN BACK":L""):acro::leveling?L"HOVER":tune::altHold?L"ALT HOLD":nullptr;
+     const wchar_t* st=!acro::armed?L"MOTORS OFF  -  THROTTLE UP TO ARM":drone::signal<.4f?(weak?L"SIGNAL LOW  -  TURN BACK":L""):drone::landing?L"LANDING":acro::leveling?L"HOVER":tune::altHold?L"ALT HOLD":nullptr;
      if(st&&*st){bool red=!acro::armed||drone::signal<.4f;track=2*u;float w=width(st,26*u);text(st,cx-w/2,drone::thirdPerson?cy-190*u:cy+128*u,26*u,red?1:OR,red?.3f:OG,red?.25f:OB);track=0;}
      static int lm=-1;static ULONGLONG until;ULONGLONG now=GetTickCount64();
      if(lm!=tune::fmode)until=now+8000;lm=tune::fmode;
@@ -335,23 +335,24 @@ static void draw(const GLint* vp){
     // HORIZON / TRAINER, FOLLOW, WATCH, FREE); beside it the other flight modes greyed,
     // or the followed rider ----
     auto hl=hud::hints();   // (also fills hud::whoText)
-    {static const wchar_t* m[]={L"",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER"};int cur=std::clamp(tune::fmode,1,4);
-     const wchar_t* st=AC?m[cur]:chase::mode==2?L"FOLLOW":chase::mode==1?L"WATCH":L"FREE";
+    {static const wchar_t* m[]={L"FREE",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER",L"CUSTOM"};
+     const int nm=tune::haveCustom?6:5,cur=std::clamp(tune::modeSlot(),0,nm-1);const bool ML=chase::mode==0;   // ML: the mode list (LB / RB)
+     const wchar_t* st=ML?m[cur]:chase::mode==2?L"FOLLOW":L"WATCH";
      // switching (LB / RB in acro, or a new state) animates: the pill eases to the new
      // width, the old name slides out and the new one in, the outline flashes
      static std::wstring lastSt;static const wchar_t* oldSt=L"";static int dir=1;static ULONGLONG chT;static float pw=0;
-     static int lastCur=0;ULONGLONG now=GetTickCount64();
+     static int lastCur=-1;ULONGLONG now=GetTickCount64();
      if(lastSt!=st){if(!lastSt.empty()){static std::wstring keep;keep=lastSt;oldSt=keep.c_str();chT=now;
-            dir=(AC&&lastCur&&((cur-lastCur+4)%4==3))?-1:1;}lastSt=st;}
-     lastCur=AC?cur:0;
+            dir=(ML&&lastCur>=0&&((cur-lastCur+nm)%nm==nm-1))?-1:1;}lastSt=st;}
+     lastCur=ML?cur:-1;
      float an=std::clamp((now-chT)/260.f,0.f,1.f),ease=1-powf(1-an,3);
      float h=46*u,fs=28*u,tw=width(st,fs),wT=tw+h*1.3f,px=58*u,py=P0-h-16*u;
      {static ULONGLONG lt;float fdt=lt?std::min(.1f,(now-lt)*.001f):1.f;lt=now;pw=pw<=0?wT:pw+(wT-pw)*(1-expf(-14*fdt));}
      float w=pw;
      float ox=px+w+20*u,os=17*u,ow=0;
-     std::wstring side=AC?L"":chase::mode?hud::whoText:L"";
-     auto other=[&](int j){return (cur-1+j)%4+1;};   // the next modes in RB order
-     if(AC){for(int j=1;j<4;j++)ow+=width(m[other(j)],os)+30*u;}else if(!side.empty())ow=width(side.c_str(),os+2*u)+30*u;
+     std::wstring side=ML?L"":hud::whoText;
+     auto other=[&](int j){return (cur+j)%nm;};   // the next modes in RB order
+     if(ML){for(int j=1;j<nm;j++)ow+=width(m[other(j)],os)+30*u;}else if(!side.empty())ow=width(side.c_str(),os+2*u)+30*u;
      // the strip starts at the pill's round end (its left edge follows the arc): no
      // double layer showing through the pill
      if(ow>0){col(.06f,.08f,.1f,panelA-.08f);float ccx=px+w-h/2,ccy=py+h/2,rr=h/2,y0=py+7*u,y1=py+h-7*u,xr0=ox+ow+6*u,xr1=ox+ow-4*u;
@@ -366,7 +367,7 @@ static void draw(const GLint* vp){
       if(an<1&&*oldSt)textC(oldSt,px+w/2-sl*ease,py+h/2,fs,1,1,1,1-ease);
       textC(st,px+w/2+sl*(1-ease),py+h/2,fs,1,1,1,an<1?ease:1.f);
       glDisable(GL_SCISSOR_TEST);}
-     if(AC){float xx=ox+6*u;for(int j=1;j<4;j++){int i=other(j);textV(m[i],xx,py+h/2,os,1,1,1,(j==1?.7f:.45f)*(.4f+.6f*ease),false);xx+=width(m[i],os)+30*u;}}
+     if(ML){float xx=ox+6*u;for(int j=1;j<nm;j++){int i=other(j);textV(m[i],xx,py+h/2,os,1,1,1,(j==1?.7f:.45f)*(.4f+.6f*ease),false);xx+=width(m[i],os)+30*u;}}
      else if(!side.empty()){COLORREF c=hud::whoCol;float r=c?GetRValue(c)/255.f:1,g=c?GetGValue(c)/255.f:1,b=c?GetBValue(c)/255.f:1;
         textV(side.c_str(),ox+6*u,py+h/2,os+2*u,r,g,b,.95f,false);}}
     // ---- control help: the lower row of the panel ----

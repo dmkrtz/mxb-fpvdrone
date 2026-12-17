@@ -12,7 +12,7 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 | | H / Space | Hide / show the drone OSD |
 | LS / RS | W A S D / arrows | Move / look |
 | LT / RT | Q / E | Down / up |
-| LB / RB (acro) | Z / X | Tap: previous / next flight mode (ACRO, ANGLE, HORIZON, TRAINER); both: hover / level out |
+| LB / RB | Z / X | Tap: previous / next flight mode (FREE, ACRO, ANGLE, HORIZON, TRAINER, CUSTOM = your own F8 set-up); both (acro): hover / level out |
 | L3 | Shift | Boost |
 | A | L | Follow the rider under the crosshair / release |
 | Y | F | Watch him (aim only, the drone stays) / switch follow <-> watch |
@@ -22,7 +22,7 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 | B | R | Follower: reset offset |
 | LS, LT/RT (follower) | | Side and distance / lower and higher (also while the rider stands: orbit him by hand) |
 | Select | V | First person / third person (a small camera quad flies ahead of the camera) |
-| Select hold | T | Flight mode: Cinematic / Acro / Angle (see docs/ACRO.md) |
+| Select hold | T | Land here: flies to the ground the camera looks at and sets down (acro: lands, motors idle) |
 | R3 | 0 | Viewpoints: overview above the track centre, then the saved ones |
 | | 1-4 / Ctrl+1-4 | Fly to / save a viewpoint (kept until the game closes) |
 | | M | Drone sound on / off |
