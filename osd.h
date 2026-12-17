@@ -261,7 +261,7 @@ static void draw(const GLint* vp){
           float px=sx0+sx*bw*.46f,py=my-sy*bh*.46f;col(OR,OG,OB,1);ring(px,py,6*u,2.6f*u,14);col(1,1,1,.95f);ring(px,py,2*u,2*u,8);};
       stick(cx-56*u,acro::stk[0],acro::stk[1]);stick(cx+56*u,acro::stk[2],acro::stk[3]);
       if(AC){float t=std::clamp(acro::throttle,0.f,1.f),ty0=my-bh/2,ty1=my+bh/2;col(1,1,1,.18f);quad(cx-2.5f*u,ty0,cx+2.5f*u,ty0,cx+2.5f*u,ty1,cx-2.5f*u,ty1);
-      col(OR,OG,OB,1);quad(cx-2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1,cx-2.5f*u,ty1);}}   // throttle only in acro}
+      col(OR,OG,OB,1);quad(cx-2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1,cx-2.5f*u,ty1);}}}   // throttle only in acro
     // value cells: icon + label, value + unit, a small gauge under it
     {const float* v=drone::velocity;wchar_t a[32];
      float agl=drone::agl,vs=v[1],hs=hypotf(v[0],v[2]),dist=hypotf(drone::eye[0]-home[0],drone::eye[2]-home[2]);
