@@ -206,7 +206,7 @@ static void draw(const GLint* vp){
      text(L"SIGNAL",x0+112*u,34*u,15*u,1,1,1,.75f,false);
      wchar_t t[16];swprintf(t,16,L"%.0f%%",sg*100);text(t,x0+112*u,48*u,26*u,r,g,b);}
     // ---- centre reticle + horizon ----
-    if(!drone::thirdPerson){
+    if(!drone::thirdPerson&&!chase::mode){   // follow / watch aim by themselves: no crosshair
         {float s2=15*u,g=4*u,w=1.8f*u;col(1,1,1,.9f);
          thick(cx-s2,cy,cx-g,cy,w);thick(cx+g,cy,cx+s2,cy,w);thick(cx,cy-s2,cx,cy-g,w);thick(cx,cy+g,cx,cy+s2,w);}
         auto& F=*H->frame3d;float x[3],y[3],z[3];acro::camera(x,y,z);float fl=hypotf(z[0],z[2]);
@@ -312,7 +312,11 @@ static void draw(const GLint* vp){
      float ox=px+w+20*u,os=17*u,ow=0;
      std::wstring side=AC?L"":chase::mode?hud::whoText:L"";
      if(AC){for(int i=1;i<=4;i++)if(i!=cur)ow+=width(m[i],os)+30*u;}else if(!side.empty())ow=width(side.c_str(),os+2*u)+30*u;
-     if(ow>0){col(.06f,.08f,.1f,panelA-.08f);quad(px+w/2,py+7*u,ox+ow+6*u,py+7*u,ox+ow-4*u,py+h-7*u,px+w/2,py+h-7*u);}
+     // the strip starts at the pill's round end (its left edge follows the arc): no
+     // double layer showing through the pill
+     if(ow>0){col(.06f,.08f,.1f,panelA-.08f);float ccx=px+w-h/2,ccy=py+h/2,rr=h/2,y0=py+7*u,y1=py+h-7*u,xr0=ox+ow+6*u,xr1=ox+ow-4*u;
+        glBegin(GL_TRIANGLE_STRIP);for(int i=0;i<=12;i++){float y=y0+(y1-y0)*i/12,dy=y-ccy,xl=ccx+sqrtf(std::max(0.f,rr*rr-dy*dy));
+            glVertex2f(xl,y);glVertex2f(xr0+(xr1-xr0)*i/12,y);}glEnd();}
      col(.06f,.08f,.1f,panelA+.12f);roundRect(px,py,px+w,py+h,h/2,true);
      col(OR,OG,OB,1);roundRect(px,py,px+w,py+h,h/2,false,2.6f*u);
      thick(px-34*u,py+h-6*u,px-23*u,py+6*u,5*u);thick(px-19*u,py+h-6*u,px-8*u,py+6*u,5*u);
