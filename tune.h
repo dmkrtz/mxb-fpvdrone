@@ -3,7 +3,12 @@
 // Uses Poll() (no callback): the core is hot-reloaded, a callback would pin a stale module.
 #include "mxbui_plugin_api.h"
 #include <string>
+#include <vector>
 #include <cstdio>
+#include <cstring>
+#include <cstdlib>
+#include <cmath>
+#include <algorithm>
 namespace tune {
 struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;const char* fmt;float def[3];bool keep;};   // keep: not part of the presets
 // def: Smooth, Balanced, Aggressive
@@ -117,6 +122,44 @@ static void load(const fs::path& root){
             else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
     if(pilot==5&&!haveCustom&&fmode>0){snapCustom();customOn=true;}   // an existing own set-up becomes CUSTOM
 }
+#include "share.h"
+// Export / import of a page: the code goes to the clipboard and to fpvdrone_export_<page>.txt
+// (next to the settings); import reads the clipboard, else fpvdrone_import.txt.
+static std::string ioMsg,ioPage;
+static void setMsg(std::string m){for(auto&c:m)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';if(m.size()>240)m.resize(240);ioMsg=m;}
+static bool clipPut(const std::string& s){
+    if(!OpenClipboard(nullptr))return false;EmptyClipboard();bool ok=false;
+    if(HGLOBAL h=GlobalAlloc(GMEM_MOVEABLE,s.size()+1)){if(auto p=(char*)GlobalLock(h)){memcpy(p,s.c_str(),s.size()+1);GlobalUnlock(h);
+        if(SetClipboardData(CF_TEXT,h))ok=true;}if(!ok)GlobalFree(h);}
+    CloseClipboard();return ok;}
+static std::string clipGet(){
+    std::string s;if(!OpenClipboard(nullptr))return s;
+    if(HANDLE h=GetClipboardData(CF_TEXT)){if(auto p=(const char*)GlobalLock(h)){size_t n=GlobalSize(h);s.assign(p,strnlen(p,std::min<size_t>(n,20000)));GlobalUnlock(h);}}
+    CloseClipboard();return s;}
+static std::string readFile(const fs::path& f){std::string s;if(auto h=_wfopen(f.c_str(),L"rb")){char b[512];size_t n;while(s.size()<20000&&(n=fread(b,1,sizeof b,h))>0)s.append(b,n);fclose(h);}return s;}
+static void exportPage(const char* page){
+    std::string code=shareExport(page);bool clip=clipPut(code);
+    fs::path f=file.parent_path()/(std::wstring(L"fpvdrone_export_")+fs::path(page).wstring()+L".txt");bool wrote=false;
+    if(auto h=_wfopen(f.c_str(),L"w")){fputs(code.c_str(),h);fputc('\n',h);fclose(h);wrote=true;}
+    ioPage=page;setMsg(std::string("Exported: ")+(clip?"copied to the clipboard":"clipboard failed")+(wrote?"; saved to fpvdrone_export_"+std::string(page)+".txt in the drone folder.":"; the file could not be written."));}
+static bool importPage(const char* page){
+    std::string t=clipGet();ShareResult r=shareImport(page,t);
+    if(!r.ok&&t.find("FPVD1")==std::string::npos){std::string ft=readFile(file.parent_path()/L"fpvdrone_import.txt");
+        if(ft.find("FPVD1")!=std::string::npos){r=shareImport(page,ft);if(r.ok)r.msg+=" (from fpvdrone_import.txt)";}}
+    ioPage=page;setMsg((r.ok?"Imported: ":"Not imported: ")+r.msg);
+    if(r.ok){const char* cam[]={"follow","jumps","look","free"};for(auto c:cam)if(!strcmp(c,page))preset=3;
+        if(!strcmp(page,"acro"))pilot=5;
+        if(pilot==5&&fmode>0)snapCustom();}
+    return r.ok;}
+// The share block at the end of a page: status line and the two buttons.
+static std::string shareItems(const char* page,bool lead){
+    std::string s=lead?",":"";
+    s+="{\"type\":\"heading\",\"label\":\"Share this page\"}";
+    if(ioPage==page&&!ioMsg.empty())s+=",{\"type\":\"note\",\"text\":\""+ioMsg+"\"}";
+    else s+=",{\"type\":\"note\",\"text\":\"Export copies this page as a short text code (and saves it to a file) that you can send to someone. Import loads such a code from the clipboard; values are checked and limited to the allowed range.\"}";
+    s+=std::string(",{\"type\":\"button\",\"id\":\"exp_")+page+"\",\"label\":\"Export page (copy code)\"}";
+    s+=std::string(",{\"type\":\"button\",\"id\":\"imp_")+page+"\",\"label\":\"Import page (from clipboard)\"}";
+    return s;}
 static std::string json(){
     std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"}};
     for(int i=0;i<6;i++){
@@ -153,13 +196,14 @@ static std::string json(){
             bool mod=p.keep?fabsf(p.v-p.def[1])>1e-4f:preset<3?false:fabsf(p.v-p.def[1])>1e-4f;
             snprintf(b,512,"%s{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
                 first?"":",",p.id,p.label,p.v,p.mn,p.mx,p.st,t,mod?"true":"false");s+=b;first=false;}
+        s+=shareItems(pg[i][0],!first);
         s+="]}";
     }
     {char b[1024];snprintf(b,1024,",{\"id\":\"sound\",\"label\":\"Sound\",\"items\":["
         "{\"type\":\"toggle\",\"id\":\"sound_on\",\"label\":\"Drone sound\",\"value\":%s},"
         "{\"type\":\"number\",\"id\":\"sound_vol\",\"label\":\"Volume\",\"value\":%g,\"min\":0,\"max\":100,\"step\":5,\"text\":\"%.0f %%\",\"slider\":true},"
-        "{\"type\":\"note\",\"text\":\"Four motors with tri-blade 5-inch props, synthesised live. Follows the game's sound volume.\"}]}",
-        soundOn?"true":"false",double(roundf(soundVol*100)),double(soundVol*100));s+=b;}
+        "{\"type\":\"note\",\"text\":\"Four motors with tri-blade 5-inch props, synthesised live. Follows the game's sound volume.\"}",
+        soundOn?"true":"false",double(roundf(soundVol*100)),double(soundVol*100));s+=b;s+=shareItems("sound",true);s+="]}";}
     s+="],\"profiles\":{\"label\":\"Preset\",\"list\":[\"Smooth\",\"Balanced\",\"Aggressive\",\"Custom\"],\"active\":"+std::to_string(preset)+"},";
     s+="\"actions\":[{\"id\":\"reset\",\"label\":\"Reset to preset\"}],\"status\":\"Preset: "+std::string(presetNames[preset])+"\"}";
     return s;
@@ -186,6 +230,9 @@ static void tick(){
             if(!strcmp(id,"thr_in")){thrIn=std::clamp(int(num(e,"\"value\":")),0,2);changed=true;}
             for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh"))pilot=5;changed=true;}}
         else if(strstr(e,"\"type\":\"profile\"")){int k=int(num(e,"\"index\":"));if(k>=0&&k<4){apply(k);changed=true;}}
+        else if(strstr(e,"\"type\":\"press\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
+            if(!strncmp(id,"exp_",4)&&sharePage(id+4)){exportPage(id+4);ui->Publish(handle,json().c_str());}
+            else if(!strncmp(id,"imp_",4)&&sharePage(id+4)){if(importPage(id+4))changed=true;else ui->Publish(handle,json().c_str());}}
         else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
         else if(strstr(e,"\"type\":\"open\"")){ui->Publish(handle,json().c_str());}
         if(strstr(e,"\"type\":\"open\"")||strstr(e,"\"type\":\"page\"")||strstr(e,"\"type\":\"preview\""))
