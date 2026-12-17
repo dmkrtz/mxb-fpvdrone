@@ -95,9 +95,7 @@ static void draw(const GLint* vp){
     const float* v=drone::velocity;wchar_t a[48],b[48];
     float vs=v[1],hs=hypotf(v[0],v[2]),agl=drone::agl;
     float dist=hypotf(drone::eye[0]-home[0],drone::eye[2]-home[2]);
-    // above the control hints while they show (and clear of the game's gear box)
-    static float lift;lift+=((hud::help?1.f:0.f)-lift)*.12f;
-    float y0=Hh-150*u-lift*110*u,xl=46*u;
+    float y0=Hh-195*u,xl=46*u;   // above the control row (and clear of the game's gear box)
     // Mode badge
     {static const wchar_t* m[]={L"",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER"};const wchar_t* s=m[std::clamp(tune::fmode,1,4)];
      float w=width(s,30*u)+28*u;glDisable(GL_TEXTURE_2D);glColor4f(1,1,1,.95f);
@@ -106,7 +104,7 @@ static void draw(const GLint* vp){
      // (text() draws a black shadow first: harmless on the white badge)
      xl+=w+40*u;}
     swprintf(a,48,L"%+.1fm/s",vs);
-    if(agl>=0)swprintf(b,48,agl<10?L"%.1fm":L"%.0fm",agl);else wcscpy(b,L"--");
+    if(agl>=0)swprintf(b,48,agl<10?(drone::aglEst?L"~%.1fm":L"%.1fm"):(drone::aglEst?L"~%.0fm":L"%.0fm"),agl);else wcscpy(b,L"--");
     xl+=item(xl,y0,u,a,L"H",b,agl>=0&&agl<1.f&&vs<-1.f)+50*u;
     swprintf(a,48,L"%.0fkm/h",hs*3.6f);swprintf(b,48,dist<100?L"%.1fm":L"%.0fm",dist);
     item(xl,y0,u,a,L"D",b);
@@ -121,6 +119,34 @@ static void draw(const GLint* vp){
     // status in the middle, like the goggles' warnings
     const wchar_t* st=!acro::armed?L"MOTORS OFF  -  throttle up to arm":acro::leveling?L"HOVER":tune::altHold?L"ALT HOLD":nullptr;
     if(st){float w=width(st,30*u);bool red=!acro::armed;text(st,(W-w)/2,Hh*.64f,30*u,1,red?.3f:1,red?.3f:1);}
+    // Mode tip for 8 s after the start or a mode change
+    {static int lm=-1;static ULONGLONG until;ULONGLONG now=GetTickCount64();
+     if(lm!=tune::fmode)until=now+8000;lm=tune::fmode;
+     static const wchar_t* tip[]={L"",L"ACRO: stick = rotation speed, let go = it keeps its angle. L1+R1 = hover",
+        L"ANGLE: stick = tilt, let go = it levels itself",L"HORIZON: levels itself, full stick flips",
+        L"TRAINER: stick = rotation speed, tilt limited, no flips. L1+R1 = hover"};
+     if(now<until){const wchar_t* t=tip[std::clamp(tune::fmode,1,4)];float a=std::min(1.f,(until-now)/1000.f);
+        text(t,(W-width(t,26*u))/2,Hh*.70f,26*u,1,1,1,a);}}
+    // Control help: always on, in the OSD style - white key badges, italic labels, no panel.
+    {auto list=hud::hints();
+     const float ks=19*u,ls=23*u,gap=30*u,maxW=W*.56f;
+     std::vector<float> wi;for(auto& h:list){float kw=width(h.key,ks)+16*u;wi.push_back(kw+8*u+width(h.label.c_str(),ls));}
+     std::vector<std::pair<size_t,size_t>> rows;size_t st0=0;float w=0;
+     for(size_t i=0;i<list.size();i++){float add=wi[i]+(i>st0?gap:0);if(i>st0&&w+add>maxW){rows.push_back({st0,i});st0=i;w=wi[i];}else w+=add;}
+     if(!list.empty())rows.push_back({st0,list.size()});
+     float ry=Hh-(rows.size()*34.f+18)*u;
+     for(auto& r:rows){
+        float rw=0;for(size_t i=r.first;i<r.second;i++)rw+=wi[i]+(i>r.first?gap:0);
+        float x=(W-rw)/2;
+        for(size_t i=r.first;i<r.second;i++){auto& h=list[i];float kw=width(h.key,ks)+16*u;
+            glDisable(GL_TEXTURE_2D);glColor4f(1,1,1,.92f);
+            glBegin(GL_QUADS);glVertex2f(x+4*u,ry+2*u);glVertex2f(x+kw+4*u,ry+2*u);glVertex2f(x+kw-2*u,ry+28*u);glVertex2f(x-2*u,ry+28*u);glEnd();
+            glEnable(GL_TEXTURE_2D);
+            text(h.key,x+8*u,ry+4*u,ks,.08f,.09f,.11f);
+            COLORREF c=h.col;float cr=c?GetRValue(c)/255.f:1,cg=c?GetGValue(c)/255.f:1,cb=c?GetBValue(c)/255.f:1;
+            text(h.label.c_str(),x+kw+8*u,ry,ls,cr,cg,cb);
+            x+=wi[i]+gap;}
+        ry+=34*u;}}
     glDisable(GL_TEXTURE_2D);
 }
 }

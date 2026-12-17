@@ -91,3 +91,19 @@ Like a real flight controller (Betaflight): four modes plus modifiers, all on th
 - With the OSD on, the control help shows only while the quad stands on the ground and for 8 s after the start or a mode change; the OSD row moves above it while it shows (it also sat on the game's gear box in the bottom right).
 - Home for D resets whenever the quad stands on the ground (last take-off point).
 - FOV: the camera dump showed camera+0x04 = 75 at fovy 59.84 on 16:9: the horizontal FOV setting of a 4:3 screen (tan(37.5) * 3/4 = tan(29.92)). Added as match kind 9. camera+0x130..0x15C hold the frustum extents at near (0.0172) and far (1000) - derived values.
+
+## Pilot levels, explanations, OSD-style controls (0.7.5-0.7.6)
+
+F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experience; the page explains the chosen level, the chosen flight mode and the chosen pad layout (only those, not everything at once), then the buttons, assists and rates. Changing the mode, an assist or a rate by hand makes it "Custom" (camera tilt and landing height do not).
+
+| Level | Mode | Altitude Hold | Rates centre / max (yaw) | Expo | Camera | For |
+|---|---|---|---|---|---|---|
+| 1 Beginner | Angle (max tilt 35) | on | 120 / 400 (100 / 250) | 0.40 | 10 deg | never flown |
+| 2 Learner | Acro Trainer (35 deg limit) | off | 150 / 450 (130 / 300) | 0.40 | 15 deg | can fly Angle |
+| 3 Intermediate | Horizon (max tilt 50) | off | 170 / 560 (150 / 350) | 0.35 | 20 deg | first flips |
+| 4 Advanced | Acro | off | 200 / 670 (180 / 450) | 0.35 | 25 deg | real acro |
+| 5 Freestyle pro | Acro | off | 220 / 900 (200 / 500) | 0.30 | 30 deg | acro pilots |
+
+- With the OSD on, the control help stays on screen but is drawn by osd.h in the OSD style (white key badges, bold italic labels with shadow, no dark panel, no title pill - the mode badge shows the mode). The OSD row sits above it.
+- A one-line tip for the flight mode shows for 8 s after the start or a mode change.
+- H shows "~" with the last known ground when the ground under the quad is not known yet (was "--").

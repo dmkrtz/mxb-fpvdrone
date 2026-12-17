@@ -54,27 +54,70 @@ static int layout=0;static bool invPitch=false;
 // sticks flip it, instead of turning upright by itself).
 static bool airMode=true,altHold=false,turtle=false;
 static bool osdOn=true;   // pilot OSD (osd.h)
+// Pilot level: a recommended set-up per experience (flight mode, assists, rates,
+// camera); 5 = Custom (anything changed by hand).
+static int pilot=5;
+static const char* pilotNotes[]={
+ "Never flown a drone. ANGLE mode with Altitude Hold: the stick tilts the quad and it levels itself when you let go, the height holds by itself, it cannot flip. Camera looks almost straight ahead. Learn: hovering, flying forward, turning, landing.",
+ "Can fly Angle. ACRO TRAINER: the stick now turns the quad and it stays tilted when you let go - like real acro - but it cannot tilt further than 35 deg and never goes upside down. You control the height yourself. Learn: holding a tilt, coordinated turns with yaw.",
+ "Comfortable with the trainer. HORIZON: levels itself near the centre like Angle, but full stick flips and rolls. Rates are calmer than full acro. Learn: first flips and rolls, following riders.",
+ "Real ACRO: nothing levels itself, the stick sets how fast it rotates, everything is possible. Standard racing rates and a 25 deg camera. L1 + R1 still hovers it if you get lost.",
+ "ACRO with fast freestyle rates (900 deg/s at full stick) and a 30 deg camera for fast flight. For pilots who already fly acro.",
+ "Custom: your own set-up. Pick a level above to load a recommended one."};
+static const char* modeNotes[]={
+ "Cinematic: the smooth camera drone of this plugin (no real flight physics). Best for filming riders.",
+ "Acro: the stick sets the rotation speed; let go and the quad keeps its angle. No self-levelling, flips possible. The real FPV way.",
+ "Angle: the stick sets the tilt; let go and it levels itself. No flips. The easiest mode.",
+ "Horizon: like Angle near the centre (levels itself), but at full stick it rotates freely and flips.",
+ "Acro Trainer: Acro feel, but the tilt is limited and it never goes upside down. The step from Angle to Acro."};
+struct Level{int mode;bool alt;float crate,rate,ycrate,yrate,expo,uptilt,maxtilt,trainer;};
+static const Level levels[5]={
+ {2,true ,120,400,100,250,.40f,10,35,35},
+ {4,false,150,450,130,300,.40f,15,45,35},
+ {3,false,170,560,150,350,.35f,20,50,40},
+ {1,false,200,670,180,450,.35f,25,55,35},
+ {1,false,220,900,200,500,.30f,30,55,35}};
 static const char* fmodeNames[]={"Cinematic","Acro","Angle","Horizon","Acro Trainer"};
 static constexpr int NMODES=5;
 inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;return 0;}
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
-static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn));for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
+static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\npilot=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn),pilot);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
+static void setP(const char* id,float v){for(auto&p:ps)if(!strcmp(p.id,id))p.v=std::clamp(v,p.mn,p.mx);}
+static void applyPilot(int k){
+    pilot=std::clamp(k,0,5);if(pilot>4)return;auto& L=levels[pilot];
+    fmode=L.mode;altHold=L.alt;airMode=true;
+    setP("crate",L.crate);setP("rate",L.rate);setP("ycrate",L.ycrate);setP("yawrate",L.yrate);setP("expo",L.expo);
+    setP("uptilt",L.uptilt);setP("maxtilt",L.maxtilt);setP("trainer",L.trainer);
+}
 static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
 static void load(const fs::path& root){
     file=root/L"fpvdrone_settings8.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
-        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
+        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
 }
 static std::string json(){
     std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"}};
     for(int i=0;i<5;i++){
         s+=std::string(i?",":"")+"{\"id\":\""+pg[i][0]+"\",\"label\":\""+pg[i][1]+"\",\"items\":[";bool first=true;
-        if(i==4){s+="{\"type\":\"choice\",\"id\":\"fmode\",\"label\":\"Flight mode (Select hold / T)\",\"value\":"+std::to_string(fmode)+",\"options\":[\"Cinematic\",\"Acro\",\"Angle\",\"Horizon\",\"Acro Trainer\"]},""{\"type\":\"toggle\",\"id\":\"air_mode\",\"label\":\"Air Mode (control at zero throttle)\",\"value\":"+std::string(airMode?"true":"false")+"},""{\"type\":\"toggle\",\"id\":\"alt_hold\",\"label\":\"Altitude Hold (throttle = climb / sink)\",\"value\":"+std::string(altHold?"true":"false")+"},""{\"type\":\"toggle\",\"id\":\"osd\",\"label\":\"Pilot OSD (height, speed, tilt, horizon)\",\"value\":"+std::string(osdOn?"true":"false")+"},""{\"type\":\"toggle\",\"id\":\"turtle\",\"label\":\"Turtle mode (flip yourself when upside down)\",\"value\":"+std::string(turtle?"true":"false")+"},"
-                   "{\"type\":\"choice\",\"id\":\"layout\",\"label\":\"Pad layout\",\"value\":"+std::to_string(layout)+",\"options\":[\"Game (LS move, RS turn, RT/LT up/down)\",\"Mode 2 (FPV radio)\"]},"
-                   "{\"type\":\"toggle\",\"id\":\"inv_pitch\",\"label\":\"Invert pitch (stick up = nose up)\",\"value\":"+std::string(invPitch?"true":"false")+"},"
-                   "{\"type\":\"choice\",\"id\":\"thr_in\",\"label\":\"Mode 2 throttle\",\"value\":"+std::to_string(thrIn)+",\"options\":[\"Right trigger\",\"Left stick (centre 50 %)\",\"Left stick (centre = hover)\"]},"
-                   "{\"type\":\"note\",\"text\":\"Game: left stick tilts like moving (up = nose down, forward), right stick turns, RT / LT up / down (released = hover). Mode 2: left stick throttle / yaw, right stick pitch / roll. L1 / R1 tap: add a steady roll (barrel roll), hold: roll. L1 + R1: level out. Acro: stick = rotation rate, no self-level, flips. Angle: stick = tilt, levels itself. Horizon: Angle near the centre, rate (flips) at full stick. Acro Trainer: Acro with a tilt limit. Rates: Actual Rates (centre rate, max rate, expo).\"}";first=false;}
+        if(i==4){
+            auto B=[](bool b){return std::string(b?"true":"false");};
+            auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"},";};
+            s+="{\"type\":\"choice\",\"id\":\"pilot\",\"label\":\"Pilot level\",\"style\":\"dropdown\",\"value\":"+std::to_string(pilot)+",\"options\":[\"1 Beginner\",\"2 Learner\",\"3 Intermediate\",\"4 Advanced\",\"5 Freestyle pro\",\"Custom\"]},";
+            s+=note(pilotNotes[pilot]);
+            s+="{\"type\":\"choice\",\"id\":\"fmode\",\"label\":\"Flight mode (Select hold / T)\",\"value\":"+std::to_string(fmode)+",\"options\":[\"Cinematic\",\"Acro\",\"Angle\",\"Horizon\",\"Acro Trainer\"]},";
+            s+=note(modeNotes[fmode]);
+            s+="{\"type\":\"choice\",\"id\":\"layout\",\"label\":\"Pad layout\",\"value\":"+std::to_string(layout)+",\"options\":[\"Game (LS move, RS turn, RT/LT up/down)\",\"Mode 2 (FPV radio)\"]},";
+            s+=note(layout==0?"Game: like the normal drone. Left stick tilts the quad (up = nose down = forward), right stick turns, RT climbs, LT sinks; nothing pressed = hover thrust. Recommended on a gamepad.":"Mode 2: like a real FPV radio. Left stick = throttle (up / down) and yaw (left / right), right stick = pitch and roll. Choose this if you fly real quads or a simulator.");
+            if(layout==1)s+="{\"type\":\"choice\",\"id\":\"thr_in\",\"label\":\"Mode 2 throttle\",\"value\":"+std::to_string(thrIn)+",\"options\":[\"Right trigger\",\"Left stick (centre 50 %)\",\"Left stick (centre = hover)\"]},";
+            s+="{\"type\":\"toggle\",\"id\":\"inv_pitch\",\"label\":\"Invert pitch (stick up = nose up)\",\"value\":"+B(invPitch)+"},";
+            s+=note("Buttons: L1 + R1 = hover (level, brake, hold height) - your emergency button. L1 / R1 tap = add a steady roll, hold = roll. D-pad up / down = camera tilt. Long LT on the ground = motors off, throttle up = motors on.");
+            s+="{\"type\":\"toggle\",\"id\":\"osd\",\"label\":\"Pilot OSD (height, speed, tilt, horizon)\",\"value\":"+B(osdOn)+"},";
+            s+="{\"type\":\"toggle\",\"id\":\"alt_hold\",\"label\":\"Altitude Hold (throttle = climb / sink)\",\"value\":"+B(altHold)+"},";
+            s+="{\"type\":\"toggle\",\"id\":\"air_mode\",\"label\":\"Air Mode (control at zero throttle)\",\"value\":"+B(airMode)+"},";
+            s+="{\"type\":\"toggle\",\"id\":\"turtle\",\"label\":\"Turtle mode (flip yourself when upside down)\",\"value\":"+B(turtle)+"},";
+            s+=note("Altitude Hold keeps the height by itself: the throttle only asks for climbing or sinking. Air Mode keeps the quad steerable at zero throttle (for dives and flips) - leave it on. Turtle: upside down on the ground you flip it back with the sticks instead of it turning over by itself.");
+            s+="{\"type\":\"note\",\"text\":\"Rates and feel (the pilot level sets them; any change here = Custom). Centre rate: how fast it turns with a small stick, max rate: at full stick, expo: softer around the centre. Camera uptilt: the FPV camera points up - more for fast flight, less for slow cinematic flight.\"}";first=false;}
         if(i==0){s+="{\"type\":\"choice\",\"id\":\"preset\",\"label\":\"Preset\",\"style\":\"dropdown\",\"value\":"+std::to_string(preset)+",\"options\":[\"Smooth\",\"Balanced\",\"Aggressive\",\"Custom\"]}";first=false;}
         for(auto&p:ps)if(!strcmp(p.page,pg[i][0])){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
             bool mod=p.keep?fabsf(p.v-p.def[1])>1e-4f:preset<3?false:fabsf(p.v-p.def[1])>1e-4f;
@@ -101,15 +144,16 @@ static void tick(){
             if(!strcmp(id,"sound_on")){soundOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"sound_vol")){soundVol=std::clamp(num(e,"\"value\":")/100.f,0.f,1.f);changed=true;}
             if(!strcmp(id,"preset")){int k=int(num(e,"\"value\":"));if(k>=0&&k<4){apply(k);changed=true;}}
-            if(!strcmp(id,"fmode")){fmode=std::clamp(int(num(e,"\"value\":")),0,NMODES-1);changed=true;}
-            if(!strcmp(id,"air_mode")){airMode=strstr(e,"\"value\":true")!=nullptr;changed=true;}
-            if(!strcmp(id,"alt_hold")){altHold=strstr(e,"\"value\":true")!=nullptr;changed=true;}
+            if(!strcmp(id,"pilot")){applyPilot(int(num(e,"\"value\":")));fx::note("pilot level %d\n",pilot+1);changed=true;}
+            if(!strcmp(id,"fmode")){fmode=std::clamp(int(num(e,"\"value\":")),0,NMODES-1);pilot=5;changed=true;}
+            if(!strcmp(id,"air_mode")){airMode=strstr(e,"\"value\":true")!=nullptr;pilot=5;changed=true;}
+            if(!strcmp(id,"alt_hold")){altHold=strstr(e,"\"value\":true")!=nullptr;pilot=5;changed=true;}
             if(!strcmp(id,"osd")){osdOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"turtle")){turtle=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"layout")){layout=std::clamp(int(num(e,"\"value\":")),0,1);changed=true;}
             if(!strcmp(id,"inv_pitch")){invPitch=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"thr_in")){thrIn=std::clamp(int(num(e,"\"value\":")),0,2);changed=true;}
-            for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;changed=true;}}
+            for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh"))pilot=5;changed=true;}}
         else if(strstr(e,"\"type\":\"profile\"")){int k=int(num(e,"\"index\":"));if(k>=0&&k<4){apply(k);changed=true;}}
         else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
         else if(strstr(e,"\"type\":\"open\"")){ui->Publish(handle,json().c_str());}
@@ -131,7 +175,7 @@ static void hideUi(bool on){
 }
 // Sound on / off from the drone's M key: saved and shown in MXB-UI at once.
 // Select held / T: next flight mode, saved and shown in MXB-UI.
-static void nextMode(){fmode=(fmode+1)%NMODES;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s\n",fmodeNames[fmode]);}
+static void nextMode(){fmode=(fmode+1)%NMODES;pilot=5;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s\n",fmodeNames[fmode]);}
 // Set a value from a key (camera uptilt on the d-pad): saved and shown when final.
 static void set(const char* id,float v,bool final){for(auto&p:ps)if(!strcmp(p.id,id))p.v=std::clamp(v,p.mn,p.mx);if(final){save();if(ui&&handle>0)ui->Publish(handle,json().c_str());}}
 static void toggleSound(){soundOn=!soundOn;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("sound %s (M)\n",soundOn?"on":"off");}
