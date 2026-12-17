@@ -319,7 +319,7 @@ static void frame(HDC dc){
     {static ULONGLONG ns;if(enabled||GetTickCount64()>=ns){ns=GetTickCount64()+500;chase::sample();}}
     // On track the race feed runs; in replays it may not, so a rendered 3D scene
     // (main camera pass seen in the last second) is enough for free flight.
-    replaycam::tick(*H->stage==1||menuReplay(),enabled);   // (also while off: the restore after the replay UI is back)
+    replaycam::tick(*H->stage==1||menuReplay(),enabled);
     static ULONGLONG scene;auto now=GetTickCount64();
     // The camera hook stays installed (observe only while off): each main pass sets gameValid.
     if(!H->camera->installed)H->camInstall();
