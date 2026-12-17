@@ -64,7 +64,7 @@ static void toggle(bool on){
     {int& savedMode=H->persist->savedMode;auto mode=(int*)((BYTE*)GetModuleHandleW(nullptr)+0x3df798);
      if(on&&savedMode<0&&*mode>=0&&*mode<=2){savedMode=*mode;*mode=2;fx::note("drone camera mode %d -> 2\n",savedMode);}
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
-    if(on)replaycam::reset();
+    if(on){replaycam::reset();replaycam::start(*H->stage==1||menuReplay());}   // before Space hides the replay UI
     if(!on){replaycam::restore();fovmem::restore();spatial::restore();H->camera->override_=false;}
     else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
     chase::reset();acro::active=false;enabled=on;if(tune::uiSwitch())tune::hideUi(on);else replayUi(on);init=false;bank=0;memset(velocity,0,sizeof velocity);memset(accel,0,sizeof accel);
@@ -319,7 +319,7 @@ static void frame(HDC dc){
     {static ULONGLONG ns;if(enabled||GetTickCount64()>=ns){ns=GetTickCount64()+500;chase::sample();}}
     // On track the race feed runs; in replays it may not, so a rendered 3D scene
     // (main camera pass seen in the last second) is enough for free flight.
-    replaycam::tick(*H->stage==1||menuReplay(),enabled);
+    replaycam::tick(*H->stage==1||menuReplay(),enabled);   // (also while off: the restore after the replay UI is back)
     static ULONGLONG scene;auto now=GetTickCount64();
     // The camera hook stays installed (observe only while off): each main pass sets gameValid.
     if(!H->camera->installed)H->camInstall();
