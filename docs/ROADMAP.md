@@ -2,6 +2,8 @@
 
 ## Not yet tested in the game
 
+(List from before 1.0; some items have been flown since. Re-check before relying on it.)
+
 These were built and loaded, but only partly confirmed by recordings:
 
 - Field of view on d-pad up / down (needs the loader with ABI 4 installed).

@@ -1,6 +1,6 @@
 # Acro and Angle flight
 
-State: version 0.7.2. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
+State: version 1.1.1 (the sections below are a log by version; the latest wins). File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
 
 ## Flight modes (free flight only)
 
@@ -10,7 +10,7 @@ State: version 0.7.2. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hove
 | Acro | rate mode like Betaflight: a stick sets a rotation rate; let go and the quad keeps its attitude. Flips, rolls, upside down. |
 | Angle | self-level: the right stick sets the tilt (up to "Angle mode: max tilt"), release = level |
 
-Switch: hold **Select** for 0.6 s (a short press still toggles first / third person), key **T**, or F8 -> MXB FPV Drone -> Acro / Angle -> Flight mode. The choice is saved. Locking a rider (A) hands the camera to the lock; back in free flight Acro starts level again with the same heading.
+Switch: **LB / RB** tap (previous / next mode; Z / X on the keyboard) or F8 -> MXB FPV Drone -> Acro / FPV -> Flight mode. **Select** held 0.6 s (key **T**) is *Land here*, a short press toggles first / third person. The choice is saved. Locking a rider (A) hands the camera to the lock; back in free flight Acro starts level again with the same heading.
 
 ## Pad layout (F8)
 

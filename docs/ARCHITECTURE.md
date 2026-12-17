@@ -1,6 +1,6 @@
 # Architecture
 
-State: version 0.6.6, December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-function style GL calls).
+State: version 1.1.1, December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-function style GL calls).
 
 ## Two modules
 
@@ -11,7 +11,7 @@ State: version 0.6.6, December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-funct
 
 The loader watches the core file. When it changes, it copies it to `core-<pid>-<n>.dll`, loads the copy and swaps it in; the old core gets `detach()` first and saves its state into `Persist`. So `./build.ps1 -Publish` updates a running game within a second. The loader can only be replaced with the game closed (`./build.ps1 -Install`).
 
-The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3D`, `Persist`). `CORE_ABI` is 4. The core also accepts a loader with ABI 3 and then runs without FOV control, so a core update never forces a game restart.
+The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3D`, `Persist`). `CORE_ABI` is 5 (4: `Frame3D::fovScale`; 5: camera raw copy and game FOV write). The core also accepts loaders with ABI 3 / 4 and then runs with less (no FOV control on 3), so a core update never forces a game restart.
 
 ## Rules (keep them)
 
@@ -21,7 +21,7 @@ The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3
 - **No callbacks into the core from other modules** (MXB-UI settings use `Poll()`): a callback would pin a stale module after a reload.
 - GL state the core changes must be put back, including pixel-store state and the texture matrix (not covered by `glPushAttrib`).
 - `__try` must not share a function with C++ objects that need unwinding (split it out, see `hud.h` `pingScan`).
-- Test in single player first; online use is supported.
+- The drone only changes the local camera, so it can be used online; others do not see it (see ROADMAP, relay).
 
 ## What the loader does
 
@@ -68,4 +68,4 @@ The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3
 - `-Publish`: copy the core next to the plugin (stage file, then rename). `-Install`: also the loader, game closed.
 - Settings file: `fpvdrone_settings8.ini`. The number is raised whenever defaults change, so new defaults take effect (user values are reset).
 - Log: `plugins/mxb_fpvdrone/fpvdrone.log`.
-- Releases through MXB-UI's updater: see `MXBUI-UPDATES.md`.
+- Releases through MXB-UI's updater: see `MXBUI-UPDATES.md`; from GitHub (workflow `release.yml`, key as secret): `docs/RELEASE-CI.md`.

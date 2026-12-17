@@ -1,6 +1,6 @@
 # Drone sound
 
-State: version 0.6.5. The first version (0.6.2) was far too loud and shrill (user: "blutet in den Ohren"); 0.6.3 is about 16 dB quieter by default, darker and lower. File: `buzz.h` (core). Offline check: `tools/buzz_test.ps1` renders a flight profile to `build/buzz_test/buzz_test.wav`.
+State: version 0.6.5 design, unchanged up to 1.1.1. The first version (0.6.2) was far too loud and shrill (user: "blutet in den Ohren"); 0.6.3 is about 16 dB quieter by default, darker and lower. File: `buzz.h` (core). Offline check: `tools/buzz_test.ps1` renders a flight profile to `build/buzz_test/buzz_test.wav`.
 
 ## Goal
 
