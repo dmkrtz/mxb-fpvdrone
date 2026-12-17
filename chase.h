@@ -474,7 +474,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // ends once the drone is in place.
         if(switchT>0){switchT-=dt;float D=(goal-pos).len();
             if(D>10.f)desired.y=std::max(desired.y,(std::min(p.y+2.f+D*.15f,p.y+12.f)-pos.y)*2.f);
-            V rel=desired-lead;float lim=std::clamp(D*.9f,2.f,35.f);
+            V rel=desired-lead;float lim=std::clamp(D*.9f,2.f,60.f);   // 35 m/s made a far switch take 10 s and more
             if(rel.len()>lim)desired=lead+rel*(lim/rel.len());
             if(D<2.f)switchT=0;}
         {dbgDist=(pos-p).len();static float lt;lt+=dt;if(debug&&lt>.25f){lt=0;
@@ -551,13 +551,15 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
      if(springInit){hS=heading;pS=pitch;hV=pV=0;springInit=false;}
      if(pan>0)pan=std::max(0.f,pan-dt*.8f);
      float base=mode==1?tune::g("locksmooth"):std::max(.04f,tune::g("lookresp"));
-     float tau=base+(std::max(base,.6f)-base)*pan*pan*(3-2*pan);
+     float tau=base+(std::max(base,.9f)-base)*pan*pan*(3-2*pan);
      float w=2/tau,k=std::min(dt,.05f);
      float eh=wrap(wantYaw-hS),ep=wantPitch-pS;
      hV+=(w*w*eh-2*w*hV)*k;pV+=(w*w*ep-2*w*pV)*k;
      hS=wrap(hS+hV*k);pS+=pV*k;
      // the rider must never leave the picture: hard limits as before
-     {float half=proj&&proj[5]>.1f?atanf(1/proj[5]):.6f;float lim=half*.9f;
+     // (not during a rider switch: the limit snapped the view onto the new, far
+     // rider in one frame - the "immediate switch" - instead of the spring turning)
+     if(pan<.05f){float half=proj&&proj[5]>.1f?atanf(1/proj[5]):.6f;float lim=half*.9f;
       float off=wrap(wantYaw-hS);if(fabsf(off)>lim){hS=wrap(wantYaw-copysignf(lim,off));hV*=.5f;}
       if(pS<wantPitch-half*.8f)pS=wantPitch-half*.8f;if(pS>wantPitch+half*.8f)pS=wantPitch+half*.8f;}
      yawSpeed=hV;

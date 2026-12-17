@@ -4,11 +4,16 @@
 // outlive a reload: game hooks, the camera code hook, controller routing and the
 // race data from the plugin interface. Bump CORE_ABI on any change here.
 #include "race_feed.h"
-static constexpr unsigned CORE_ABI=4;   // 4: Frame3D::fovScale (a core also runs on a loader with ABI 3, without FOV control)
+static constexpr unsigned CORE_ABI=5;   // 4: Frame3D::fovScale; 5: Camera raw copy + game FOV write (a core also runs on loaders 3 / 4 with less)
 struct Camera {                 // shared with the camhook code hook (main pass)
     float world[16];            // drone camera world matrix, game layout
     float game[16];             // last game camera (written while not overriding)
     bool override_,gameValid,installed;
+    // ABI 5: the game's own field of view (shadows, culling and LOD follow it).
+    float raw[128];             // loader -> core: main-pass camera object, bytes 0x000..0x1FF
+    volatile long rawStamp;     // bumped on every copy
+    int fovOff;                 // core -> loader: byte offset of the FOV field (0 = off)
+    float fovBase,fovValue;     // in every pass whose camera holds fovBase there, write fovValue
 };
 struct Frame3D {                // captured from the game's GL calls each frame
     float proj[16],sun[3];

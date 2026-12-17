@@ -5,9 +5,9 @@
 #include <cstdio>
 #include <cstring>
 namespace fx{static void note(const char*,...){}}
-namespace tune{static int fmode=1;static const char* fmodeNames[]={"Cinematic","Acro","Angle"};
+namespace tune{static int fmode=1;static bool airMode=true,altHold=false,turtle=false;static const char* fmodeNames[]={"Cinematic","Acro","Angle","Horizon","Acro Trainer"};
  static float g(const char* id){if(!strcmp(id,"twr"))return 5;if(!strcmp(id,"rate"))return 670;if(!strcmp(id,"yawrate"))return 450;if(!strcmp(id,"expo"))return .35f;
-  if(!strcmp(id,"uptilt"))return 25;if(!strcmp(id,"adrag"))return 1;if(!strcmp(id,"latch"))return 120;if(!strcmp(id,"maxtilt"))return 55;return 0;}}
+  if(!strcmp(id,"uptilt"))return 25;if(!strcmp(id,"adrag"))return 1;if(!strcmp(id,"latch"))return 120;if(!strcmp(id,"maxtilt"))return 55;if(!strcmp(id,"crate"))return 200;if(!strcmp(id,"ycrate"))return 180;if(!strcmp(id,"thrmid"))return .35f;if(!strcmp(id,"threxpo"))return 0;if(!strcmp(id,"trainer"))return 35;return 0;}}
 #include "../acro.h"
 int main(){
     using namespace acro;float v[3]={0,0,0};const float dt=1/120.f;int bad=0;
@@ -47,5 +47,21 @@ int main(){
     printf("armed: %d vy %.2f\n",int(armed),u[1]);if(!armed||u[1]<1)bad++;
     onGround=true;memset(u,0,12);for(int i=0;i<300;i++){fly(0.f,0,0,0,false,false,dt,u);if(u[1]<0)u[1]=0;}
     printf("L2 held 2.5 s on the ground: armed %d\n",int(armed));if(armed)bad++;
+    // Horizon: full stick flips, centre levels
+    tune::fmode=3;begin(0.f);onGround=false;resting=false;float w2[3]={0,0,0};
+    for(int i=0;i<120;i++)fly(hv,0,1,0,false,false,dt,w2);
+    float pmax=R[1][1];for(int i=0;i<240;i++)fly(hv,0,0,0,false,false,dt,w2);
+    printf("horizon: up.y after 1 s full stick %.2f, after release %.3f\n",pmax,R[1][1]);if(R[1][1]<.98f)bad++;
+    // Acro Trainer: full stick 2 s stays inside 35 deg
+    tune::fmode=4;begin(0.f);float mx=0;for(int i=0;i<240;i++){fly(hv,0,1,0,false,false,dt,w2);mx=std::max(mx,pitchAngle()*57.3f);}
+    printf("trainer: max pitch %.1f deg (limit 35)\n",mx);if(mx>40||mx<30)bad++;
+    // Altitude hold: throttle at hover holds height while tilted
+    tune::fmode=1;tune::altHold=true;begin(0.f);float w3[3]={0,0,0};
+    for(int i=0;i<60;i++)fly(hv,0,1,0,false,false,dt,w3);   // tilt forward ~
+    for(int i=0;i<240;i++)fly(hv,0,0,0,false,false,dt,w3);
+    printf("alt hold: vy %.2f m/s after a tilt at mid throttle\n",w3[1]);if(fabsf(w3[1])>1.f)bad++;
+    tune::altHold=false;
+    // Actual rates: centre 200, max 670 at full stick
+    printf("rates: 10%% %.0f, 50%% %.0f, 100%% %.0f deg/s\n",rollCurve(.1f)*57.3f,rollCurve(.5f)*57.3f,rollCurve(1)*57.3f);
     printf(bad?"FAILED %d\n":"ok\n",bad);return bad;
 }

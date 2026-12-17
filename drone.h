@@ -4,6 +4,7 @@
 #include "ground.h"
 #include "chase.h"
 #include "acro.h"
+#include "fovmem.h"
 // Free flight, lock and follower. The game renders the main pass from the drone
 // through camhook; this file only moves the drone and builds its camera matrix.
 namespace drone {
@@ -57,7 +58,7 @@ static void toggle(bool on){
     {int& savedMode=H->persist->savedMode;auto mode=(int*)((BYTE*)GetModuleHandleW(nullptr)+0x3df798);
      if(on&&savedMode<0&&*mode>=0&&*mode<=2){savedMode=*mode;*mode=2;fx::note("drone camera mode %d -> 2\n",savedMode);}
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
-    if(!on){spatial::restore();H->camera->override_=false;}
+    if(!on){fovmem::restore();spatial::restore();H->camera->override_=false;}
     else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
     chase::reset();acro::active=false;enabled=on;if(tune::uiSwitch())tune::hideUi(on);else replayUi(on);init=false;bank=0;memset(velocity,0,sizeof velocity);memset(accel,0,sizeof accel);
     fx::note("drone on=%d suppressed=%d\n",int(on),polls);
@@ -118,7 +119,12 @@ static void controls(HDC dc,bool track){
     // D-pad up/down (PageUp/PageDown): field of view, narrower <-> wider (needs loader ABI 4).
     if(H->abi>=4){float z=float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_DOWN))-float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_UP))+(!kb?0:down(VK_NEXT)-down(VK_PRIOR));
         if(z!=0)fovK=std::clamp(fovK*expf(z*.6f*dt),.35f,1.6f);
-        H->frame3d->fovScale=fovK;}
+        // Prefer the game's own FOV value (shadows, culling and LOD then fit the
+        // wider view); frustum scaling only until it is found or if it is not.
+        auto& F=*H->frame3d;float used=F.fovScale>.2f?F.fovScale:1.f;
+        if(F.haveProj&&F.proj[0]!=0)fovmem::search(F.proj[5]*used,F.proj[5]/F.proj[0]);
+        fovmem::settle();
+        if(fovmem::ok()){fovmem::apply(fovK);F.fovScale=1;}else F.fovScale=fovK;}
     {static bool heldL,heldR;bool l=g.wButtons&XINPUT_GAMEPAD_DPAD_LEFT,r=g.wButtons&XINPUT_GAMEPAD_DPAD_RIGHT;
      l=l||(kb&&down(VK_OEM_COMMA));r=r||(kb&&down(VK_OEM_PERIOD));
      if(l&&!heldL)chase::cycle=-1;if(r&&!heldR)chase::cycle=1;heldL=l;heldR=r;}
