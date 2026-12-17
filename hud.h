@@ -4,7 +4,8 @@
 // Bottom HUD: mode pill plus up to two rows of [glyph] label, rasterized with GDI
 // into one texture (only when the content changes) and drawn fixed-function.
 namespace hud {
-static bool hidden;   // Space toggles the whole overlay
+static bool hidden;
+static std::wstring whoText;static COLORREF whoCol;   // followed / watched rider (P x/n #nr name ping), for the OSD   // Space toggles the whole overlay
 static GLuint tex;static std::wstring shown;
 static const int TW=2400,TH=200;
 struct Hint{const wchar_t* key;std::wstring label;COLORREF col=0;};   // col 0 = default text colour
@@ -51,12 +52,12 @@ static std::vector<Hint> hints(){
             v.push_back({L"RS",(tune::fmode==2||tune::fmode==3)?L"Tilt":L"Pitch / Roll"});}
         if(tune::fmode==1){int l=int(lroundf(acro::latch*57.3f));v.push_back({L"LB/RB",l?L"Roll set "+std::to_wstring(l)+L"\u00b0/s":L"Roll set (tap)"});}
         v.push_back({L"LB+RB",acro::leveling?L"Hovering":L"Hover"});v.push_back({L"D-PAD",L"Camera tilt"});
-        v.push_back({L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)});
+        v.push_back({L"A",chase::aimId<0?L"Follow (aim at a rider)":L"Follow "+rider(chase::aimId)});v.push_back({L"Y",L"Watch"});
         v.push_back({L"SEL",L"Hold: mode"});v.push_back(soundHint());v.push_back({L"SPACE",L"OSD"});v.push_back({L"F6",L"Exit"});
         return v;}
-    if(chase::mode==0)return {{L"D-PAD",L"Pick rider"},{L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)},{L"Y",L"Follow"},{L"LS",L"Move"},{L"RS",L"Look"},
+    if(chase::mode==0)return {{L"D-PAD",L"Pick rider"},{L"A",chase::aimId<0?L"Follow (aim at a rider)":L"Follow "+rider(chase::aimId)},{L"Y",L"Watch"},{L"LS",L"Move"},{L"RS",L"Look"},
                               {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
-    std::wstring who=(chase::mode==1?L"Watching ":L"Following ");
+    std::wstring who=tune::osdOn?L"":(chase::mode==1?L"Watching ":L"Following ");
     {int pos=0,n=0;auto& F=chase::frame;const race::Rider* me=nullptr;
      for(int i=0;i<F.count;i++)if(F.riders[i].id==chase::id)me=&F.riders[i];
      if(me)for(int i=0;i<F.count;i++){auto& r=F.riders[i];if(!chase::valid(r))continue;n++;if(chase::raceDist(r)>chase::raceDist(*me))pos++;}
@@ -64,8 +65,9 @@ static std::vector<Hint> hints(){
     who+=rider(chase::id);
     if(chase::mode==2&&chase::debug){wchar_t b[96];swprintf(b,96,L"   Curv %+.0f\u00b0 | Orbit %+.0f/%+.0f\u00b0 | %.1f m | Air %d%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgWant*57.3f,chase::dbgDist,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE");who+=b;}if(chase::mode==2&&chase::debug&&chase::blocked)who+=L" | WALL";
     COLORREF wc=0;{int ms=pingOf(chase::id);if(ms>0){who+=L"  "+std::to_wstring(ms)+L" ms";wc=pingColor(ms);}}
+    if(tune::osdOn){whoText=who;whoCol=wc;who=L"Switch rider";wc=0;}   // the OSD shows the rider beside the state
     if(chase::mode==1)return {{L"D-PAD",who,wc},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
-    return {{L"D-PAD",who,wc},{L"A",L"Release"},{L"Y",L"Aim only"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
+    return {{L"D-PAD",who,wc},{L"A",L"Release"},{L"Y",L"Watch"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
             {L"LS",L"Side/Dist"},{L"LT",L"Lower"},{L"RT",L"Higher"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
 }
 static COLORREF glyphColor(const wchar_t* k){
@@ -158,7 +160,7 @@ static void build(const std::wstring& title,const std::vector<Hint>& list,const 
 static void draw(const GLint* vp){
     const wchar_t* names[]={L"Drone Mode (free)",L"LOCKED IN",L"Drone Mode (follower)"};
     // Acro with the pilot OSD: osd.h draws the control help itself, in its own style.
-    if(chase::mode==0&&acro::active&&tune::osdOn)return;
+    if(tune::osdOn)return;   // the pilot OSD (osd.h) shows every state and its controls
     std::wstring title=names[chase::mode];
     if(chase::mode==0&&acro::active){static const wchar_t* t[]={L"",L"Drone Mode (acro)",L"Drone Mode (angle)",L"Drone Mode (horizon)",L"Drone Mode (acro trainer)"};
         title=t[std::clamp(tune::fmode,1,4)];if(tune::altHold)title+=L" \u00b7 alt hold";if(!acro::armed)title+=L" \u00b7 motors off";}

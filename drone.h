@@ -159,11 +159,16 @@ static void controls(HDC dc,bool track){
                       else go(i);}
         hK[i]=k;}
      if(wpOn&&fabsf(forward)+fabsf(strafe)+fabsf(climb)>.3f)wpOn=false;}
+    {auto n=[](SHORT v){return std::clamp(v/32767.f,-1.f,1.f);};acro::stk[0]=n(g.sThumbLX);acro::stk[1]=n(g.sThumbLY);acro::stk[2]=n(g.sThumbRX);acro::stk[3]=n(g.sThumbRY);}   // OSD sticks, every mode
+    if(!acro::active){signal=1;crt=0;}   // the video range applies to free acro flight
     if(chase::update((g.wButtons&XINPUT_GAMEPAD_A)||(kb&&down('L')),
         (g.wButtons&XINPUT_GAMEPAD_Y)||(kb&&down('F')),
         (g.wButtons&XINPUT_GAMEPAD_X)||(kb&&down('C')),
         (g.wButtons&XINPUT_GAMEPAD_B)||(kb&&down('R')),
-        strafe,forward,climb,dt,camera,lens,eye,velocity,heading,pitch,bank)){memset(accel,0,sizeof accel);ground::land=0;return;}   // follower flies itself
+        strafe,forward,climb,dt,camera,lens,eye,velocity,heading,pitch,bank)){memset(accel,0,sizeof accel);ground::land=0;
+        // follow / watch flies itself: acro is off (it restarts level when the rider is let go)
+        if(acro::active){acro::active=false;bank=0;fx::note("acro: off (rider locked)\n");}
+        return;}
     // Acro / Angle: real attitude, Mode 2 sticks (acro.h). Only in free flight;
     // locking a rider hands the camera back to the lock.
     bool wantAcro=tune::fmode!=0&&chase::mode==0;
@@ -188,7 +193,6 @@ static void controls(HDC dc,bool track){
         if(pad<0)thr=hv;   // keyboard only: hover unless E / Q / Shift
         if(kb&&(down('E')||down('Q')||down(VK_SHIFT)))thr=down(VK_SHIFT)?1.f:down('E')?std::min(1.f,hv+.4f):0.f;
         bool lb=(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)||(kb&&down('Z')),rb=(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)||(kb&&down('X'));
-        {auto n=[](SHORT v){return std::clamp(v/32767.f,-1.f,1.f);};acro::stk[0]=n(g.sThumbLX);acro::stk[1]=n(g.sThumbLY);acro::stk[2]=n(g.sThumbRX);acro::stk[3]=n(g.sThumbRY);}
         acro::fly(thr,std::clamp(yaw,-1.f,1.f),std::clamp(pit,-1.f,1.f),std::clamp(rol,-1.f,1.f),lb,rb,dt,velocity);
         // heading / pitch / bank of the camera, for everything that still uses them
         // (shadow, lock picking, sound, viewpoints, leaving acro)

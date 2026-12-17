@@ -165,9 +165,10 @@ static void draw(const GLint* vp){
     // the break-up after the signal was lost keeps fading for a moment after the drone is off
     if(!drone::enabled||!acro::active){float t=(GetTickCount64()-drone::crtEnd)/700.f;
         if(drone::crtEnd&&t<1){if(!tex)build();crtStatic(float(vp[2]),float(vp[3]),1-t);}}
-    if(!acro::active||!tune::osdOn||!drone::enabled){haveHome=false;return;}
+    if(!tune::osdOn||!drone::enabled){haveHome=false;return;}
+    const bool AC=acro::active;   // acro: flight values; free flight / follow / watch: what fits there
     if(drone::hideHud){if(drone::crt>.01f)crtStatic(float(vp[2]),float(vp[3]),drone::crt);return;}
-    if(!haveHome||acro::resting){memcpy(home,drone::eye,12);haveHome=true;}   // home = where it last took off
+    if(!haveHome||(AC&&acro::resting)){memcpy(home,drone::eye,12);haveHome=true;}   // home = where it last took off
     if(!tex)build();if(!tex)return;
     float W=float(vp[2]),Hh=float(vp[3]),u=Hh/1080.f,cx=W/2,cy=Hh/2;
     glViewport(vp[0],vp[1],vp[2],vp[3]);
@@ -185,7 +186,7 @@ static void draw(const GLint* vp){
      track=5*u;text(L"/  DRONE MODE",286*u,42*u,22*u,1,1,1,.88f);track=0;
      col(OR,OG,OB,1);thick(e-46*u,74*u,e-34*u,36*u,6*u);thick(e-31*u,74*u,e-19*u,36*u,6*u);}
     // ---- compass tape ----
-    {float hd=atan2f(acro::R[2][0],acro::R[2][2])*57.29578f;if(hd<0)hd+=360;
+    {float hd=(AC?atan2f(acro::R[2][0],acro::R[2][2]):drone::heading)*57.29578f;if(hd<0)hd+=360;
      float span=62,k=4.6f*u;
      static const wchar_t* nm[]={L"N",L"NE",L"E",L"SE",L"S",L"SW",L"W",L"NW"};
      int d0=int(floorf((hd-span)/5))*5;
@@ -209,7 +210,7 @@ static void draw(const GLint* vp){
         {float s2=15*u,g=4*u,w=1.8f*u;col(1,1,1,.9f);
          thick(cx-s2,cy,cx-g,cy,w);thick(cx+g,cy,cx+s2,cy,w);thick(cx,cy-s2,cx,cy-g,w);thick(cx,cy+g,cx,cy+s2,w);}
         auto& F=*H->frame3d;float x[3],y[3],z[3];acro::camera(x,y,z);float fl=hypotf(z[0],z[2]);
-        if(F.haveProj&&F.proj[0]>0&&fl>.05f){
+        if(AC&&F.haveProj&&F.proj[0]>0&&fl>.05f){
             float f[3]={z[0]/fl,0,z[2]/fl},rt[3]={f[2],0,-f[0]};
             auto proj=[&](float t,float* o){float d[3];for(int i=0;i<3;i++)d[i]=f[i]*cosf(t)+rt[i]*sinf(t);
                 float dz=acro::dot(d,z);if(dz<.05f)return false;
@@ -221,7 +222,7 @@ static void draw(const GLint* vp){
         }
     }
     // ---- status under the reticle, mode tip ----
-    {bool weak=drone::signal<.4f&&(GetTickCount64()/400)%2==0;
+    if(AC){bool weak=drone::signal<.4f&&(GetTickCount64()/400)%2==0;
      const wchar_t* st=!acro::armed?L"MOTORS OFF  -  THROTTLE UP TO ARM":drone::signal<.4f?(weak?L"SIGNAL LOW  -  TURN BACK":L""):acro::leveling?L"HOVER":tune::altHold?L"ALT HOLD":nullptr;
      if(st&&*st){bool red=!acro::armed||drone::signal<.4f;track=2*u;float w=width(st,26*u);text(st,cx-w/2,drone::thirdPerson?cy-190*u:cy+128*u,26*u,red?1:OR,red?.3f:OG,red?.25f:OB);track=0;}
      static int lm=-1;static ULONGLONG until;ULONGLONG now=GetTickCount64();
@@ -259,7 +260,7 @@ static void draw(const GLint* vp){
           col(OR,OG,OB,.4f);for(int i=-2;i<=2;i++)if(i){thick(sx0+i*bw/5,my-3*u,sx0+i*bw/5,my+3*u,1.2f*u);thick(sx0-3*u,my+i*bh/5,sx0+3*u,my+i*bh/5,1.2f*u);}
           float px=sx0+sx*bw*.46f,py=my-sy*bh*.46f;col(OR,OG,OB,1);ring(px,py,6*u,2.6f*u,14);col(1,1,1,.95f);ring(px,py,2*u,2*u,8);};
       stick(cx-56*u,acro::stk[0],acro::stk[1]);stick(cx+56*u,acro::stk[2],acro::stk[3]);
-      float t=std::clamp(acro::throttle,0.f,1.f),ty0=my-bh/2,ty1=my+bh/2;col(1,1,1,.18f);quad(cx-2.5f*u,ty0,cx+2.5f*u,ty0,cx+2.5f*u,ty1,cx-2.5f*u,ty1);
+      float t=AC?std::clamp(acro::throttle,0.f,1.f):0,ty0=my-bh/2,ty1=my+bh/2;col(1,1,1,.18f);quad(cx-2.5f*u,ty0,cx+2.5f*u,ty0,cx+2.5f*u,ty1,cx-2.5f*u,ty1);
       col(OR,OG,OB,1);quad(cx-2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1,cx-2.5f*u,ty1);}}
     // value cells: icon + label, value + unit, a small gauge under it
     {const float* v=drone::velocity;wchar_t a[32];
@@ -277,29 +278,50 @@ static void draw(const GLint* vp){
         else{float e=bx0+std::clamp(fill,0.f,1.f)*(bx1-bx0);quad(bx0,by,e,by,e,by+4*u,bx0,by+4*u);}};
      auto sep=[&](float x){col(1,1,1,.14f);thick(x+4*u,P0+16*u,x-4*u,Dy-12*u,1.2f*u);};
      float lx0=L0+10*u,lx1=cx-170*u,lw=(lx1-lx0)/4,x=lx0;
-     if(agl>=0)swprintf(a,32,agl<100?(drone::aglEst?L"~%.1f":L"%.1f"):(drone::aglEst?L"~%.0f":L"%.0f"),agl);else wcscpy(a,L"--");
-     cellG(x,lw,0,L"ALT",a,L"m",agl/50.f,false,false,agl>=0&&agl<1.f&&vs<-1.f);sep(x+lw);x+=lw;
+     if(!AC){float fl=ground::floorAt(drone::eye[0],drone::eye[2]);agl=fl>-1e8f?std::max(0.f,drone::eye[1]-fl):-1;}
+     if(agl>=0)swprintf(a,32,agl<100?((AC&&drone::aglEst)?L"~%.1f":L"%.1f"):((AC&&drone::aglEst)?L"~%.0f":L"%.0f"),agl);else wcscpy(a,L"--");
+     cellG(x,lw,0,L"ALT",a,L"m",agl/50.f,false,false,AC&&agl>=0&&agl<1.f&&vs<-1.f);sep(x+lw);x+=lw;
      swprintf(a,32,L"%.1f",hs*3.6f);cellG(x,lw,1,L"SPD",a,L"km/h",hs*3.6f/150.f,false,false,false);sep(x+lw);x+=lw;
      swprintf(a,32,L"%+.1f",fabsf(vs)<.05f?0.f:vs);cellG(x,lw,2,L"V.SPD",a,L"m/s",vs/10.f,true,false,false);sep(x+lw);x+=lw;
-     swprintf(a,32,dist<100?L"%.1f":L"%.0f",dist);cellG(x,lw,3,L"HOME",a,L"m",1-drone::signal,false,drone::signal<.5f,false);
-     float rx0=cx+170*u,rx1=R0-10*u,rw=(rx1-rx0)/5;x=rx0;
-     swprintf(a,32,L"%.1f",acro::thrustG);cellG(x,rw,4,L"G-FORCE",a,L"g",acro::thrustG/5.f,false,false,false);sep(x+rw);x+=rw;
-     swprintf(a,32,L"%.0f",acro::throttle*100);cellG(x,rw,5,L"THR",a,L"%",acro::throttle,false,true,false);sep(x+rw);x+=rw;
-     swprintf(a,32,L"%+.0f\u00b0",roundf(acro::rollAngle()*57.3f)+0.f);cellG(x,rw,6,L"ROLL",a,L"",acro::rollAngle()/1.5708f,true,false,false);sep(x+rw);x+=rw;
-     swprintf(a,32,L"%+.0f\u00b0",roundf(-acro::pitchAngle()*57.3f)+0.f);cellG(x,rw,7,L"PITCH",a,L"",-acro::pitchAngle()/1.5708f,true,false,false);sep(x+rw);x+=rw;
-     swprintf(a,32,L"%.0f\u00b0",tune::g("uptilt"));cellG(x,rw,8,L"CAM",a,L"",tune::g("uptilt")/60.f,false,false,false);}
-    // ---- mode selector above the panel: the active mode in the orange pill, the others greyed ----
+     const race::Rider* tr=nullptr;if(chase::mode)for(int i=0;i<chase::frame.count;i++)if(chase::frame.riders[i].id==chase::id)tr=&chase::frame.riders[i];
+     if(tr){float d=hypotf(drone::eye[0]-tr->x,drone::eye[2]-tr->z);swprintf(a,32,d<100?L"%.1f":L"%.0f",d);cellG(x,lw,3,L"RIDER",a,L"m",d/30.f,false,true,false);}
+     else{swprintf(a,32,dist<100?L"%.1f":L"%.0f",dist);cellG(x,lw,3,L"HOME",a,L"m",1-drone::signal,false,drone::signal<.5f,false);}
+     float rx0=cx+170*u,rx1=R0-10*u;
+     float zoom=1/std::max(.05f,drone::fovK);
+     if(AC){float rw=(rx1-rx0)/5;x=rx0;
+      swprintf(a,32,L"%.1f",acro::thrustG);cellG(x,rw,4,L"G-FORCE",a,L"g",acro::thrustG/5.f,false,false,false);sep(x+rw);x+=rw;
+      swprintf(a,32,L"%.0f",acro::throttle*100);cellG(x,rw,5,L"THR",a,L"%",acro::throttle,false,true,false);sep(x+rw);x+=rw;
+      swprintf(a,32,L"%+.0f\u00b0",roundf(acro::rollAngle()*57.3f)+0.f);cellG(x,rw,6,L"ROLL",a,L"",acro::rollAngle()/1.5708f,true,false,false);sep(x+rw);x+=rw;
+      swprintf(a,32,L"%+.0f\u00b0",roundf(-acro::pitchAngle()*57.3f)+0.f);cellG(x,rw,7,L"PITCH",a,L"",-acro::pitchAngle()/1.5708f,true,false,false);sep(x+rw);x+=rw;
+      swprintf(a,32,L"%.0f\u00b0",tune::g("uptilt"));cellG(x,rw,8,L"CAM",a,L"",tune::g("uptilt")/60.f,false,false,false);}
+     else{float rw=(rx1-rx0)/4;x=rx0;
+      if(tr){float rs=0;{static float lx,lz,sp;static ULONGLONG lt;ULONGLONG nw=GetTickCount64();if(lt&&nw>lt){float dd=hypotf(tr->x-lx,tr->z-lz)/((nw-lt)*.001f);if(dd<80)sp+=(dd-sp)*.15f;}lx=tr->x;lz=tr->z;lt=nw;rs=sp;}
+        swprintf(a,32,L"%.0f",rs*3.6f);cellG(x,rw,1,L"R.SPD",a,L"km/h",rs*3.6f/120.f,false,true,false);}
+      else{swprintf(a,32,L"%.0f",drone::heading*57.29578f<0?drone::heading*57.29578f+360:drone::heading*57.29578f);cellG(x,rw,8,L"HDG",a,L"\u00b0",0,false,false,false);}
+      sep(x+rw);x+=rw;
+      swprintf(a,32,L"%+.0f\u00b0",roundf(drone::pitch*57.3f)+0.f);cellG(x,rw,7,L"PITCH",a,L"",drone::pitch/1.5708f,true,false,false);sep(x+rw);x+=rw;
+      swprintf(a,32,L"%.1f",zoom);cellG(x,rw,8,L"ZOOM",a,L"x",(zoom-1)/9.f,false,false,false);sep(x+rw);x+=rw;
+      wcscpy(a,drone::thirdPerson?L"3RD":L"1ST");cellG(x,rw,4,L"VIEW",a,L"",0,false,false,false);}}
+    // ---- state pill above the panel: what the drone does right now (ACRO / ANGLE /
+    // HORIZON / TRAINER, FOLLOW, WATCH, FREE); beside it the other flight modes greyed,
+    // or the followed rider ----
+    auto hl=hud::hints();   // (also fills hud::whoText)
     {static const wchar_t* m[]={L"",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER"};int cur=std::clamp(tune::fmode,1,4);
-     float h=46*u,fs=28*u,tw=width(m[cur],fs),w=tw+h*1.3f,px=58*u,py=P0-h-16*u;
-     float ox=px+w+20*u,os=17*u,ow=0;for(int i=1;i<=4;i++)if(i!=cur)ow+=width(m[i],os)+30*u;
-     col(.06f,.08f,.1f,panelA-.08f);quad(px+w/2,py+7*u,ox+ow+6*u,py+7*u,ox+ow-4*u,py+h-7*u,px+w/2,py+h-7*u);
+     const wchar_t* st=AC?m[cur]:chase::mode==2?L"FOLLOW":chase::mode==1?L"WATCH":L"FREE";
+     float h=46*u,fs=28*u,tw=width(st,fs),w=tw+h*1.3f,px=58*u,py=P0-h-16*u;
+     float ox=px+w+20*u,os=17*u,ow=0;
+     std::wstring side=AC?L"":chase::mode?hud::whoText:L"";
+     if(AC){for(int i=1;i<=4;i++)if(i!=cur)ow+=width(m[i],os)+30*u;}else if(!side.empty())ow=width(side.c_str(),os+2*u)+30*u;
+     if(ow>0){col(.06f,.08f,.1f,panelA-.08f);quad(px+w/2,py+7*u,ox+ow+6*u,py+7*u,ox+ow-4*u,py+h-7*u,px+w/2,py+h-7*u);}
      col(.06f,.08f,.1f,panelA+.12f);roundRect(px,py,px+w,py+h,h/2,true);
      col(OR,OG,OB,1);roundRect(px,py,px+w,py+h,h/2,false,2.6f*u);
      thick(px-34*u,py+h-6*u,px-23*u,py+6*u,5*u);thick(px-19*u,py+h-6*u,px-8*u,py+6*u,5*u);
-     textC(m[cur],px+w/2,py+h/2,fs,1,1,1);
-     float xx=ox+6*u;for(int i=1;i<=4;i++)if(i!=cur){textV(m[i],xx,py+h/2,os,1,1,1,.55f,false);xx+=width(m[i],os)+30*u;}}
+     textC(st,px+w/2,py+h/2,fs,1,1,1);
+     if(AC){float xx=ox+6*u;for(int i=1;i<=4;i++)if(i!=cur){textV(m[i],xx,py+h/2,os,1,1,1,.55f,false);xx+=width(m[i],os)+30*u;}}
+     else if(!side.empty()){COLORREF c=hud::whoCol;float r=c?GetRValue(c)/255.f:1,g=c?GetGValue(c)/255.f:1,b=c?GetBValue(c)/255.f:1;
+        textV(side.c_str(),ox+6*u,py+h/2,os+2*u,r,g,b,.95f,false);}}
     // ---- control help: the lower row of the panel ----
-    {auto list=hud::hints();
+    {auto& list=hl;
      float avail=R0-L0-60*u,ks=16*u,ls=19*u,ty=(Dy+P1)/2;
      auto natural=[&](float k){float t=0;for(auto& h:list)t+=width(h.key,ks*k)+14*u*k+8*u*k+width(h.label.c_str(),ls*k);return t;};
      float k=1,nat=natural(1),minGap=22*u;
