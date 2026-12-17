@@ -64,7 +64,8 @@ static void toggle(bool on){
     {int& savedMode=H->persist->savedMode;auto mode=(int*)((BYTE*)GetModuleHandleW(nullptr)+0x3df798);
      if(on&&savedMode<0&&*mode>=0&&*mode<=2){savedMode=*mode;*mode=2;fx::note("drone camera mode %d -> 2\n",savedMode);}
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
-    if(!on){replaycam::restore();fovmem::restore();spatial::restore();H->camera->override_=false;}else replaycam::reset();
+    if(on)replaycam::reset();
+    if(!on){replaycam::restore();fovmem::restore();spatial::restore();H->camera->override_=false;}
     else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
     chase::reset();acro::active=false;enabled=on;if(tune::uiSwitch())tune::hideUi(on);else replayUi(on);init=false;bank=0;memset(velocity,0,sizeof velocity);memset(accel,0,sizeof accel);
     fx::note("drone on=%d suppressed=%d\n",int(on),polls);
