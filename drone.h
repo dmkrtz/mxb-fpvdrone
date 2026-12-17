@@ -14,7 +14,7 @@ static float fovK=1;static int wpAt;static float wpPos[3],wpHead,wpPitch;
 struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
 static float drawn[6],bodyTilt,camEye[3],drawnBody[9];static bool drawnAcro;   // drawn: drone pose of the image on screen (model.h)
 static float eye[3],heading,pitch,bank,velocity[3],accel[3],camera[16];
-static float agl=-1;   // height over the ground for the OSD, -1 unknown
+static float agl=-1;static bool aglEst;   // height over the ground for the OSD (-1 unknown; aglEst: from the last known ground)
 // camera[] is in the game's convention (row 2 = forward). OpenGL looks down -z:
 // glView = camera with row 2 negated - for unprojecting the depth buffer and for
 // drawing our own things (shadow) into the game's 3D view.
@@ -229,7 +229,7 @@ static void controls(HDC dc,bool track){
     {float hv=hypotf(velocity[0],velocity[2]),want=std::clamp((3.f-hv)/1.5f,0.f,1.f);   // landing allowed below 1.5 m/s, gone at 3
      ground::land+=(want-ground::land)*(1-expf(-dt*(want>ground::land?3.f:8.f)));}
     ground::move(eye,velocity,dt);
-    if(acro::active){float fl=ground::floorFor(eye);acro::onGround=fl>-1e8f&&eye[1]<fl+.3f;agl=fl>-1e8f?std::max(0.f,eye[1]-fl):-1.f;
+    if(acro::active){float fl=ground::floorFor(eye);acro::onGround=fl>-1e8f&&eye[1]<fl+.3f;{static float lastFl=-1e9f;if(fl>-1e8f){lastFl=fl;aglEst=false;agl=std::max(0.f,eye[1]-fl);}else if(lastFl>-1e8f){aglEst=true;agl=std::max(0.f,eye[1]-lastFl);}else agl=-1;}
         if(acro::resting&&acro::onGround&&velocity[1]<0)velocity[1]=0;}   // lying: no bouncing
 }
 // Per frame, from the SwapBuffers hook.
