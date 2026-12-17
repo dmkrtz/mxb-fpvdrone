@@ -125,7 +125,7 @@ static fs::file_time_type coreStamp;
 static unsigned generation;
 static const Host host={
     CORE_ABI,nullptr,fx::write,readRace,riderName,pad::route,camhook::install,camhook::remove,
-    &camhook::cam,&frame3d,&persist,&stage
+    &camhook::cam,&frame3d,&persist,&stage,&race::spectate
 };
 static Host hostCopy;
 static void unloadCore(bool keepFlying){
