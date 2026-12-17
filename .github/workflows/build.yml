@@ -1,0 +1,79 @@
+# Builds MXB FPV Drone on GitHub's Windows runners (MSVC, same CMake build as build.ps1) and, on request,
+# publishes the playable plugin ZIP as a GitHub pre-release (Preview) or release (Stable).
+#   Preview = only mxb-fpvdrone-preview-<version>.zip (manual install, MXB-UI updater loadable)
+#   Stable  = mxb-fpvdrone-<version>.zip + SHA256SUMS.txt
+# Start: Actions tab -> Build -> Run workflow (or: gh workflow run build.yml -f channel=preview)
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "none = build only, preview = pre-release, stable = release"
+        type: choice
+        options: [none, preview, stable]
+        default: preview
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $v = [regex]::Match((Get-Content version.h -Raw), 'FPV_VERSION "([0-9.]+)"').Groups[1].Value
+          if (-not $v) { throw 'FPV_VERSION not found' }
+          "FPV_V=$v" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S . -B build -A x64
+          if ($LASTEXITCODE) { throw 'configure' }
+          cmake --build build --config Release
+          if ($LASTEXITCODE) { throw 'compile' }
+          & .\build\Release\route_test.exe
+          if ($LASTEXITCODE) { throw "controller routing test $LASTEXITCODE" }
+
+      - name: Plugin ZIP
+        shell: pwsh
+        run: |
+          $pack = 'dist\pack'
+          New-Item -ItemType Directory -Force "$pack\mxb_fpvdrone" | Out-Null
+          Copy-Item build\Release\mxb_fpvdrone.dlo $pack\
+          Copy-Item build\Release\core\fpvdrone_core.dll "$pack\mxb_fpvdrone\"
+          $name = if ('${{ inputs.channel }}' -eq 'stable') { "mxb-fpvdrone-$env:FPV_V.zip" } else { "mxb-fpvdrone-preview-$env:FPV_V.zip" }
+          Compress-Archive -Path "$pack\*" -DestinationPath "dist\$name"
+          "ZIP_NAME=$name" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          Get-FileHash "dist\$name" -Algorithm SHA256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mxb-fpvdrone-${{ github.sha }}
+          path: dist/*.zip
+
+      - name: Release
+        if: inputs.channel != 'none'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v$env:FPV_V"; $zip = "dist\$env:ZIP_NAME"; $assets = @($zip)
+          if ('${{ inputs.channel }}' -eq 'stable') {
+            $sum = '{0}  {1}' -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant(), $env:ZIP_NAME
+            $sum | Set-Content dist\SHA256SUMS.txt -Encoding ascii
+            $assets += 'dist\SHA256SUMS.txt'; $flags = @('--latest'); $title = "MXB FPV Drone $env:FPV_V"
+            $notes = "MXB FPV Drone $env:FPV_V."
+          } else {
+            $flags = @('--prerelease'); $title = "MXB FPV Drone $env:FPV_V (Preview)"
+            $notes = "Preview ${env:FPV_V}: the plugin ZIP for manual installation (copy the contents into the MX Bikes plugins folder)."
+          }
+          $tags = @(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if ($tags -contains $tag) { gh release upload $tag --clobber @assets }
+          else { gh release create $tag --target ${{ github.sha }} --title $title --notes $notes @flags @assets }
+          if ($LASTEXITCODE) { throw 'release failed' }
