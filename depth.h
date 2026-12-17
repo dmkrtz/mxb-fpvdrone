@@ -116,7 +116,8 @@ static void sample(const float* view,const float* proj,int w,int h,const float* 
     QueryPerformanceCounter(&t1);QueryPerformanceFrequency(&fq);ms+=double(t1.QuadPart-t0.QuadPart)*1000/fq.QuadPart;
 }
 static void process(const float* row,const Slot& s){
-    const int GX=16,GY=10;samples=hits=0;int w=s.w,gy=s.gy;float v=s.v;const float* iv=s.iv;const float* eye=s.eye;
+    // 40 samples per row: the row is read every 2nd/4th frame only, the CPU side is cheap
+    const int GX=40,GY=10;samples=hits=0;int w=s.w,gy=s.gy;float v=s.v;const float* iv=s.iv;const float* eye=s.eye;
     for(int gx=0;gx<GX;gx++){
         float u=(gx+.5f)/GX;int px=std::min(w-1,int(u*w));
         float z=row[px];samples++;
@@ -156,6 +157,22 @@ static bool at(float x,float z,float& y){
 }
 // A drawn obstacle (fence, wall, bank edge) stands in this cell and reaches up to
 // height y: the cell's highest seen point is well above its lowest.
+// The drone is in cell (x,z) at height y, far below the surface stored there: what
+// was stored is an overhang - a tree canopy or the start gate, seen from above while
+// flying high (the ground under a tree is never visible from above). If there is
+// ground at the drone's height within 3 m, the drone came in from the side and flies
+// under it: the cell is corrected to that ground (the drone is really there, so the
+// floor cannot be higher) and true is returned. A cliff or a vertical bank face has no
+// lower ground beside the drone and stays a floor.
+static bool overhang(float x,float z,float y,float& floor){
+    float here;if(!at(x,z,here)||here<y+2.f)return false;   // own cell, or its neighbours where it was never seen
+    float low=1e9f;
+    for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){
+        auto it=surf.find(key(x+i,z+j));if(it!=surf.end())low=std::min(low,it->second);}
+    if(low>y+.5f)return false;
+    surf[key(x,z)]=low;floor=low;
+    return true;
+}
 static bool wall(float x,float z,float y){
     auto k=key(x,z);auto t=top.find(k);if(t==top.end())return false;
     auto b=surf.find(k);if(b==surf.end())return false;
