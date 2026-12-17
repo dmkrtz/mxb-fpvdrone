@@ -162,3 +162,7 @@ F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experi
 - 0.9.11: the cross also stays after touching down (acro: until it lifts off again; free flight: until the sticks move) and goes with the take-off.
 - 0.9.12: third person aims from the chase camera through the middle of the picture (it used the drone's own FPV camera direction, which mostly looks up in third person - no ground, no cross).
 - 0.9.13: after touch-down the cross stays 1 s and fades out (0.3 s); aiming again (Select held) always shows the new aim point.
+
+## 1.0.0
+
+First full release: one ZIP with the loader, the core and the controller icons (unpack into MX Bikes\plugins), README install section. Same code as 0.9.13.
