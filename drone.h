@@ -275,10 +275,14 @@ static void frame(HDC dc){
         if(hv>4){float vy=atan2f(velocity[0],velocity[2]),w=std::clamp((hv-4)/8,0.f,1.f);want+=chase::wrap(vy-want)*w;}
         if(!have){cy=want;}
         cy+=chase::wrap(want-cy)*(1-expf(-fdt*3.f));
-        float tgt[3]={eye[0]-sinf(cy)*2.6f,eye[1]+.9f,eye[2]-cosf(cy)*2.6f};
+        float tgt[3]={eye[0]-sinf(cy)*2.3f,eye[1]+.7f,eye[2]-cosf(cy)*2.3f};
         float d2=0;for(int i=0;i<3;i++)d2+=(tgt[i]-cpos[i])*(tgt[i]-cpos[i]);
         if(!have||d2>15*15)memcpy(cpos,tgt,12);have=true;
-        for(int i=0;i<3;i++)cpos[i]+=(tgt[i]-cpos[i])*(1-expf(-fdt*7.f));
+        for(int i=0;i<3;i++)cpos[i]+=(tgt[i]-cpos[i])*(1-expf(-fdt*12.f));
+        // a camera arm, not a rope: 1.8-3.2 m from the quad whatever the speed
+        // (following by lag alone left it 10-20 m behind in fast flight)
+        {float v[3]={cpos[0]-eye[0],cpos[1]-eye[1],cpos[2]-eye[2]},l=sqrtf(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);
+         float lc=std::clamp(l,1.8f,3.2f);if(l>1e-3f&&lc!=l)for(int i=0;i<3;i++)cpos[i]=eye[i]+v[i]*(lc/l);}
         for(int i=0;i<3;i++)camEye[i]=camEye[i]+(cpos[i]-camEye[i])*tp;
         if(tp>.5f){   // level camera looking at the quad (slightly above it)
             float d[3]={eye[0]-camEye[0],eye[1]+.25f-camEye[1],eye[2]-camEye[2]};
