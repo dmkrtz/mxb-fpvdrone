@@ -70,9 +70,15 @@ static void settle(){if(phase==1&&wait<-1)wait++;}
 // k: wanted tan scale (>1 wider), like fovScale.
 static void apply(float k){
     if(!ok())return;
-    auto& C=*H->camera;float base=C.raw[off/4];
-    float fy=toFy(base,kind),want=2*atanf(std::clamp(tanf(fy*.5f)*k,.05f,20.f));
-    C.fovBase=base;C.fovValue=fromFy(want,kind);C.fovOff=off;
+    // The copy may already carry our own value (setupView runs more than once on the
+    // main camera per frame): never scale that again, or the FOV flips frame to frame
+    // (judder, double image). Keep the game's own value.
+    static float gameBase,written;
+    auto& C=*H->camera;float r=C.raw[off/4];
+    if(written!=0&&fabsf(r-written)<=fabsf(written)*1e-4f&&gameBase!=0)r=gameBase;else gameBase=r;
+    float fy=toFy(r,kind),want=2*atanf(std::clamp(tanf(fy*.5f)*k,.05f,20.f));
+    written=fromFy(want,kind);
+    C.fovBase=r;C.fovValue=written;C.fovOff=off;
 }
 static void restore(){if(H&&H->abi>=5)H->camera->fovOff=0;}
 }
