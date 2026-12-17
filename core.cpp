@@ -88,6 +88,7 @@ static bool restorePending;
 #include "hwwatch.h"
 static void detach(){
     buzz::stop();
+    fovmem::restore();
     zbuf::release();
     tune::shutdown();
     hwwatch::arm(false);if(hwwatch::veh){RemoveVectoredExceptionHandler(hwwatch::veh);hwwatch::veh=nullptr;}
@@ -169,12 +170,12 @@ static void frameInner(HDC dc){
     buzz::update();
     if(drone::enabled){checkBlocked();overlay(dc);}
 }
-static void shutdown(){drone::shutdown();buzz::stop();}
+static void shutdown(){fovmem::restore();drone::shutdown();buzz::stop();}
 static bool enabled(){return drone::enabled;}
 static Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
-    if(!host||(host->abi!=CORE_ABI&&host->abi!=3))return nullptr;
-    core.abi=host->abi;   // an older loader (3) keeps working, only without FOV control
+    if(!host||(host->abi!=CORE_ABI&&host->abi!=4&&host->abi!=3))return nullptr;
+    core.abi=host->abi;   // an older loader keeps working: 4 without the game FOV (frustum scaling), 3 without FOV control
     H=host;root=host->root;tune::load(root);restorePending=true;ground::lineHeight=chase::lineHeight;
     fx::note("core %s build %s %s\n",FPV_VERSION,__DATE__,__TIME__);
     return &core;

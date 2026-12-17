@@ -84,3 +84,7 @@ Goal: a cinematic FPV broadcast chase in the style of MXGP drone footage. Tuned 
 Ctrl+D adds `Curv | Orbit is/want | dist | Air` to the HUD and writes four lines per second to the log:
 
 `flw orbit=.. want=.. rate=.. dist=.. curv=.. air=.. crash=.. wall=.. brake=..`
+
+## Rider switch (0.7.1)
+
+D-pad switch: the camera spring turns to the new rider in about 0.9 s (easing back to the normal response over 1.25 s), without the hard "rider stays in the picture" limit, which snapped the view onto the new, far rider in one frame. The flight over the track is capped at 60 m/s (was 35: a far switch took 10 s and more).

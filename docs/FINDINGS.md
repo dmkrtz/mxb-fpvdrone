@@ -64,3 +64,9 @@ Names in the plugin come from `RaceAddEntry`; the client table is matched by nam
 ## Stage 0 with riders: online spectating / replay without EventInit (0.6.16)
 
 Spectating an online session (replay UI with "Live", Race2 start sequence) and a replay opened from the main menu run with stage 0: the game never called EventInit. The menu guard refused F6 there ("no event loaded (menu)"). Now stage 0 counts as the menu only while the race feed has no riders; with riders the drone starts (and Space hides the replay UI as in stage 1). Back in the menu (no riders for 1.5 s) the drone turns off.
+
+## Drone FOV and the game's shadows / culling (0.6.17-0.7.0)
+
+Scaling glFrustum (loader, fovScale) only widens the picture. The game fits its sun shadow maps (the glOrtho passes before the 3D view: "OOOFFF") and culls / picks LOD with its own field of view, so a wider drone FOV showed cut-off shadows and grey, unrendered ground at the edges.
+- 0.6.17 searched the whole process memory for the FOV value: 4 minutes over 10 GB of private memory, 400 candidates (cap), none moved the view. Dropped.
+- 0.7.0 (loader ABI 5): the loader copies the main-pass camera object (setupView's input) into Camera::raw; the core finds the FOV field in it (deg / rad / half / tan, vertical or horizontal), confirms it with a +10 % test and has the loader write the drone FOV there in every pass that carries the game's value. Needs the new loader (`build.ps1 -Install`, game closed). With an ABI 4 loader the core keeps frustum scaling. Logged as "fov: ...", including a dump of the camera object.

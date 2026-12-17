@@ -17,8 +17,15 @@ static uintptr_t hookFn(uintptr_t ctx,uintptr_t b,uintptr_t c,uintptr_t d){
         uintptr_t object=*(uintptr_t*)(ctx+0x30);
         // The camera sits on the stack and moves between frames: match the layout.
         if(ctx-object==mainGap){
+            memcpy(cam.raw,(void*)object,sizeof cam.raw);cam.rawStamp++;
             if(cam.override_)memcpy((void*)(object+0x60),cam.world,sizeof cam.world);
             else{memcpy(cam.game,(void*)(object+0x60),sizeof cam.game);cam.gameValid=true;}
+        }
+        // Drone FOV in the game's own camera (all passes that carry the game's value).
+        int off=cam.fovOff;
+        if(cam.override_&&off>=4&&off<(int)sizeof cam.raw&&!(off&3)){
+            float* f=(float*)(object+off);float b=cam.fovBase;
+            if(b!=0&&fabsf(*f-b)<=fabsf(b)*1e-4f)*f=cam.fovValue;
         }
     }__except(EXCEPTION_EXECUTE_HANDLER){}
     return tramp(ctx,b,c,d);

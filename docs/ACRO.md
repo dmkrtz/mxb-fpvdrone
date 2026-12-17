@@ -1,6 +1,6 @@
 # Acro and Angle flight
 
-State: version 0.6.15. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
+State: version 0.7.2. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
 
 ## Flight modes (free flight only)
 
@@ -60,3 +60,21 @@ Everything above was built and checked offline (`tools/acro_test.ps1`); the feel
 - Shadow: sized like the drawn model (motors at 0.1 m, props 0.076 m); frame, body and motors full, prop discs faint; darker and sharper in contact, always under the quad's body. It was one dark blob 1.7x the quad's size lying over the body when standing on the ground.
 - Orbit view (0.6.14, third person): hold the left mouse button and drag to turn the chase camera around the quad (2.4 m arm, from just above the ground to steeply above). The view stays until the quad flies faster than 1.5 m/s, then it swings back behind it.
 - Sun direction (0.6.15): the loader reads it from glLightfv as M^T * p, which is not the world direction here - the shadow and the model's lighting turned with the camera (visible in the orbit view). The core now takes the reading that stays still while the camera turns (V * w: the game gives the light in world space under the view matrix) and logs "shadow: sun is world-space". Model lighting uses the same direction.
+
+## Flight modes, rates and modifiers (0.7.2)
+
+Like a real flight controller (Betaflight): four modes plus modifiers, all on the F8 page "Acro / FPV". Select held / T cycles Cinematic -> Acro -> Angle -> Horizon -> Acro Trainer.
+
+| Mode | Stick sets | Stick centred | Flips |
+|---|---|---|---|
+| Acro | rotation rate | holds the attitude | yes |
+| Angle | tilt (up to "max tilt") | levels itself | no |
+| Horizon | tilt near the centre, rate towards full stick (blend 30-90 % stick) | levels itself | yes, at full stick |
+| Acro Trainer | rotation rate | holds the attitude | no: tilt held inside "Acro Trainer: tilt limit" (35 deg), never upside down |
+
+- Rates: Actual Rates. Centre rate (small stick, 200 deg/s), max rate (full stick, 670 deg/s), expo (0.35). Yaw has its own centre / max (180 / 450). Formula: rate = centre * x + (max - centre) * |x| * (x^5 * expo + x * (1 - expo)). Checked offline: 10 % stick 23 deg/s, 50 % 179, 100 % 670.
+- Throttle mid / expo (Betaflight): flattens the throttle round the mid point (0.35, near hover), expo 0 = linear.
+- Air Mode (on by default): full attitude control at zero throttle. Off: under 8 % throttle the motors lose their grip and the quad keeps tumbling the way it turned.
+- Altitude Hold: the throttle becomes a climb / sink rate (up to +8 / -5 m/s, deadband round hover); the thrust is tilt-compensated, so the height stays while tilting. Checked offline: vy 0.00 after a forward tilt at mid throttle.
+- Turtle mode (off by default): upside down on the ground the quad does not turn upright by itself; pitch / roll stick flip it over (motors reversed). Off: it turns upright by itself (0.6.8).
+- Not built: 3D mode (reversible motors). It needs a centre-zero throttle, which fights the gamepad layouts' centre = hover.
