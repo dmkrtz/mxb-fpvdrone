@@ -232,9 +232,16 @@ static void draw(const GLint* vp){
      if(now<until){const wchar_t* t=tip[std::clamp(tune::fmode,1,4)];float a=std::min(1.f,(until-now)/1000.f);
         text(t,cx-width(t,24*u)/2,cy+170*u,24*u,1,1,1,a);}}
     // ---- bottom panel: values, centre sticks and the control help in one piece ----
-    float L0=40*u,R0=W-40*u,P0=Hh-206*u,Dy=Hh-112*u,P1=Hh-56*u,NT=P0-24*u;
-    {col(.06f,.08f,.1f,panelA);roundRect(L0,P0,R0,P1,16*u,true);
-     col(1,1,1,.12f);roundRect(L0,P0,R0,P1,16*u,false,1.2f*u);
+    float L0=14*u,R0=W-14*u,P0=Hh-164*u,Dy=Hh-70*u,P1=Hh-12*u,NT=P0-26*u;
+    {const float NA=132*u,NB=137*u,cr=16*u;   // notch top / bottom half widths, corner radius
+     col(.06f,.08f,.1f,panelA);roundRect(L0,P0,R0,P1,cr,true);
+     quad(cx-NA,NT,cx+NA,NT,cx+NB,P0,cx-NB,P0);   // the raised centre: same fill, no overlap
+     // one outline round the whole shape, notch included
+     {std::vector<float> pt;auto P=[&](float x,float y){pt.push_back(x);pt.push_back(y);};
+      auto arc=[&](float ox,float oy,float a0,float a1){for(int i=0;i<=6;i++){float a=a0+(a1-a0)*i/6;P(ox+cosf(a)*cr,oy+sinf(a)*cr);}};
+      arc(L0+cr,P0+cr,3.14159f,4.71239f);P(cx-NB,P0);P(cx-NA,NT);P(cx+NA,NT);P(cx+NB,P0);
+      arc(R0-cr,P0+cr,4.71239f,6.28318f);arc(R0-cr,P1-cr,0,1.5708f);arc(L0+cr,P1-cr,1.5708f,3.14159f);P(pt[0],pt[1]);
+      col(1,1,1,.16f);for(size_t i=2;i+1<pt.size();i+=2)thick(pt[i-2],pt[i-1],pt[i],pt[i+1],1.3f*u);}
      col(1,1,1,.1f);thick(L0+14*u,Dy,R0-14*u,Dy,1.2f*u);
      // orange accents on the outer top corners
      col(OR,OG,OB,1);
@@ -243,8 +250,7 @@ static void draw(const GLint* vp){
         for(int i=0;i<6;i++){float a0=1.5708f*i/6,a1=1.5708f*(i+1)/6;
             thick(x+dir*(16*u-cosf(a0)*16*u),P0+16*u-sinf(a0)*16*u,x+dir*(16*u-cosf(a1)*16*u),P0+16*u-sinf(a1)*16*u,3.5f*u);}}
      // centre notch, raised
-     col(.04f,.05f,.07f,.8f);quad(cx-132*u,NT,cx+132*u,NT,cx+152*u,Dy,cx-152*u,Dy);
-     col(1,1,1,.2f);thick(cx-132*u,NT,cx+132*u,NT,1.4f*u);thick(cx-132*u,NT,cx-152*u,Dy,1.4f*u);thick(cx+132*u,NT,cx+152*u,Dy,1.4f*u);
+     col(0,0,0,.18f);roundRect(cx-124*u,NT+8*u,cx+124*u,Dy-8*u,10*u,true);   // a slightly deeper well behind the sticks
      col(OR,OG,OB,1);thick(cx-170*u,Dy-8*u,cx-163*u,Dy-46*u,6*u);thick(cx+170*u,Dy-8*u,cx+163*u,Dy-46*u,6*u);
      // the two pad sticks as crosshairs, the throttle between them
      {float bw=82*u,bh=70*u,my=(NT+Dy)/2+2*u;
@@ -284,7 +290,7 @@ static void draw(const GLint* vp){
      swprintf(a,32,L"%.0f\u00b0",tune::g("uptilt"));cellG(x,rw,8,L"CAM",a,L"",tune::g("uptilt")/60.f,false,false,false);}
     // ---- mode selector above the panel: the active mode in the orange pill, the others greyed ----
     {static const wchar_t* m[]={L"",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER"};int cur=std::clamp(tune::fmode,1,4);
-     float h=46*u,fs=28*u,tw=width(m[cur],fs),w=tw+h*1.3f,px=86*u,py=P0-h-16*u;
+     float h=46*u,fs=28*u,tw=width(m[cur],fs),w=tw+h*1.3f,px=58*u,py=P0-h-16*u;
      float ox=px+w+20*u,os=17*u,ow=0;for(int i=1;i<=4;i++)if(i!=cur)ow+=width(m[i],os)+30*u;
      col(.06f,.08f,.1f,panelA-.08f);quad(px+w/2,py+7*u,ox+ow+6*u,py+7*u,ox+ow-4*u,py+h-7*u,px+w/2,py+h-7*u);
      col(.06f,.08f,.1f,panelA+.12f);roundRect(px,py,px+w,py+h,h/2,true);

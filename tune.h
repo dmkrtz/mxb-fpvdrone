@@ -58,6 +58,13 @@ static bool osdOn=true;   // pilot OSD (osd.h)
 // Pilot level: a recommended set-up per experience (flight mode, assists, rates,
 // camera); 5 = Custom (anything changed by hand).
 static int pilot=5;
+// Drone design (model.h; meant to travel with the drone once there is a relay):
+// colours from one palette, accessories.
+static int dFrame=0,dAccent=2,dProps=0,dTpu=0,dAnt=2,dCam=1;
+static const char* colNames="[\"Carbon black\",\"White\",\"Red\",\"Orange\",\"Yellow\",\"Green\",\"Blue\",\"Purple\",\"Pink\",\"Gunmetal\"]";
+static const float palette[10][3]={{.045f,.045f,.05f},{.78f,.78f,.8f},{.6f,.05f,.04f},{.85f,.3f,.02f},{.85f,.65f,.03f},{.1f,.55f,.08f},{.04f,.18f,.7f},{.35f,.08f,.6f},{.85f,.15f,.45f},{.2f,.21f,.23f}};
+struct DOpt{const char* id;int* v;int n;};
+static DOpt dopts[]={{"d_frame",&dFrame,10},{"d_accent",&dAccent,10},{"d_props",&dProps,10},{"d_tpu",&dTpu,10},{"d_ant",&dAnt,4},{"d_cam",&dCam,3}};
 static const char* pilotNotes[]={
  "Never flown a drone. ANGLE mode with Altitude Hold: the stick tilts the quad and it levels itself when you let go, the height holds by itself, it cannot flip. Camera looks almost straight ahead. Learn: hovering, flying forward, turning, landing.",
  "Can fly Angle. ACRO TRAINER: the stick now turns the quad and it stays tilted when you let go - like real acro - but it cannot tilt further than 35 deg and never goes upside down. You control the height yourself. Learn: holding a tilt, coordinated turns with yaw.",
@@ -83,7 +90,7 @@ static constexpr int NMODES=5;
 inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;return 0;}
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
-static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\npilot=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn),pilot);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
+static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\npilot=%d\nd_frame=%d\nd_accent=%d\nd_props=%d\nd_tpu=%d\nd_ant=%d\nd_cam=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn),pilot,dFrame,dAccent,dProps,dTpu,dAnt,dCam);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
 static void setP(const char* id,float v){for(auto&p:ps)if(!strcmp(p.id,id))p.v=std::clamp(v,p.mn,p.mx);}
 static void applyPilot(int k){
     pilot=std::clamp(k,0,5);if(pilot>4)return;auto& L=levels[pilot];
@@ -95,12 +102,21 @@ static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
 static void load(const fs::path& root){
     file=root/L"fpvdrone_settings8.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
-        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
+        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strncmp(k,"d_",2)){for(auto& o:dopts)if(!strcmp(o.id,k))*o.v=std::clamp(int(v),0,o.n-1);}else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
 }
 static std::string json(){
-    std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"}};
-    for(int i=0;i<5;i++){
+    std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"}};
+    for(int i=0;i<6;i++){
         s+=std::string(i?",":"")+"{\"id\":\""+pg[i][0]+"\",\"label\":\""+pg[i][1]+"\",\"items\":[";bool first=true;
+        if(i==5){
+            auto ch=[](const char* id,const char* label,int v,const char* opts){return std::string("{\"type\":\"choice\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"style\":\"dropdown\",\"value\":"+std::to_string(v)+",\"options\":"+opts+"},";};
+            s+="{\"type\":\"note\",\"text\":\"Your quad as it shows in the third-person view (V / Select). The FPV camera tilts with the camera uptilt.\"},";
+            s+=ch("d_frame","Frame (arms, plates)",dFrame,colNames);
+            s+=ch("d_accent","Accents (standoffs, motor caps)",dAccent,colNames);
+            s+=ch("d_props","Props",dProps,colNames);
+            s+=ch("d_tpu","TPU parts (mounts, antenna caps, strap)",dTpu,colNames);
+            s+=ch("d_ant","Antenna",dAnt,"[\"None\",\"One\",\"Two (V)\",\"Two long whips\"]");
+            std::string last=ch("d_cam","Action camera",dCam,"[\"None\",\"GoPro\",\"Naked GoPro (small)\"]");last.pop_back();s+=last;first=false;}
         if(i==4){
             auto B=[](bool b){return std::string(b?"true":"false");};
             auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"},";};
@@ -145,6 +161,7 @@ static void tick(){
             if(!strcmp(id,"sound_on")){soundOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"sound_vol")){soundVol=std::clamp(num(e,"\"value\":")/100.f,0.f,1.f);changed=true;}
             if(!strcmp(id,"preset")){int k=int(num(e,"\"value\":"));if(k>=0&&k<4){apply(k);changed=true;}}
+            for(auto& o:dopts)if(!strcmp(id,o.id)){*o.v=std::clamp(int(num(e,"\"value\":")),0,o.n-1);changed=true;}
             if(!strcmp(id,"pilot")){applyPilot(int(num(e,"\"value\":")));fx::note("pilot level %d\n",pilot+1);changed=true;}
             if(!strcmp(id,"fmode")){fmode=std::clamp(int(num(e,"\"value\":")),0,NMODES-1);pilot=5;changed=true;}
             if(!strcmp(id,"air_mode")){airMode=strstr(e,"\"value\":true")!=nullptr;pilot=5;changed=true;}

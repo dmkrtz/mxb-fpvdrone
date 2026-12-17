@@ -132,3 +132,11 @@ F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experi
 - Mode selector above the panel: the active mode in the orange pill, the other modes greyed beside it.
 - Text centring by ink: the glyph atlas now records each glyph's ink left / right and the capital height, so "ACRO" (and key tags, values) sit exactly centred, also italic.
 - Outer frame corners removed (doubled the panels' frames); compass shows degree numbers every 15.
+
+## Drone design, full-width OSD, Space (0.8.0-0.8.2)
+
+- F8 page "Drone design" (tune.h `dopts`, saved as d_frame / d_accent / d_props / d_tpu / d_ant / d_cam): colours from a 10-colour palette for frame, accents (standoffs, motor caps), props and TPU parts; antenna none / one / V pair / long whips; action camera none / GoPro / naked GoPro.
+- model.h: the FPV camera now tilts with the camera uptilt, with TPU side mounts; the props blur in their colour.
+- The values live in tune (local ini). Showing them to others needs the relay: send the six small ints with the drone pose and draw remote drones with them. Not built yet.
+- OSD bottom panel reaches the screen edges (14 px margin); the raised centre is part of the panel (same fill, one outline round the whole shape, a slightly deeper well behind the sticks) instead of a darker overlapping block.
+- Space toggles the HUD/OSD like H.
