@@ -7,10 +7,11 @@ static std::mutex guard;
 static Segment line[8192];
 static Frame data;
 static Rider local;
+static Spectate spectate={-1,0};
 static ULONGLONG localTime;
 static void reset(bool track){
     std::lock_guard lock(guard);
-    data.count=0;localTime=data.stamp=0;
+    data.count=0;localTime=data.stamp=0;spectate.num=-1;
     if(track){++data.revision;data.segments=0;}
 }
 }
@@ -34,6 +35,15 @@ API void RunTelemetry(void* p,int bytes,float,float progress){
     std::lock_guard lock(race::guard);
     race::local={-100001,xyz[0],xyz[1],xyz[2],yaw,progress,0};
     race::localTime=GetTickCount64();
+}
+// Official API: int SpectateVehicles(int n, SPluginsSpectateVehicle_t* v {int raceNum; char name[100]}, int current, int* select).
+// The game calls it with the current selection: a click in its standings (or MXB-MRP3 asking for a rider) shows up
+// as a new selection. We only read it (return 0 = no change requested).
+API int SpectateVehicles(int n,void* v,int cur,int*){
+    if(!v||n<=0||n>128||cur<0||cur>=n)return 0;
+    int num=*(int*)((char*)v+cur*104);
+    if(num!=race::spectate.num){race::spectate.num=num;InterlockedIncrement(&race::spectate.stamp);}
+    return 0;
 }
 // Official API: SPluginsRaceAddEntry_t {int m_iRaceNum; char m_szName[100]; ...}
 namespace race{static std::map<int,std::string> names;}
