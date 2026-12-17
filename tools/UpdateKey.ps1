@@ -14,7 +14,8 @@ $dir=Join-Path $env:LOCALAPPDATA 'mxb-fpvdrone';$path=Join-Path $dir 'update-key
 # The Claude app (MSIX) redirects AppData writes of the sessions it starts into its package folder: look there too.
 if(!(Test-Path $path)){$alt=Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter 'Claude_*' -ErrorAction SilentlyContinue|ForEach-Object{Join-Path $_.FullName 'LocalCache\Local\mxb-fpvdrone\update-key.bin'}|Where-Object{Test-Path $_}|Select-Object -First 1;if($alt){$path=$alt}}
 function RawBlob {
-  if($env:FPV_UPDATE_KEY){return [Convert]::FromBase64String($env:FPV_UPDATE_KEY.Trim())}
+  if($env:FPV_UPDATE_KEY){$b64=$env:FPV_UPDATE_KEY -replace '[^A-Za-z0-9+/=]',''
+    try{return [Convert]::FromBase64String($b64)}catch{throw "FPV_UPDATE_KEY is not valid base64 (length $($env:FPV_UPDATE_KEY.Length), $($b64.Length) base64 characters)"}}
   if(!(Test-Path $path)){throw "No key: run ./tools/UpdateKey.ps1 -New"}
   [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($path),$null,'CurrentUser')
 }
