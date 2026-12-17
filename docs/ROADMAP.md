@@ -8,6 +8,8 @@ These were built and loaded, but only partly confirmed by recordings:
 - Rider pick from the pit with the d-pad.
 - Pitch limit that yields, faster descent, catch-up beyond 1.5x the gap.
 - Audio: whether the listener write happens before the game's voice selection.
+- Drone sound (0.6.2): level against the game's bikes, the game volume slider (listener gain), hot reload while flying.
+- Overhang fix (0.6.2): flying under trees / the start gate after having been high above them.
 - Ping display on servers where the game reports 0 ms.
 
 ## Known weaknesses

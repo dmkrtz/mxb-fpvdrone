@@ -36,6 +36,13 @@ Names in the plugin come from `RaceAddEntry`; the client table is matched by nam
 
 - The game plays at most 32 OpenAL voices and picks them by distance to the listener global above. With the camera far from the followed rider, his engine sound was cut off in bursts. Fix in `spatial.h`: write the drone position to that global, and scale each source's gain by its distance to the drone (full within 12 m, 20 % from 60 m).
 
+- The drone's own sound does not use OpenAL at all (XAudio2, own voice, see SOUND.md), so it takes none of the game's 32 voices. The game's listener gain (`alGetListenerf(AL_GAIN)`) is read twice a second and scales the drone sound; whether the game's volume slider acts on it is logged (`sound: game listener gain`) but **not verified**.
+
+## Depth surface
+
+- Each 1 m cell keeps the lowest surface seen. Seen from high above, a tree canopy (or the start gate) is the only surface of its cells - the ground below is never visible. Flying low under it later, that cell's "floor" was 15-20 m above the drone and the floor clamp put the drone on top of the trees (log: eye.y 10 -> 28 within 0.7 s). Since 0.6.2 `zbuf::overhang` corrects such a cell when the drone stands 2 m+ below it and there is ground at its height within 3 m. Side effect: a solid face taller than 2 m (building, tunnel wall) can now be flown into instead of being popped over.
+- With readback only every 2nd / 4th frame fewer cells get fresh ground; each row now gives 40 samples instead of 16 (CPU side only).
+
 ## Race data
 
 - `RaceTrackPosition` gives the lap fraction only. Race distance = laps + fraction; laps are counted in `chase.h` when a rider's progress wraps.
