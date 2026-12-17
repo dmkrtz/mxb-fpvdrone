@@ -203,7 +203,7 @@ static void draw(const GLint* vp){
     // ---- status under the reticle, mode tip ----
     {bool weak=drone::signal<.4f&&(GetTickCount64()/400)%2==0;
      const wchar_t* st=!acro::armed?L"MOTORS OFF  -  THROTTLE UP TO ARM":drone::signal<.4f?(weak?L"SIGNAL LOW  -  TURN BACK":L""):acro::leveling?L"HOVER":tune::altHold?L"ALT HOLD":nullptr;
-     if(st&&*st){bool red=!acro::armed||drone::signal<.4f;track=2*u;float w=width(st,26*u);text(st,cx-w/2,cy+128*u,26*u,red?1:OR,red?.3f:OG,red?.25f:OB);track=0;}
+     if(st&&*st){bool red=!acro::armed||drone::signal<.4f;track=2*u;float w=width(st,26*u);text(st,cx-w/2,drone::thirdPerson?cy-190*u:cy+128*u,26*u,red?1:OR,red?.3f:OG,red?.25f:OB);track=0;}
      static int lm=-1;static ULONGLONG until;ULONGLONG now=GetTickCount64();
      if(lm!=tune::fmode)until=now+8000;lm=tune::fmode;
      static const wchar_t* tip[]={L"",L"ACRO: stick = rotation speed, let go = it keeps its angle. L1+R1 = hover",
@@ -236,7 +236,7 @@ static void draw(const GLint* vp){
      col(1,1,1,.2f);thick(x+lw-14*u,y0+14*u,x+lw-20*u,y1-14*u,1.2f*u);x+=lw;
      swprintf(a,32,L"%.1f",hs*3.6f);cell(x,y0,u,1,L"SPD",a,L"km/h");
      col(1,1,1,.2f);thick(x+lw-14*u,y0+14*u,x+lw-20*u,y1-14*u,1.2f*u);x+=lw;
-     swprintf(a,32,L"%+.1f",vs);cell(x,y0,u,2,L"V.SPD",a,L"m/s");
+     swprintf(a,32,L"%+.1f",fabsf(vs)<.05f?0.f:vs);cell(x,y0,u,2,L"V.SPD",a,L"m/s");
      col(1,1,1,.2f);thick(x+lw-14*u,y0+14*u,x+lw-20*u,y1-14*u,1.2f*u);x+=lw;
      swprintf(a,32,dist<100?L"%.1f":L"%.0f",dist);cell(x,y0,u,3,L"HOME",a,L"m");
      float rw=(R0-(cx+124*u)-20*u)/5;x=cx+124*u+18*u;

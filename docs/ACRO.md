@@ -119,3 +119,9 @@ F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experi
 - The control strip moved under the bottom bar (the bar sits 40 px higher). The centre notch shows the two pad sticks (crosshair boxes with a dot, raw pad values, layout-independent) and the throttle as a thin bar between them, instead of the quad icon.
 - Mode pill: grows with its text, text centred (minus the italic lean).
 - Signal break-up: 0.7.8 drew the static only after the drone was off, and the overlay did not run then. Now drawn every frame while the signal is under 40 % (under the OSD elements, like analog OSD over a breaking video), also with H (HUD hidden); after "NO SIGNAL" the overlay keeps running for 0.8 s so the break-up fades out (shadow / model / hints only while the drone is on). Seen in the user's video: signal fell 100 -> 29 %, "SIGNAL LOW - TURN BACK" blinked, the drone turned off at 0 - only the static was missing.
+
+## Small fixes (0.7.10)
+
+- V.SPD shows +0.0 instead of -0.0 when standing.
+- Status text (HOVER, MOTORS OFF, SIGNAL LOW) above the centre in third person, so it does not cover the quad.
+- Signal: 40 m grace around the track line's square before it starts to fall (pits, paddock, run-offs showed 96 % near home).
