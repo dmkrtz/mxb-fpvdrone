@@ -76,7 +76,7 @@ static void apply(float k){
     static float gameBase,written;
     auto& C=*H->camera;float r=C.raw[off/4];
     if(written!=0&&fabsf(r-written)<=fabsf(written)*1e-4f&&gameBase!=0)r=gameBase;else gameBase=r;
-    float fy=toFy(r,kind),want=2*atanf(std::clamp(tanf(fy*.5f)*k,.05f,20.f));
+    float fy=toFy(r,kind),want=2*atanf(std::clamp(tanf(fy*.5f)*k,.02f,20.f));
     written=fromFy(want,kind);
     C.fovBase=r;C.fovValue=written;C.fovOff=off;
 }
