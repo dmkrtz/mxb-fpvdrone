@@ -78,3 +78,9 @@ Like a real flight controller (Betaflight): four modes plus modifiers, all on th
 - Altitude Hold: the throttle becomes a climb / sink rate (up to +8 / -5 m/s, deadband round hover); the thrust is tilt-compensated, so the height stays while tilting. Checked offline: vy 0.00 after a forward tilt at mid throttle.
 - Turtle mode (off by default): upside down on the ground the quad does not turn upright by itself; pitch / roll stick flip it over (motors reversed). Off: it turns upright by itself (0.6.8).
 - Not built: 3D mode (reversible motors). It needs a centre-zero throttle, which fights the gamepad layouts' centre = hover.
+
+## Pilot OSD and camera tilt (0.7.3)
+
+- OSD (osd.h) in the style of a goggle view: bold italic white numbers with a soft shadow straight on the picture, no panels. Bottom left: mode badge, H = height over the ground (vertical speed above, red under 1 m when sinking faster than 1 m/s), D = distance from where the acro flight started (ground speed in km/h above). Bottom right: T = stick throttle (thrust in g above), P = pitch (nose up +, roll above), CAM = uptilt. Centre: thin cross; first person also the horizon line with a gap in the middle. "MOTORS OFF" / "ALT HOLD" in the middle under the centre. On / off: F8 "Pilot OSD"; H hides it with the rest of the HUD.
+- Text from a glyph atlas (ASCII + degree sign) rendered once with GDI, then textured quads per frame.
+- Camera tilt in flight: D-pad up / down (Home / End) in the acro modes changes the uptilt (25 deg/s, 0-60 deg, saved on release). The FOV stays on PageUp / PageDown there. Why the view shows sky when hovering: a real FPV camera is tilted up for forward flight; level hovering then looks above the horizon. Less uptilt for slow flight, more for fast.

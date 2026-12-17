@@ -25,6 +25,7 @@ static void note(const char* format,...){
 #include "tune.h"
 #include "drone.h"
 #include "hud.h"
+#include "osd.h"
 #include "shadow.h"
 #include "model.h"
 #include "buzz.h"
@@ -77,6 +78,7 @@ static void overlay(HDC dc){
     try{shadow::draw();}catch(...){}
     try{model::draw();}catch(...){}
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
+    if(!drone::hideHud)try{osd::draw(vp);}catch(...){}
     if(!drone::hideHud)try{hud::draw(vp);}catch(...){}
     glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();
     glPopAttrib();

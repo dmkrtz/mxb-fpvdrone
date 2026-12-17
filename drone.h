@@ -14,6 +14,7 @@ static float fovK=1;static int wpAt;static float wpPos[3],wpHead,wpPitch;
 struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
 static float drawn[6],bodyTilt,camEye[3],drawnBody[9];static bool drawnAcro;   // drawn: drone pose of the image on screen (model.h)
 static float eye[3],heading,pitch,bank,velocity[3],accel[3],camera[16];
+static float agl=-1;   // height over the ground for the OSD, -1 unknown
 // camera[] is in the game's convention (row 2 = forward). OpenGL looks down -z:
 // glView = camera with row 2 negated - for unprojecting the depth buffer and for
 // drawing our own things (shadow) into the game's 3D view.
@@ -117,7 +118,13 @@ static void controls(HDC dc,bool track){
     float forward=axis(g.sThumbLY)+(!kb?0:down('W')-down('S'));
     float strafe=axis(g.sThumbLX)+(!kb?0:down('D')-down('A'));
     // D-pad up/down (PageUp/PageDown): field of view, narrower <-> wider (needs loader ABI 4).
-    if(H->abi>=4){float z=float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_DOWN))-float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_UP))+(!kb?0:down(VK_NEXT)-down(VK_PRIOR));
+    // Acro family: D-pad up / down (Home / End) tilts the FPV camera instead (uptilt,
+    // 0-60 deg, saved when released); the FOV then stays on PageUp / PageDown.
+    bool camKeys=tune::fmode!=0&&chase::mode==0;
+    {static bool was;float c=camKeys?float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_UP))-float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_DOWN))+(!kb?0:down(VK_HOME)-down(VK_END)):0.f;
+     if(c!=0){tune::set("uptilt",tune::g("uptilt")+c*25.f*dt,false);was=true;}
+     else if(was){was=false;tune::set("uptilt",roundf(tune::g("uptilt")),true);fx::note("camera uptilt %.0f deg\n",tune::g("uptilt"));}}
+    if(H->abi>=4){float z=(camKeys?0.f:float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_DOWN))-float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_UP)))+(!kb?0:down(VK_NEXT)-down(VK_PRIOR));
         if(z!=0)fovK=std::clamp(fovK*expf(z*.6f*dt),.35f,1.6f);
         // Prefer the game's own FOV value (shadows, culling and LOD then fit the
         // wider view); frustum scaling only until it is found or if it is not.
@@ -222,7 +229,7 @@ static void controls(HDC dc,bool track){
     {float hv=hypotf(velocity[0],velocity[2]),want=std::clamp((3.f-hv)/1.5f,0.f,1.f);   // landing allowed below 1.5 m/s, gone at 3
      ground::land+=(want-ground::land)*(1-expf(-dt*(want>ground::land?3.f:8.f)));}
     ground::move(eye,velocity,dt);
-    if(acro::active){float fl=ground::floorFor(eye);acro::onGround=fl>-1e8f&&eye[1]<fl+.3f;
+    if(acro::active){float fl=ground::floorFor(eye);acro::onGround=fl>-1e8f&&eye[1]<fl+.3f;agl=fl>-1e8f?std::max(0.f,eye[1]-fl):-1.f;
         if(acro::resting&&acro::onGround&&velocity[1]<0)velocity[1]=0;}   // lying: no bouncing
 }
 // Per frame, from the SwapBuffers hook.
