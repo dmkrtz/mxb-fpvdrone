@@ -50,7 +50,7 @@ static std::vector<Hint> hints(){
         else{if(tune::thrIn==0){v.push_back({L"RT",L"Throttle"});v.push_back({L"LS",L"Yaw"});}else v.push_back({L"LS",L"Throttle / Yaw"});
             v.push_back({L"RS",(tune::fmode==2||tune::fmode==3)?L"Tilt":L"Pitch / Roll"});}
         if(tune::fmode==1){int l=int(lroundf(acro::latch*57.3f));v.push_back({L"LB/RB",l?L"Roll set "+std::to_wstring(l)+L"\u00b0/s":L"Roll set (tap)"});}
-        v.push_back({L"LB+RB",L"Level"});
+        v.push_back({L"LB+RB",L"Level"});v.push_back({L"D-PAD",L"Camera tilt"});
         v.push_back({L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)});
         v.push_back({L"SEL",L"Hold: mode"});v.push_back(soundHint());v.push_back({L"F6",L"Exit"});
         return v;}
