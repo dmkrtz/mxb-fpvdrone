@@ -288,7 +288,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     }
     p=aim;
     float pace=speed.flat().len();
-    float gap=std::min(4.3f+.03f*pace,5.2f)*tune::g("dist")*(mode==2?offFar:1.f);
+    float gap=(useLine?std::min(4.3f+.03f*pace,5.2f):std::min(4.8f+.03f*pace,5.8f))*tune::g("dist")*(mode==2?offFar:1.f);
     // Heights: the drone flies over the smoothed terrain, not the rider's jumps;
     // the view follows the rider's height only slowly.
     // Surface under the rider (learned / centerline), else the rider's own height.
@@ -326,14 +326,14 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         else{antTurn*=expf(-2*dt);antBend*=expf(-2*dt);rampAhead=0;
             // No centerline: no look-ahead possible - take the corner from the
             // rider's own turning (his path over the next ~0.8 s), on the ground only.
-            float t=air>0?0.f:std::clamp(yawRate*.8f,-1.2f,1.2f);
+            float t=air>0?0.f:std::clamp(yawRate*.65f,-1.2f,1.2f);   // his path over the next ~0.65 s
             antTurn14+=(t-antTurn14)*(1-expf(-5.f*dt));}
         // Outside of the coming curve = against the side the centerline bends to.
         pre=std::clamp(fabsf(antBend)/.25f,0.f,1.f);
         V outside=right*(antBend>0?-1.f:1.f);
         // Jump coming (steep ramp ahead) or airborne: open the distance to ~5.8 m.
         jumpPrep+=(((rampAhead>.18f)||air>0?1.f:0.f)-jumpPrep)*(1-expf(-dt/(rampAhead>.18f||air>0?.12f:.5f)));
-        float farK=mode==2?offFar:1.f,g2=gap+(std::max(5.0f*tune::g("dist")*farK,gap)-gap)*jumpPrep;
+        float farK=mode==2?offFar:1.f,g2=gap+(std::max((useLine?5.0f:5.6f)*tune::g("dist")*farK,gap)-gap)*jumpPrep;
         // Fly-by orbit (FPV slingshot): the position is an ANGLE around the rider,
         // 0 = straight behind, -90 deg = left of him, +90 = right. Right-hander:
         // swing out left and up to level / slightly ahead of him; left-hander:
@@ -378,7 +378,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             orbitRate+=std::clamp(wr-orbitRate,-1.92f*dt,1.92f*dt);
             orbitA+=orbitRate*dt;}
         else orbitRate=0;
-        float radius=g2+(4.5f*tune::g("dist")*farK-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
+        float radius=g2+((useLine?4.5f:5.0f)*tune::g("dist")*farK-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
         V goal=p+(back*(-cosf(orbitA))+right*sinf(orbitA))*radius+right*offSide;
         // The real position angle (lagging bearing + orbit) never more than 75 deg
         // off the line straight behind his direction of travel.
