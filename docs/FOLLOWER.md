@@ -38,7 +38,8 @@ Goal: a cinematic FPV broadcast chase in the style of MXGP drone footage. Tuned 
 - The camera points straight at the **live** rider position, smoothed by "Look response" (0.05 s). In an orbit it leads 0.25-0.65 m along his way.
 - Pitch is limited to -25 deg (horizon stays in the picture), but the limit yields so the rider is never lower than 55 % of the way from the centre to the bottom edge.
 - Roll: 0.25 of the bike's lean, at most 12 deg, none in the air.
-- Rider switch: a soft pan over 1.6 s.
+- Camera rotation (0.6.5) runs on a critically damped spring: the turn rate never jumps. Follower: time constant = "Look response" (min 0.04 s). LOCKED IN: "Lock smoothing" (0.22 s) - orbiting a locked rider by hand used to snap the view at every network step. The rider is kept in the picture by hard limits (yaw within 0.9, pitch within 0.8 of the vertical half field of view).
+- Rider switch: the spring starts at 0.6 s and tightens back to its normal value over ~1.2 s (smoothstep), so the turn to the new rider eases in and out. Taking over from free flight starts from the drone's own view.
 
 ## Safety
 
@@ -72,6 +73,7 @@ Goal: a cinematic FPV broadcast chase in the style of MXGP drone footage. Tuned 
 | `airh` | Airborne height | 1.6 m | 1.8 / 1.6 / 1.4 |
 | `jumpreact` | Jump reaction | 0.45 s | 0.55 / 0.45 / 0.35 |
 | `lookresp` | Look response | 0.05 s | 0.08 / 0.05 / 0.03 |
+| `locksmooth` | Lock smoothing (LOCKED IN) | 0.22 s | 0.32 / 0.22 / 0.14 |
 | `bank` | Share of bike lean | 0.25 | 0.2 / 0.25 / 0.35 |
 | `manual` | Free flight speed | 18 m/s | 12 / 18 / 25 |
 | `boost` | Boost speed | 45 m/s | 35 / 45 / 60 |

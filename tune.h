@@ -19,6 +19,7 @@ static P ps[]={
  {"airh","Airborne height","jumps",1.6f,.5f,3,.1f,"%.1f m",{1.8f,1.6f,1.4f}},
  {"jumpreact","Jump reaction","jumps",.45f,.1f,1.2f,.05f,"%.2f s",{.55f,.45f,.35f}},
  {"lookresp","Look response","look",.05f,.01f,.5f,.01f,"%.2f s",{.08f,.05f,.03f}},
+ {"locksmooth","Lock smoothing","look",.22f,.05f,.8f,.01f,"%.2f s",{.32f,.22f,.14f}},
  {"bank","Share of bike lean","look",.25f,0,1,.05f,"%.2f",{.2f,.25f,.35f}},
  {"manual","Free flight speed","free",18,5,60,1,"%.0f m/s",{12,18,25}},
  {"boost","Boost speed","free",45,10,120,5,"%.0f m/s",{35,45,60}},
@@ -87,5 +88,7 @@ static void hideUi(bool on){
     if(on){before=ui->GetUiHidden()?1:0;if(!before){ui->SetUiHidden(handle>0?handle:0,1);fx::note("MXB-UI interface hidden\n");}}
     else{if(before!=1&&ui->GetUiHidden()){ui->SetUiHidden(handle>0?handle:0,0);fx::note("MXB-UI interface shown\n");}before=-1;}
 }
+// Sound on / off from the drone's M key: saved and shown in MXB-UI at once.
+static void toggleSound(){soundOn=!soundOn;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("sound %s (M)\n",soundOn?"on":"off");}
 static void shutdown(){hideUi(false);if(ui&&handle>0)ui->Unregister(handle);ui=nullptr;handle=0;}
 }
