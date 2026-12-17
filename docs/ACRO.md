@@ -169,7 +169,7 @@ First full release: one ZIP with the loader, the core and the controller icons (
 
 ## Sharing a page (export / import)
 
-Every F8 page ends with "Share this page": **Export page** copies the page as one line of text to the clipboard and saves it to `fpvdrone_export_<page>.txt` in the drone folder; **Import page** loads such a line from the clipboard (or from `fpvdrone_import.txt` when the clipboard holds no code). Example:
+Every F8 page ends with "Share this page": **Export page** copies the page as one line of text to the clipboard and saves it to `fpvdrone_export_<page>.txt` in the drone folder; **Import page (from clipboard)** loads such a line from the clipboard; **Import page (from file)** reads `fpvdrone_import.txt` in the drone folder (else the export file); **Open folder** opens that folder in Explorer. Example:
 
 `FPVD1;acro;crate=200;rate=670;ycrate=180;yawrate=450;expo=0.35;thrmid=0.35;...;fmode=1;layout=0;air_mode=1;turtle=0`
 

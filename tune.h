@@ -142,23 +142,35 @@ static void exportPage(const char* page){
     fs::path f=file.parent_path()/(std::wstring(L"fpvdrone_export_")+fs::path(page).wstring()+L".txt");bool wrote=false;
     if(auto h=_wfopen(f.c_str(),L"w")){fputs(code.c_str(),h);fputc('\n',h);fclose(h);wrote=true;}
     ioPage=page;setMsg(std::string("Exported: ")+(clip?"copied to the clipboard":"clipboard failed")+(wrote?"; saved to fpvdrone_export_"+std::string(page)+".txt in the drone folder.":"; the file could not be written."));}
-static bool importPage(const char* page){
-    std::string t=clipGet();ShareResult r=shareImport(page,t);
-    if(!r.ok&&t.find("FPVD1")==std::string::npos){std::string ft=readFile(file.parent_path()/L"fpvdrone_import.txt");
-        if(ft.find("FPVD1")!=std::string::npos){r=shareImport(page,ft);if(r.ok)r.msg+=" (from fpvdrone_import.txt)";}}
+static bool importPage(const char* page,bool fromFile){
+    ShareResult r;
+    if(!fromFile)r=shareImport(page,clipGet());
+    else{const wchar_t* names[2]={L"fpvdrone_import.txt",nullptr};std::wstring ex=std::wstring(L"fpvdrone_export_")+fs::path(page).wstring()+L".txt";names[1]=ex.c_str();
+        std::string t;int k=0;for(;k<2;k++){t=readFile(file.parent_path()/names[k]);if(t.find("FPVD1")!=std::string::npos)break;}
+        r=k<2?shareImport(page,t):ShareResult{false,"No file with a code found: put it into the drone folder as fpvdrone_import.txt (Open folder)."};
+        if(r.ok)r.msg+=k==0?" (from fpvdrone_import.txt)":" (from the export file)";}
     ioPage=page;setMsg((r.ok?"Imported: ":"Not imported: ")+r.msg);
     if(r.ok){const char* cam[]={"follow","jumps","look","free"};for(auto c:cam)if(!strcmp(c,page))preset=3;
         if(!strcmp(page,"acro"))pilot=5;
         if(pilot==5&&fmode>0)snapCustom();}
     return r.ok;}
+// Opens the drone folder in Explorer (the export file selected if it exists).
+static void openFolder(const char* page){
+    fs::path f=file.parent_path()/(std::wstring(L"fpvdrone_export_")+fs::path(page).wstring()+L".txt");
+    std::wstring cmd=fs::exists(f)?L"explorer.exe /select,\""+f.wstring()+L"\"":L"explorer.exe \""+file.parent_path().wstring()+L"\"";
+    STARTUPINFOW si{sizeof si};PROCESS_INFORMATION pi{};
+    if(CreateProcessW(nullptr,cmd.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi)){CloseHandle(pi.hThread);CloseHandle(pi.hProcess);}
+    ioPage=page;setMsg("Opened the drone folder: fpvdrone_export_"+std::string(page)+".txt is the export, put a received code there as fpvdrone_import.txt.");}
 // The share block at the end of a page: status line and the two buttons.
 static std::string shareItems(const char* page,bool lead){
     std::string s=lead?",":"";
     s+="{\"type\":\"heading\",\"label\":\"Share this page\"}";
     if(ioPage==page&&!ioMsg.empty())s+=",{\"type\":\"note\",\"text\":\""+ioMsg+"\"}";
-    else s+=",{\"type\":\"note\",\"text\":\"Export copies this page as a short text code (and saves it to a file) that you can send to someone. Import loads such a code from the clipboard; values are checked and limited to the allowed range.\"}";
+    else s+=",{\"type\":\"note\",\"text\":\"Export copies this page as a short text code (and saves it to a file) that you can send to someone. Import loads such a code from the clipboard or from a file (fpvdrone_import.txt in the drone folder); values are checked and limited to the allowed range.\"}";
     s+=std::string(",{\"type\":\"button\",\"id\":\"exp_")+page+"\",\"label\":\"Export page (copy code)\"}";
     s+=std::string(",{\"type\":\"button\",\"id\":\"imp_")+page+"\",\"label\":\"Import page (from clipboard)\"}";
+    s+=std::string(",{\"type\":\"button\",\"id\":\"impf_")+page+"\",\"label\":\"Import page (from file)\"}";
+    s+=std::string(",{\"type\":\"button\",\"id\":\"opn_")+page+"\",\"label\":\"Open folder (export / import file)\"}";
     return s;}
 static std::string json(){
     std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"}};
@@ -232,7 +244,9 @@ static void tick(){
         else if(strstr(e,"\"type\":\"profile\"")){int k=int(num(e,"\"index\":"));if(k>=0&&k<4){apply(k);changed=true;}}
         else if(strstr(e,"\"type\":\"press\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
             if(!strncmp(id,"exp_",4)&&sharePage(id+4)){exportPage(id+4);ui->Publish(handle,json().c_str());}
-            else if(!strncmp(id,"imp_",4)&&sharePage(id+4)){if(importPage(id+4))changed=true;else ui->Publish(handle,json().c_str());}}
+            else if(!strncmp(id,"imp_",4)&&sharePage(id+4)){if(importPage(id+4,false))changed=true;else ui->Publish(handle,json().c_str());}
+            else if(!strncmp(id,"impf_",5)&&sharePage(id+5)){if(importPage(id+5,true))changed=true;else ui->Publish(handle,json().c_str());}
+            else if(!strncmp(id,"opn_",4)&&sharePage(id+4)){openFolder(id+4);ui->Publish(handle,json().c_str());}}
         else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
         else if(strstr(e,"\"type\":\"open\"")){ui->Publish(handle,json().c_str());}
         if(strstr(e,"\"type\":\"open\"")||strstr(e,"\"type\":\"page\"")||strstr(e,"\"type\":\"preview\""))
