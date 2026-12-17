@@ -36,10 +36,15 @@ Camera parameters and presets (Smooth / Balanced / Aggressive) are in MXB-UI's p
 
 A soft silhouette shadow (one textured quad) is drawn under the drone. It is skipped while a graphics plugin with its own shadows is active (MXB Graphics ray-traced shadows, Graphics Overhaul, Dirtworks).
 
+## Sound
+
+The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thrust (punch-outs, throttle cuts), beating between the motors, propwash rumble when it sinks into its own air, wind with speed. Synthesised live in its own thread (XAudio2), no sound files, none of the game's OpenAL voices. On / off and volume: MXB-UI (F8) -> Sound.
+
 ## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - loader / core split, files, build, rules for contributors
 - [docs/FOLLOWER.md](docs/FOLLOWER.md) - how the follower camera works, all current values
+- [docs/SOUND.md](docs/SOUND.md) - drone sound: synthesis, thrust model, fades, settings
 - [docs/FINDINGS.md](docs/FINDINGS.md) - what we learned about the game (addresses, render order, audio, pitfalls)
 - [docs/ROADMAP.md](docs/ROADMAP.md) - open work, known weaknesses, design for drones visible to other players (relay)
 - [MXBUI-UPDATES.md](MXBUI-UPDATES.md) - releasing through MXB-UI's updater

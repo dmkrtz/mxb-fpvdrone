@@ -1,6 +1,6 @@
 # Architecture
 
-State: version 0.5.0, December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-function style GL calls).
+State: version 0.6.2, December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-function style GL calls).
 
 ## Two modules
 
@@ -47,7 +47,8 @@ The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3
 | `hud.h` | bottom HUD, rasterised with GDI into one texture; ping lookup |
 | `shadow.h` | drone shadow: one quad with a precomputed silhouette texture |
 | `model.h` | third-person drone model, lit in software |
-| `spatial.h` | audio: listener at the drone, distance-based gain focus |
+| `spatial.h` | game audio: listener at the drone, distance-based gain focus |
+| `buzz.h` | drone sound: 4 motors synthesised in an own thread, played with XAudio2 - see SOUND.md |
 | `tune.h` | settings and presets in MXB-UI (F8), MXB-UI interface hiding (plugin API 3) |
 | `hwwatch.h` | developer tool: hardware watchpoint on a game address (`hwwatch.flag`) |
 | `mxbui_plugin_api.h` | MXB-UI plugin API (copied from the mxb-ui repo, API 3) |
@@ -56,7 +57,8 @@ The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3
 
 1. Read the race feed, sample the depth buffer (`depth.h`).
 2. `drone::update`: input, follower or free flight, write the camera world matrix to `Host::camera` (used by the game for the *next* frame).
-3. Draw into the finished frame: shadow, model, then the HUD. The pose the image on screen was drawn with is kept in `drone::drawn` / `drone::drawnView`, so overlays match the picture and not the newer drone state.
+3. `buzz::update`: drone motion -> motor speeds for the sound thread (a few floats, no audio work here).
+4. Draw into the finished frame: shadow, model, then the HUD. The pose the image on screen was drawn with is kept in `drone::drawn` / `drone::drawnView`, so overlays match the picture and not the newer drone state.
 
 ## Build and release
 

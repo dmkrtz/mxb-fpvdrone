@@ -27,6 +27,7 @@ static void note(const char* format,...){
 #include "hud.h"
 #include "shadow.h"
 #include "model.h"
+#include "buzz.h"
 
 // Another graphics plugin that replaces shadows (ray traced or shadow mapped)?
 static void checkBlocked(){
@@ -86,6 +87,7 @@ static void overlay(HDC dc){
 static bool restorePending;
 #include "hwwatch.h"
 static void detach(){
+    buzz::stop();
     zbuf::release();
     tune::shutdown();
     hwwatch::arm(false);if(hwwatch::veh){RemoveVectoredExceptionHandler(hwwatch::veh);hwwatch::veh=nullptr;}
@@ -127,8 +129,8 @@ static void frame(HDC dc){
     static double spent,worst,since;static int n;
     double ms=double(b.QuadPart-a.QuadPart)*1000/f.QuadPart;spent+=ms;worst=std::max(worst,ms);n++;
     double now=double(b.QuadPart)/f.QuadPart;if(since==0)since=now;
-    if(now-since>=5){fx::note("perf: %.0f fps, drone %s, drone code %.2f ms/frame (worst %.1f), depth %.3f ms/frame (%d reads, %d skipped, %d dropped)\n",n/(now-since),drone::enabled?"on":"off",spent/n,worst,zbuf::ms/n,zbuf::reads,zbuf::skipped,zbuf::dropped);
-        spent=worst=0;n=0;since=now;zbuf::ms=0;zbuf::reads=zbuf::skipped=zbuf::dropped=0;}
+    if(now-since>=5){fx::note("perf: %.0f fps, drone %s, drone code %.2f ms/frame (worst %.1f), depth %.3f ms/frame (%d reads, %d skipped, %d dropped), sound %.3f ms/frame\n",n/(now-since),drone::enabled?"on":"off",spent/n,worst,zbuf::ms/n,zbuf::reads,zbuf::skipped,zbuf::dropped,buzz::ms/n);
+        spent=worst=0;n=0;since=now;zbuf::ms=0;buzz::ms=0;zbuf::reads=zbuf::skipped=zbuf::dropped=0;}
 }
 static void frameInner(HDC dc){
     if(restorePending){chase::sample();restore();restorePending=false;}
@@ -156,16 +158,17 @@ static void frameInner(HDC dc){
             zbuf::sample(drone::glView,H->frame3d->proj,rc.right,rc.bottom,drone::eye,moved?every:1000000);   // standing still: only collects what is in flight
             bindFb(0x8CA8,fb);
             static ULONGLONG next;if(GetTickCount64()>next){next=GetTickCount64()+700;
-                fx::note("depth: %d/%d hits, %zu cells eye.y=%.2f pitch=%.2f | low z=%.6f y=%.2f d=%.1f | mid z=%.6f y=%.2f d=%.1f | top z=%.6f y=%.2f d=%.1f | floor=%.2f\n",zbuf::hits,zbuf::samples,zbuf::surf.size(),drone::eye[1],drone::pitch,zbuf::dbg[0][0],zbuf::dbg[0][1],zbuf::dbg[0][2],zbuf::dbg[1][0],zbuf::dbg[1][1],zbuf::dbg[1][2],zbuf::dbg[2][0],zbuf::dbg[2][1],zbuf::dbg[2][2],ground::floorAt(drone::eye[0],drone::eye[2]));}
+                fx::note("depth: %d/%d hits, %zu cells eye.y=%.2f pitch=%.2f | low z=%.6f y=%.2f d=%.1f | mid z=%.6f y=%.2f d=%.1f | top z=%.6f y=%.2f d=%.1f | floor=%.2f overhangs=%u\n",zbuf::hits,zbuf::samples,zbuf::surf.size(),drone::eye[1],drone::pitch,zbuf::dbg[0][0],zbuf::dbg[0][1],zbuf::dbg[0][2],zbuf::dbg[1][0],zbuf::dbg[1][1],zbuf::dbg[1][2],zbuf::dbg[2][0],zbuf::dbg[2][1],zbuf::dbg[2][2],ground::floorAt(drone::eye[0],drone::eye[2]),ground::overhangs);}
         }
     }
     if(!drone::enabled)zbuf::release();   // drone off: no depth readback, every pixel buffer and fence freed
     memcpy(drone::drawnView,drone::glView,sizeof drone::drawnView);   // what is on screen now
     memcpy(drone::drawn,drone::eye,12);drone::drawn[3]=drone::heading;drone::drawn[4]=drone::bank;drone::drawn[5]=drone::bodyTilt;
     drone::frame(dc);
+    buzz::update();
     if(drone::enabled){checkBlocked();overlay(dc);}
 }
-static void shutdown(){drone::shutdown();}
+static void shutdown(){drone::shutdown();buzz::stop();}
 static bool enabled(){return drone::enabled;}
 static Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
