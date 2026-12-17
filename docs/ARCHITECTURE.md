@@ -42,7 +42,7 @@ The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3
 | `core.cpp` | per-frame entry, order of drawing, `GetCore` |
 | `drone.h` | input, free flight, viewpoints, third person, builds the camera matrix |
 | `chase.h` | lock, follower, rider switching, idle orbit, centerline helpers - see FOLLOWER.md |
-| `depth.h` | collision surface from the game's depth buffer: per 1 m cell the latest surface height and the highest surface (`top`), `zbuf::wall()` |
+| `depth.h` | collision surface from the game's depth buffer (readback through pixel buffers with fences: mapped only when the GPU is done, never waited for; every 2nd/4th frame, none while the view stands still, all buffers freed when the drone is off): per 1 m cell the latest surface height and the highest surface (`top`), `zbuf::wall()` |
 | `ground.h` | ground height and collision for moving the drone (depth buffer, then centerline, then riders) |
 | `hud.h` | bottom HUD, rasterised with GDI into one texture; ping lookup |
 | `shadow.h` | drone shadow: one quad with a precomputed silhouette texture |

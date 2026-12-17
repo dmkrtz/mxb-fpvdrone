@@ -47,36 +47,73 @@ static bool inv4(const float* m,float* o){
 typedef void (APIENTRY*GenBuf)(GLsizei,GLuint*);typedef void (APIENTRY*BindBuf)(GLenum,GLuint);
 typedef void (APIENTRY*BufData)(GLenum,ptrdiff_t,const void*,GLenum);typedef void* (APIENTRY*MapBuf)(GLenum,GLenum);
 typedef GLboolean (APIENTRY*UnmapBuf)(GLenum);
-struct Slot{GLuint pbo;int w,gy;float v,iv[16],eye[3];bool busy;};
-static Slot ring[4];static int ringAt;
+typedef void* (APIENTRY*FenceSync)(GLenum,GLbitfield);typedef GLenum (APIENTRY*ClientWait)(void*,GLbitfield,unsigned long long);
+typedef void (APIENTRY*DeleteSync)(void*);typedef void (APIENTRY*DelBuf)(GLsizei,const GLuint*);
+// One readback in flight: a pixel buffer plus a fence that signals when the GPU has
+// finished copying into it. A slot is only mapped once its fence has signalled, so
+// the CPU never waits for the GPU; a slot that is not ready is simply tried again
+// next frame (or its data dropped when it takes too long).
+struct Slot{GLuint pbo;int w,gy;float v,iv[16],eye[3];void* fence;int age;bool busy;};
+static const int RING=4;
+static Slot ring[RING];
+static bool active;                       // buffers exist (released again when the drone is off)
+static double ms;static int reads,skipped,dropped;   // for the perf log, reset by the caller
 static void process(const float* row,const Slot& s);
-static void sample(const float* view,const float* proj,int w,int h,const float* eye){
+static void freeSlot(Slot& s,DeleteSync del){if(s.fence&&del)del(s.fence);s.fence=nullptr;s.busy=false;}
+// Drone off or core going away: delete every fence and pixel buffer, nothing keeps
+// running. Needs the GL context current (call from the render thread).
+static void release(){
+    if(!active)return;
+    static DeleteSync del=(DeleteSync)wglGetProcAddress("glDeleteSync");static DelBuf delBuf=(DelBuf)wglGetProcAddress("glDeleteBuffers");
+    if(wglGetCurrentContext()){
+        for(auto& s:ring){freeSlot(s,del);if(s.pbo&&delBuf)delBuf(1,&s.pbo);}
+    }
+    for(auto& s:ring)s=Slot{};
+    active=false;
+}
+// every = how many frames lie between two readbacks (1 = every frame)
+static void sample(const float* view,const float* proj,int w,int h,const float* eye,int every=2){
     if(w<=0||h<=0||surf.size()>600000)return;
     static GenBuf gen=(GenBuf)wglGetProcAddress("glGenBuffers");static BindBuf bind=(BindBuf)wglGetProcAddress("glBindBuffer");
     static BufData data=(BufData)wglGetProcAddress("glBufferData");static MapBuf map=(MapBuf)wglGetProcAddress("glMapBuffer");
     static UnmapBuf unmap=(UnmapBuf)wglGetProcAddress("glUnmapBuffer");
-    if(!gen||!bind||!data||!map||!unmap)return;
+    static FenceSync fenceSync=(FenceSync)wglGetProcAddress("glFenceSync");static ClientWait clientWait=(ClientWait)wglGetProcAddress("glClientWaitSync");
+    static DeleteSync delSync=(DeleteSync)wglGetProcAddress("glDeleteSync");
+    if(!gen||!bind||!data||!map||!unmap||!fenceSync||!clientWait||!delSync)return;   // no fences: no depth, the centerline carries
+    LARGE_INTEGER t0,t1,fq;QueryPerformanceCounter(&t0);
     const GLenum PACK=0x88EB;
     GLint was=0;glGetIntegerv(0x88ED,&was);   // GL_PIXEL_PACK_BUFFER_BINDING
-    // 1. the oldest slot: its data is ready by now
-    Slot& old=ring[ringAt];
-    if(old.busy){bind(PACK,old.pbo);
-        if(auto p=(const float*)map(PACK,0x88B8)){process(p,old);unmap(PACK);}   // GL_READ_ONLY
-        old.busy=false;}
-    // 2. queue this frame's row into the same slot
-    const int GY=10;static int phase;phase=(phase+1)%GY;
-    float vp[16];
-    for(int c=0;c<4;c++)for(int r=0;r<4;r++){float s=0;for(int k=0;k<4;k++)s+=proj[k*4+r]*view[c*4+k];vp[c*4+r]=s;}
-    if(inv4(vp,old.iv)){
-        if(!old.pbo)gen(1,&old.pbo);
-        bind(PACK,old.pbo);
-        if(old.w!=w)data(PACK,ptrdiff_t(w)*4,nullptr,0x88E1);   // GL_STREAM_READ
-        old.w=w;old.gy=phase;old.v=.08f+.72f*(phase+.5f)/GY;memcpy(old.eye,eye,12);
-        glReadPixels(0,int(old.v*h),w,1,GL_DEPTH_COMPONENT,GL_FLOAT,nullptr);
-        old.busy=true;
+    active=true;
+    // 1. collect finished readbacks (fence timeout 0: never block)
+    for(auto& s:ring){
+        if(!s.busy)continue;
+        GLenum r=clientWait(s.fence,0,0);   // 0x911A already signaled, 0x911C condition satisfied
+        if(r==0x911A||r==0x911C){
+            bind(PACK,s.pbo);
+            if(auto p=(const float*)map(PACK,0x88B8)){process(p,s);unmap(PACK);}   // GL_READ_ONLY
+            freeSlot(s,delSync);
+        }else if(++s.age>30){freeSlot(s,delSync);dropped++;}   // never finished (e.g. resize): give up
     }
+    // 2. queue this frame's row into a free slot, only every 'every'-th frame
+    static int tick,phase;const int GY=10;
+    if(++tick>=std::max(1,every)){
+        tick=0;
+        Slot* fr=nullptr;for(auto& s:ring)if(!s.busy){fr=&s;break;}
+        float vp[16];
+        for(int c=0;c<4;c++)for(int r=0;r<4;r++){float s=0;for(int k=0;k<4;k++)s+=proj[k*4+r]*view[c*4+k];vp[c*4+r]=s;}
+        if(fr&&inv4(vp,fr->iv)){
+            phase=(phase+1)%GY;
+            if(!fr->pbo)gen(1,&fr->pbo);
+            bind(PACK,fr->pbo);
+            if(fr->w!=w)data(PACK,ptrdiff_t(w)*4,nullptr,0x88E1);   // GL_STREAM_READ
+            fr->w=w;fr->gy=phase;fr->v=.08f+.72f*(phase+.5f)/GY;memcpy(fr->eye,eye,12);
+            glReadPixels(0,int(fr->v*h),w,1,GL_DEPTH_COMPONENT,GL_FLOAT,nullptr);
+            fr->fence=fenceSync(0x9117,0);   // GL_SYNC_GPU_COMMANDS_COMPLETE
+            fr->age=0;fr->busy=true;reads++;
+        }else skipped++;
+    }else skipped++;
     bind(PACK,GLuint(was));
-    ringAt=(ringAt+1)%4;
+    QueryPerformanceCounter(&t1);QueryPerformanceFrequency(&fq);ms+=double(t1.QuadPart-t0.QuadPart)*1000/fq.QuadPart;
 }
 static void process(const float* row,const Slot& s){
     const int GX=16,GY=10;samples=hits=0;int w=s.w,gy=s.gy;float v=s.v;const float* iv=s.iv;const float* eye=s.eye;
