@@ -157,6 +157,7 @@ static void build(const std::wstring& title,const std::vector<Hint>& list,const 
 }
 // GL state is saved/prepared by the caller (overlay::begin).
 static void draw(const GLint* vp){
+    {static unsigned g=glctx::gen;if(g!=glctx::gen){g=glctx::gen;tex=0;shown.clear();}}
     const wchar_t* names[]={L"Drone Mode (free)",L"LOCKED IN",L"Drone Mode (follower)"};
     // Acro with the pilot OSD: osd.h draws the control help itself, in its own style.
     if(tune::osdOn)return;   // the pilot OSD (osd.h) shows every state and its controls

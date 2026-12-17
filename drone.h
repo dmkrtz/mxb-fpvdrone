@@ -211,7 +211,8 @@ static void controls(HDC dc,bool track){
         if(tune::invPitch)pit=-pit;
         // land here: fly over the spot, then sink onto it, level; any stick takes over
         if(landing){bool any=fabsf(acro::stk[0])>.35f||fabsf(acro::stk[2])>.35f||fabsf(acro::stk[3])>.35f||(tune::layout==0&&fabsf(acro::stk[1])>.35f)||trigger(g.bRightTrigger)>.3f||trigger(g.bLeftTrigger)>.3f;
-            if(any||acro::resting){landing=false;fx::note(any?"land: cancelled\n":"land: down\n");}
+            if(any||acro::resting){landing=false;if(!any)acro::armed=false;   // down: motors off, throttle up arms again
+                fx::note(any?"land: cancelled\n":"land: down, motors off\n");}
             else{pit=rol=yaw=0;acro::leveling=true;float dx=landPos[0]-eye[0],dz=landPos[2]-eye[2];
                 if(landPh==0&&hypotf(dx,dz)<.8f){landPh=1;fx::note("land: over the spot, sinking\n");}
                 thr=landPh==0?hv:hv*.55f;}}

@@ -195,6 +195,7 @@ static void crtStatic(float W,float Hh,float k){
     if(k>.9f){const wchar_t* t=L"NO SIGNAL";track=6*Hh/1080;float w=width(t,40*Hh/1080);text(t,(W-w)/2,Hh/2-24*Hh/1080,40*Hh/1080,1,1,1,1);track=0;}
 }
 static void draw(const GLint* vp){
+    {static unsigned g=glctx::gen;if(g!=glctx::gen){g=glctx::gen;tex=0;noiseTex=0;for(auto& gl:glyphs)gl.t=0;glyphsTried=false;}}
     // the break-up after the signal was lost keeps fading for a moment after the drone is off
     if(!drone::enabled||!acro::active){float t=(GetTickCount64()-drone::crtEnd)/700.f;
         if(drone::crtEnd&&t<1){if(!tex)build();crtStatic(float(vp[2]),float(vp[3]),1-t);}}
