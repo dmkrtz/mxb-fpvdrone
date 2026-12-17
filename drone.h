@@ -260,6 +260,33 @@ static void frame(HDC dc){
     // never under the ground; everything else (physics, audio, follow) stays at the drone.
     {static float tp;float dtp=ground::stepDt;tp+=((thirdPerson?1.f:0.f)-tp)*(1-expf(-6.f*dtp));
      for(int i=0;i<3;i++)camEye[i]=eye[i]-z[i]*2.3f*tp+y[i]*.55f*tp;
+     // Acro in third person: not rigidly on the tilted quad (that showed sky while
+     // hovering with the uptilt, spun the whole picture in flips and looked straight
+     // down in fast flight) but a chase camera - behind and above the quad along its
+     // direction of travel / its nose, horizon level, always looking at it, following
+     // with a little lag.
+     if(acro::active&&tp>.01f){
+        static double last;LARGE_INTEGER q,f;QueryPerformanceCounter(&q);QueryPerformanceFrequency(&f);
+        double now=double(q.QuadPart)/f.QuadPart;float fdt=last>0?std::clamp(float(now-last),0.f,.05f):0.f;last=now;
+        static float cy,cpos[3];static bool have;
+        float hx=acro::R[2][0],hz=acro::R[2][2];
+        if(hx*hx+hz*hz<.09f){hx=acro::R[1][0]*-1;hz=acro::R[1][2]*-1;}   // nose straight up / down: use the belly direction
+        float want=atan2f(hx,hz),hv=hypotf(velocity[0],velocity[2]);
+        if(hv>4){float vy=atan2f(velocity[0],velocity[2]),w=std::clamp((hv-4)/8,0.f,1.f);want+=chase::wrap(vy-want)*w;}
+        if(!have){cy=want;}
+        cy+=chase::wrap(want-cy)*(1-expf(-fdt*3.f));
+        float tgt[3]={eye[0]-sinf(cy)*2.6f,eye[1]+.9f,eye[2]-cosf(cy)*2.6f};
+        float d2=0;for(int i=0;i<3;i++)d2+=(tgt[i]-cpos[i])*(tgt[i]-cpos[i]);
+        if(!have||d2>15*15)memcpy(cpos,tgt,12);have=true;
+        for(int i=0;i<3;i++)cpos[i]+=(tgt[i]-cpos[i])*(1-expf(-fdt*7.f));
+        for(int i=0;i<3;i++)camEye[i]=camEye[i]+(cpos[i]-camEye[i])*tp;
+        if(tp>.5f){   // level camera looking at the quad (slightly above it)
+            float d[3]={eye[0]-camEye[0],eye[1]+.25f-camEye[1],eye[2]-camEye[2]};
+            float hh=atan2f(d[0],d[2]),pp=atan2f(d[1],hypotf(d[0],d[2]));
+            float c2=cosf(hh),s2=sinf(hh),cp2=cosf(pp),sp2=sinf(pp);
+            float X[]={c2,0,-s2},Y[]={-s2*sp2,cp2,-c2*sp2},Z[]={s2*cp2,sp2,c2*cp2};
+            memcpy(x,X,12);memcpy(y,Y,12);memcpy(z,Z,12);}
+     }
      if(tp>.01f){float fl=ground::floorAt(camEye[0],camEye[2]);if(fl>-1e8f)camEye[1]=std::max(camEye[1],fl+.25f);}
      float hv=hypotf(velocity[0],velocity[2]);bodyTilt+=(std::clamp(hv*.018f,0.f,.6f)-bodyTilt)*(1-expf(-4.f*dtp));}
     for(int i=0;i<3;i++){
