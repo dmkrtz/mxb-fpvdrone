@@ -56,31 +56,43 @@ static bool findCam(Cam& c){
     return false;}
 static bool entry(const Cam& c,int v,char* o,int n){uintptr_t buf=0,offs=0;int off=0;
     return rd(c.sub+0x4E0,buf)&&rd(c.sub+0x4F0,offs)&&buf&&offs&&rd(offs+4*v,off)&&off>=0&&off<0x10000&&str(buf+off+4,o,n);}
+// "Free Roam" is the last entry of the game's camera list. The names follow the game language
+// (German: "... Orbit, Frei, Freiflug"), so known names are matched and the last entry is the fallback.
 static int freeIndex(const Cam& c){
-    int any=-1;char t[48];
+    int named=-1;char t[48];
     for(int v=0;v<c.count;v++){if(!entry(c,v,t,sizeof t))continue;if(!loggedList)fx::note("replaycam: camera %d = \"%s\"%s\n",v,t,v==c.cur-1?" (selected)":"");
-        if(eqi(t,"Free Roam"))any=v;else if(any<0&&strstr(t,"ree")&&strstr(t,"oam"))any=-2-v;}
-    loggedList=true;return any<=-2?-2-any:any;}
+        if(eqi(t,"Free Roam")||eqi(t,"Freiflug"))named=v;}
+    loggedList=true;return named>=0?named:c.count-1;}
 // Select entry v like a click on the dropdown (index v, 0-based).
 static bool pick(const Cam& c,int v){
     if(v<0||v>=c.count||c.cur==v+1)return true;
     if(!wr(c.sub+4,0)||!wr(c.sub+0x4D0,v+1)||!wr(c.sub+0x4D4,v+1))return false;   // close the dropdown, set the selection
     return post(c.handle,0x12,v,c.item);}
-static void reset(){savedSel=-1;picks=0;loggedList=false;next=0;}
-// Per frame while the drone flies in a replay / spectate session: keep "Free Roam" selected.
+static bool restorePending;static ULONGLONG restoreUntil;
+static void reset(){savedSel=-1;picks=0;loggedList=false;next=0;restorePending=false;}
+static bool apply(){   // true = done (nothing to do or switched)
+    if(!tried){tried=true;ready=init();}
+    if(!ready)return true;
+    Cam c;if(!findCam(c))return false;
+    int fr=freeIndex(c);if(fr<0||fr>=c.count)return true;
+    if(c.cur-1==fr)return true;
+    if(savedSel<0)savedSel=c.cur-1;
+    picks++;fx::note("replaycam: camera %d -> %d (Free Roam)%s\n",c.cur-1,fr,pick(c,fr)?"":" FAILED");return true;}
+// Drone starts in a replay: before the Space key hides the replay UI (the dialog is gone after that).
+static void start(bool replay){if(replay)apply();}
+// Per frame in a replay / spectate session: keep "Free Roam" selected while the drone flies; after it
+// ended, put the previous camera back as soon as the replay UI is shown again.
 static void tick(bool replay,bool droneOn){
     ULONGLONG now=GetTickCount64();if(now<next)return;next=now+400;
-    if(!droneOn||!replay){return;}
-    if(!tried){tried=true;ready=init();}
-    if(!ready||picks>12)return;
-    Cam c;if(!findCam(c))return;
-    int fr=freeIndex(c);if(fr<0){static bool once;if(!once){once=true;fx::note("replaycam: no \"Free Roam\" entry\n");}return;}
-    if(c.cur-1==fr)return;
-    if(savedSel<0)savedSel=c.cur-1;
-    picks++;fx::note("replaycam: camera %d -> Free Roam (%d)%s\n",c.cur-1,fr,pick(c,fr)?"":" FAILED");}
-// Drone ended: the camera that was selected before.
+    if(restorePending){
+        if(now>restoreUntil||!ready){restorePending=false;savedSel=-1;return;}
+        Cam c;if(findCam(c)){if(c.cur-1!=savedSel)fx::note("replaycam: camera back to %d%s\n",savedSel,pick(c,savedSel)?"":" FAILED");restorePending=false;savedSel=-1;}
+        return;}
+    if(!droneOn||!replay||picks>12)return;
+    apply();}
+// Drone ended: the camera that was selected before (the replay UI comes back by itself, so retry for a few seconds).
 static void restore(){
     if(!ready||savedSel<0){savedSel=-1;return;}
-    Cam c;if(findCam(c)&&c.cur-1!=savedSel){fx::note("replaycam: camera back to %d%s\n",savedSel,pick(c,savedSel)?"":" FAILED");}
-    savedSel=-1;picks=0;loggedList=false;}
+    Cam c;if(findCam(c)){if(c.cur-1!=savedSel)fx::note("replaycam: camera back to %d%s\n",savedSel,pick(c,savedSel)?"":" FAILED");savedSel=-1;return;}
+    restorePending=true;restoreUntil=GetTickCount64()+4000;next=0;picks=0;loggedList=false;}
 }
