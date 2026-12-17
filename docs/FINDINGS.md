@@ -90,4 +90,9 @@ Even with the game's own FOV field set, a FOV wider than the game's shows missin
 ## Zoom range, crash of 17 Dec 03:13 (0.8.7)
 
 - Zoom now down to 0.1x of the game's view (about 10x, ~5 deg at the default FOV), faster on the keys.
-- Game crash 03:13: 0xC0000409 (stack cookie check while an exception was dispatched) in mxbikes.exe+0x2AB64B. The crashing thread's stack holds mxbmrp3.dlo (31 frames), msvcr90 and the game; our core (core-*.dll) and loader are not on it. Read with a small minidump walker (scratchpad re/md.py) over %LOCALAPPDATA%\CrashDumps.
+- Game crash 03:13 (dump mxbikes.exe.40332.dmp), read with a small minidump walker (scratchpad re/md.py, exc.py, ctx.py):
+  - Original exception: access violation WRITE at 0x700000 (the end of the main thread's stack) in msvcr90.dll+0x36984 (memset).
+  - Call chain at that moment (from the CONTEXT next to the exception record): game engine API dispatcher (exe+0x120C40, function pointer at exe+0x566C48, case 379) -> exe+0x129130 (find object by id in the list at exe+0x565CB0, add an entry to its array at object+0xD8) -> exe+0x15BAA0 (grow that array, memset the new entry) -> memset.
+  - The object's array header was already garbage (count -32100, buffer pointer into the stack), so the grow/memset ran up the stack until its end. The memset destroyed every frame above it; while the exception was dispatched the GS cookie check of a destroyed frame failed -> 0xC0000409 (that is the code Windows shows).
+  - mxbmrp3.dlo is on the stack only below the exception record: its vectored exception handler (crash reporter) ran during the dispatch. It is not in the call chain that crashed.
+  - Root cause: corrupted memory of a game object (use after free or an overrun by someone) before this moment. A minidump cannot show who corrupted it. Neither our loader nor our core is on the stack.
