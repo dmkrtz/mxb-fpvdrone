@@ -39,13 +39,17 @@ static void sendSpace(bool up){
 }
 static void tapSpace(){sendSpace(false);spaceUp=GetTickCount64()+100;}
 static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true);spaceUp=0;}}
+static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 static void toggle(bool on){
     // Replay / spectate overlay: the game toggles it with Space. Until the loader's
     // UI hiding catches the overlay, press Space for it (as before).
     auto replayUi=[&](bool on_){
-        if(on_&&*H->stage==1&&GetForegroundWindow()){tapSpace();hidReplayUi=true;fx::note("drone in replay/spectate: Space for the replay UI\n");}
+        if(on_&&(*H->stage==1||menuReplay())&&GetForegroundWindow()){tapSpace();hidReplayUi=true;fx::note("drone in replay/spectate: Space for the replay UI\n");}
         else if(!on_&&hidReplayUi){tapSpace();hidReplayUi=false;}};
-    if(on&&*H->stage==0){fx::note("drone: no event loaded (menu) - not started\n");return;}
+    // Stage 0 is the menu - but a replay opened from the main menu also runs without
+    // an event (no EventInit): riders in the race feed tell it apart.
+    if(on&&*H->stage==0&&!menuReplay()){fx::note("drone: no event loaded (menu) - not started\n");return;}
+    if(on&&menuReplay())fx::note("drone: replay from the main menu\n");
     int polls=H->padRoute(on);
     if(on && polls<0){fx::note("drone disabled: XInput routing unavailable\n");return;}
     // Camera mode exe+0x3df798: 0 static onboard, 1 helmet, 2 external.
@@ -223,7 +227,9 @@ static void frame(HDC dc){
     {static int was=-1;int now=H->frame3d->hideUi*10+*H->stage;if(now!=was){was=now;fx::note("ui hide=%d stage=%d\n",H->frame3d->hideUi,*H->stage);}}
     {static int lastStage=-1;int st=*H->stage;
      if(enabled&&lastStage>=0&&st!=lastStage){fx::note("drone off: session changed (%d -> %d)\n",lastStage,st);toggle(false);}
-     lastStage=st;}
+     lastStage=st;
+     // replay from the main menu closed (back to the menu): no riders for 1.5 s
+     static ULONGLONG gone;if(enabled&&st==0&&chase::frame.count==0){if(!gone)gone=GetTickCount64();else if(GetTickCount64()-gone>1500){fx::note("drone off: replay closed\n");toggle(false);gone=0;}}else gone=0;}
     // Drone off: the race feed is only needed to know whether a race runs - twice a second.
     {static ULONGLONG ns;if(enabled||GetTickCount64()>=ns){ns=GetTickCount64()+500;chase::sample();}}
     // On track the race feed runs; in replays it may not, so a rendered 3D scene
