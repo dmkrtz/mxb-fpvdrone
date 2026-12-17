@@ -55,7 +55,7 @@ static void toggle(bool on){
      else if(!on&&savedMode>=0){*mode=savedMode;fx::note("drone camera mode restored %d\n",savedMode);savedMode=-1;}}
     if(!on){spatial::restore();H->camera->override_=false;}
     else if(!H->camInstall()){H->padRoute(0);fx::note("drone disabled: camera hook unavailable\n");return;}
-    chase::reset();enabled=on;if(tune::uiSwitch())tune::hideUi(on);else replayUi(on);init=false;bank=0;memset(velocity,0,sizeof velocity);memset(accel,0,sizeof accel);
+    chase::reset();acro::active=false;enabled=on;if(tune::uiSwitch())tune::hideUi(on);else replayUi(on);init=false;bank=0;memset(velocity,0,sizeof velocity);memset(accel,0,sizeof accel);
     fx::note("drone on=%d suppressed=%d\n",int(on),polls);
 }
 static void shutdown(){
@@ -138,7 +138,7 @@ static void controls(HDC dc,bool track){
         (g.wButtons&XINPUT_GAMEPAD_Y)||(kb&&down('F')),
         (g.wButtons&XINPUT_GAMEPAD_X)||(kb&&down('C')),
         (g.wButtons&XINPUT_GAMEPAD_B)||(kb&&down('R')),
-        strafe,forward,climb,dt,camera,lens,eye,velocity,heading,pitch,bank)){memset(accel,0,sizeof accel);return;}   // follower flies itself
+        strafe,forward,climb,dt,camera,lens,eye,velocity,heading,pitch,bank)){memset(accel,0,sizeof accel);ground::land=0;return;}   // follower flies itself
     // Acro / Angle: real attitude, Mode 2 sticks (acro.h). Only in free flight;
     // locking a rider hands the camera back to the lock.
     bool wantAcro=tune::fmode!=0&&chase::mode==0;
@@ -209,6 +209,8 @@ static void controls(HDC dc,bool track){
         float vin=velocity[0]*nx+velocity[2]*nz;if(vin<0){velocity[0]-=vin*nx*.9f;velocity[2]-=vin*nz*.9f;}   // no closing speed
         velocity[0]+=nx*push*25.f*dt;velocity[2]+=nz*push*25.f*dt;
         if(d<.9f){eye[0]=q.x+nx*.9f;eye[2]=q.z+nz*.9f;}}
+    {float hv=hypotf(velocity[0],velocity[2]),want=std::clamp((3.f-hv)/1.5f,0.f,1.f);   // landing allowed below 1.5 m/s, gone at 3
+     ground::land+=(want-ground::land)*(1-expf(-dt*(want>ground::land?3.f:8.f)));}
     ground::move(eye,velocity,dt);
     if(acro::active){float fl=ground::floorFor(eye);acro::onGround=fl>-1e8f&&eye[1]<fl+.3f;
         if(acro::resting&&acro::onGround&&velocity[1]<0)velocity[1]=0;}   // lying: no bouncing
@@ -245,6 +247,19 @@ static void frame(HDC dc){
         heading=atan2f(W[2],W[10]);pitch=asinf(std::clamp(W[6],-1.f,1.f));
         if(!(std::isfinite(eye[0])&&std::isfinite(eye[1])&&std::isfinite(eye[2])&&std::isfinite(heading)&&std::isfinite(pitch)))return;
         init=true;fx::note("drone start at game camera %.1f %.1f %.1f\n",eye[0],eye[1],eye[2]);
+        // Acro / Angle: start standing on the ground next to the own rider (the one
+        // the game camera follows), motors off. Throttle above hover arms it.
+        if(tune::fmode!=0){
+            int best=-1;float bd=12*12;
+            for(int i=0;i<chase::frame.count;i++){auto& r=chase::frame.riders[i];if(!chase::valid(r))continue;
+                float dx=r.x-W[3],dz=r.z-W[11],d=dx*dx+dz*dz;if(d<bd){bd=d;best=i;}}
+            float px=W[3],pz=W[11],c=cosf(heading),s=sinf(heading);
+            if(best>=0){auto& r=chase::frame.riders[best];px=r.x+c*1.6f+s*.4f;pz=r.z-s*1.6f+c*.4f;}   // 1.6 m right of the rider, a bit ahead
+            float p[3]={px,eye[1],pz},fl=ground::floorFor(p);
+            if(fl>-1e8f){eye[0]=px;eye[2]=pz;eye[1]=fl+.02f;}
+            pitch=0;acro::begin(heading);acro::armed=false;acro::resting=acro::onGround=true;acro::thrust=0;
+            fx::note("acro: start on the ground %s rider, motors off (%.1f %.1f %.1f)\n",best>=0?"next to the":"without a",eye[0],eye[1],eye[2]);
+        }
     }
     // Never hand the game a broken camera.
     for(int i=0;i<3;i++)if(!std::isfinite(eye[i])||!std::isfinite(velocity[i])||!std::isfinite(accel[i])){

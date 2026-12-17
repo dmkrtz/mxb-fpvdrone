@@ -31,14 +31,21 @@ static float learnedAt(float x,float z){
 static float heightAt(int x,int z){
     return heights[size_t(std::clamp(z,0,dim-1))*dim+std::clamp(x,0,dim-1)]*scale+oy;
 }
+// Landing (0..1, set by drone.h): with little horizontal movement the drone may
+// come right down onto the ground instead of keeping its flying clearance
+// (0.3-0.7 m, the highest of the neighbouring cells, against slopes while moving).
+static float land;
 static float floorAt(float x,float z){
     if(!std::isfinite(x)||!std::isfinite(z))return -1e9f;
-    {float s;if(zbuf::at(x,z,s))return s+.3f;}         // what the game really drew
-    if(heights.empty())return learnedAt(x,z);
+    {float s;if(zbuf::at(x,z,s))return s+.3f-.1f*land;}         // what the game really drew
+    if(heights.empty())return learnedAt(x,z)-.1f*land;
     float u=std::clamp((x-ox)/width,0.f,1.f)*(dim-1),v=std::clamp((z-oz)/depth,0.f,1.f)*(dim-1);
     int ix=int(u),iz=int(v);
     float h=-1e9f;
     for(int j=iz-1;j<=iz+1;j++)for(int i=ix-1;i<=ix+1;i++)h=std::max(h,heightAt(i,j));
+    if(land>0){float fu=u-ix,fv=v-iz;   // the ground right below (bilinear) instead of the neighbourhood's highest
+        float b=(heightAt(ix,iz)*(1-fu)+heightAt(ix+1,iz)*fu)*(1-fv)+(heightAt(ix,iz+1)*(1-fu)+heightAt(ix+1,iz+1)*fu)*fv;
+        return (h+.48f)*(1-land)+(b+.1f)*land;}
     return h+.48f;
 }
 // Floor contact without jumps: below the floor the drone gets an upward speed
@@ -54,7 +61,7 @@ static unsigned overhangs;   // log: cells corrected because the drone flew unde
 static void constrain(float* pos,float* vel){
     {float f;if(zbuf::overhang(pos[0],pos[2],pos[1],f))overhangs++;}
     if(heights.empty()){
-        float y=floorAt(pos[0],pos[2]);if(y>-1e8f)y+=.2f;
+        float y=floorAt(pos[0],pos[2]);if(y>-1e8f)y+=.2f*(1-land);
         soft(pos,vel,y);
         return;
     }
@@ -65,7 +72,7 @@ static void constrain(float* pos,float* vel){
 // The floor height constrain() holds the drone above (for ground contact).
 static float floorFor(const float* pos){
     float y=floorAt(pos[0],pos[2]);
-    if(heights.empty()&&y>-1e8f)y+=.2f;
+    if(heights.empty()&&y>-1e8f)y+=.2f*(1-land);
     return y;
 }
 static void move(float* pos,float* vel,float dt){

@@ -251,7 +251,7 @@ static void update(){
     float d=0;for(int i=0;i<3;i++)d+=(drone::camEye[i]-drone::eye[i])*(drone::camEye[i]-drone::eye[i]);
     c.dist=sqrtf(d);
     c.width=1/(1+c.dist);            // motors spread left/right only when the camera is on board
-    c.level=tune::soundVol*masterGain();
+    c.level=acro::active&&!acro::armed?0.f:tune::soundVol*masterGain();   // motors off
     c.on=want;
     AcquireSRWLockExclusive(&lock);ctl=c;ReleaseSRWLockExclusive(&lock);
     stamp=GetTickCount64();

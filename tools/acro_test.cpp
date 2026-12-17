@@ -39,5 +39,13 @@ int main(){
     printf("crash: resting %d up.y %.3f speed %.2f m/s\n",int(resting),R[1][1],sqrtf(dot(w,w)));if(!resting||R[1][1]<.98f||sqrtf(dot(w,w))>.1f)bad++;
     for(int i=0;i<60;i++){fly(.8f,0,0,0,false,false,dt,w);if(i==0)onGround=false;}
     printf("take-off: resting %d vy %.2f\n",int(resting),w[1]);if(resting||w[1]<1)bad++;
+    // disarmed start: hover throttle keeps it off, RT arms; L2 held 1.5 s on the ground disarms
+    begin(0.f);armed=false;resting=onGround=true;thrust=0;float u[3]={0,0,0};
+    for(int i=0;i<60;i++){fly(hv,0,0,0,false,false,dt,u);if(u[1]<0)u[1]=0;}
+    printf("disarmed: armed %d thrust %.2f g\n",int(armed),thrustG);if(armed||thrustG>.05f)bad++;
+    for(int i=0;i<30;i++)fly(.9f,0,0,0,false,false,dt,u);onGround=false;
+    printf("armed: %d vy %.2f\n",int(armed),u[1]);if(!armed||u[1]<1)bad++;
+    onGround=true;memset(u,0,12);for(int i=0;i<300;i++){fly(0.f,0,0,0,false,false,dt,u);if(u[1]<0)u[1]=0;}
+    printf("L2 held 2.5 s on the ground: armed %d\n",int(armed));if(armed)bad++;
     printf(bad?"FAILED %d\n":"ok\n",bad);return bad;
 }
