@@ -50,7 +50,9 @@ static void soft(float* pos,float* vel,float y){
     vel[1]=std::max(vel[1],std::min(depth*6.f,4.f));   // gentle: never a launch
     if(depth>.5f)pos[1]=y-.5f;
 }
+static unsigned overhangs;   // log: cells corrected because the drone flew under them
 static void constrain(float* pos,float* vel){
+    {float f;if(zbuf::overhang(pos[0],pos[2],pos[1],f))overhangs++;}
     if(heights.empty()){
         float y=floorAt(pos[0],pos[2]);if(y>-1e8f)y+=.2f;
         soft(pos,vel,y);
