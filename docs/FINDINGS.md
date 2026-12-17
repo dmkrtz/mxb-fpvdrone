@@ -60,3 +60,7 @@ Names in the plugin come from `RaceAddEntry`; the client table is matched by nam
 - Reading the live process from Python (`ReadProcessMemory` via ctypes), a dump of the image, capstone for disassembly.
 - `hwwatch.h`: put `exe+<hex>` into `plugins/mxb_fpvdrone/hwwatch.flag`; the code addresses that read / write it are logged for 3 s.
 - Windows event log (Application, id 1000) for the faulting module and offset after a crash.
+
+## Stage 0 with riders: online spectating / replay without EventInit (0.6.16)
+
+Spectating an online session (replay UI with "Live", Race2 start sequence) and a replay opened from the main menu run with stage 0: the game never called EventInit. The menu guard refused F6 there ("no event loaded (menu)"). Now stage 0 counts as the menu only while the race feed has no riders; with riders the drone starts (and Space hides the replay UI as in stage 1). Back in the menu (no riders for 1.5 s) the drone turns off.
