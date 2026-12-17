@@ -12,7 +12,7 @@
 #include <xaudio2.h>
 #include <atomic>
 namespace buzz {
-static constexpr int RATE=48000,BLOCK=480,QUEUE=3,NBUF=4,TAB=2048,HARM=40;
+static constexpr int RATE=48000,BLOCK=480,QUEUE=3,NBUF=4,TAB=2048,HARM=24;
 struct Ctl{float rot[4];float wash,air,level,dist,width;bool on;};
 static SRWLOCK lock=SRWLOCK_INIT;
 static Ctl ctl;
@@ -36,8 +36,8 @@ static void tables(){
         for(int i=0;i<TAB;i++){
             double x=6.283185307*i/TAB,s=0;
             for(int k=1;k<=HARM;k++){
-                double a=k%3==0?(pass?1/pow(k/3.,.72):1/pow(k/3.,1.45)):(pass?.13/pow(k,.5):.05/pow(k,.9));
-                if(k==1)a=pass?.38:.3;if(k==7)a+=pass?.22:.1;if(k==14)a+=pass?.12:.03;
+                double a=k%3==0?(pass?1/pow(k/3.,1.2):1/pow(k/3.,2.)):(pass?.07/pow(k,.8):.035/k);
+                if(k==1)a=pass?.45:.4;if(k==2)a+=.12;if(k==7)a+=pass?.06:.02;
                 s+=a*sin(k*x+ph[k]);
             }
             t[i]=float(s);mx=std::max(mx,fabsf(t[i]));
@@ -51,7 +51,7 @@ struct Svf{float lo=0,bp=0;inline float run(float in,float f,float q){lo+=f*bp;f
 struct Synth{
     float rot[4]{},phase[4]{},whine[4]{},wob[4]{},wobT[4]{},amp[4]{1,1,1,1},ampT[4]{1,1,1,1};
     float wash=0,air=0,level=0,dist=0,width=0;
-    float rumble1=0,rumble2=0,ramS=0,ramT=0,lpL=0,lpR=0,windLo=0;
+    float rumble1=0,rumble2=0,ramS=0,ramT=0,lpL=0,lpR=0,lpL2=0,lpR2=0,windLo=0;
     Svf aero,wind;int tick=0;
     void block(float* out,const Ctl& c,bool alive,bool leaving){
         const float dt=1.f/RATE;
@@ -74,31 +74,30 @@ struct Synth{
                 rot[m]+=(tgt[m]-rot[m])*(tgt[m]>rot[m]?kUp:kDn);
                 wob[m]+=(wobT[m]-wob[m])*.004f;amp[m]+=(ampT[m]-amp[m])*.0005f;
                 float f=rot[m]*(1+wash*.07f*wob[m]+.004f*wob[m]);
-                float ld=std::clamp((f-90.f)/470.f,0.f,1.f);load+=ld*.25f;
+                float ld=std::clamp((f-80.f)/340.f,0.f,1.f);load+=ld*.25f;
                 phase[m]+=f*dt;phase[m]-=floorf(phase[m]);
                 float s=look(soft,phase[m])+(look(hard,phase[m])-look(soft,phase[m]))*ld;
-                float wf=f*42;if(wf<15000){whine[m]+=wf*dt;whine[m]-=floorf(whine[m]);s+=look(sine,whine[m])*.05f*ld;}
                 s*=(.3f+.7f*powf(ld,.8f))*amp[m];
                 float p=pan[m]*.35f*width;l+=s*(1-p);r+=s*(1+p);
             }
             float bpf=look(sine,phase[0]*3-floorf(phase[0]*3));
             float fr=rot[0]*3*2.5f;float fa=2*sinf(3.14159f*std::clamp(fr,300.f,7000.f)/RATE);
-            float aeroN=aero.run(noise(),fa,1.2f)*.5f*powf(load,1.2f)*(.65f+.35f*bpf);
+            float aeroN=aero.run(noise(),fa,1.2f)*.15f*powf(load,1.2f)*(.65f+.35f*bpf);
             // propwash: turbulent low rumble with a fast irregular swell
             ramS+=(ramT-ramS)*.002f;
             rumble1+=(noise()-rumble1)*.05f;rumble2+=(rumble1-rumble2)*.05f;
-            float wsh=rumble2*4.f*wash*(.55f+.45f*ramS);
+            float wsh=rumble2*2.2f*wash*(.55f+.45f*ramS);
             // air rushing past the camera
             float wi=wind.run(noise(),.25f,1.6f);windLo+=(wi-windLo)*.3f;
-            float am=std::min(1.f,air*air/(35.f*35.f))*.1f*windLo;
+            float am=std::min(1.f,air*air/(35.f*35.f))*.05f*windLo;
             float common=aeroN+wsh+am;
-            l=l*.32f+common*1.4f;r=r*.32f+common*1.4f;
+            l=l*.09f+common*.5f;r=r*.09f+common*.5f;
             // distance: quieter and duller (listener at the camera, source at the drone)
-            float fc=16000/(1+dist/8),k=1-expf(-6.2831853f*fc/RATE);
-            lpL+=(l-lpL)*k;lpR+=(r-lpR)*k;
+            float fc=5500/(1+dist/5),k=1-expf(-6.2831853f*fc/RATE);   // 2-pole: no piercing highs
+            lpL+=(l-lpL)*k;lpR+=(r-lpR)*k;lpL2+=(lpL-lpL2)*k;lpR2+=(lpR-lpR2)*k;
             float g=level/(1+dist/4);
             auto clip=[](float x){x=std::clamp(x,-3.f,3.f);return x*(27+x*x)/(27+9*x*x);};
-            out[2*n]=clip(lpL*g);out[2*n+1]=clip(lpR*g);
+            out[2*n]=clip(lpL2*g);out[2*n+1]=clip(lpR2*g);
         }
     }
 };
@@ -234,11 +233,11 @@ static void update(){
     float T=sqrtf(F[0]*F[0]+F[1]*F[1]+F[2]*F[2])/9.81f;
     if(acc[1]<-9.81f*.7f)T*=.4f;   // dropping: pilot is off the throttle (airmode idle)
     // Rotation: hover ~13 800 rpm (230 Hz), thrust ~ rpm^2, idle ~5 400 rpm, max ~33 600 rpm
-    float rot=std::clamp(230.f*sqrtf(std::max(T,0.f)),90.f,560.f);
+    float rot=std::clamp(210.f*sqrtf(std::max(T,0.f)),80.f,420.f);
     static const float detune[4]={1.f,1.011f,.993f,1.006f},sx[4]={-1,1,-1,1},spin[4]={1,-1,-1,1};
     float y=std::clamp(yawRate/3.f,-1.f,1.f)*.06f,r=std::clamp(rollRate/2.f,-1.f,1.f)*.05f;
     Ctl c;
-    for(int m=0;m<4;m++)c.rot[m]=std::clamp(rot*detune[m]*(1+y*spin[m]+r*sx[m]),80.f,580.f);
+    for(int m=0;m<4;m++)c.rot[m]=std::clamp(rot*detune[m]*(1+y*spin[m]+r*sx[m]),70.f,440.f);
     // Propwash: sinking into its own air (slow, descending), or hard manoeuvres.
     float hs=hypotf(vel[0],vel[2]),ah=hypotf(acc[0],acc[2]);
     float washDown=std::clamp((-vel[1]-1.5f)/5.f,0.f,1.f)*std::clamp(1-hs/12.f,0.f,1.f);

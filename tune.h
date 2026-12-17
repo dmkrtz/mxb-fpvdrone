@@ -26,7 +26,7 @@ static P ps[]={
 static const char* presetNames[]={"Smooth","Balanced","Aggressive","Custom"};
 static int preset=1;
 // Drone sound (buzz.h): outside the presets, kept as set.
-static bool soundOn=true;static float soundVol=.5f;
+static bool soundOn=true;static float soundVol=.35f;
 inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;return 0;}
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;

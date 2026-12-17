@@ -22,7 +22,7 @@ int main(int argc,char**argv){
         float t=blk*float(BLOCK)/RATE;Ctl c{};c.on=true;c.level=.5f;c.width=1;
         // 0-2 s hover, 2-4 punch out, 4-6 cruise, 6-8 chop throttle (drop), 8-10 sink into propwash, 10-12 third person cruise, 12+ off
         float rot=230,wash=0,air=0;
-        if(t>=2&&t<4){rot=540;air=(t-2)*12;}else if(t>=4&&t<6){rot=330;air=30;}else if(t>=6&&t<8){rot=95;air=20;}
+        if(t>=2&&t<4){rot=420;air=(t-2)*12;}else if(t>=4&&t<6){rot=330;air=30;}else if(t>=6&&t<8){rot=95;air=20;}
         else if(t>=8&&t<10){rot=200+40*sinf(t*9);wash=1;air=4;}else if(t>=10&&t<12){rot=300;air=25;c.dist=2.4f;c.width=.3f;}
         if(t>=12)c.on=false;
         const float det[4]={1.f,1.011f,.993f,1.006f};for(int m=0;m<4;m++)c.rot[m]=rot*det[m];c.wash=wash;c.air=air;
