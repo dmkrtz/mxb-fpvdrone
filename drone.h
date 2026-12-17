@@ -75,14 +75,21 @@ static void shutdown(){
 // Select hold / T: land where the camera looks - the first ground along the view ray
 // (up to 300 m). Free flight flies there as a viewpoint and settles just above it,
 // acro flies over the spot level and sinks onto it (acro.h hover).
+// The ground point along the view ray (2 m steps to 300 m, then halved 6 times).
+static bool aimGround(float* p){
+    float d[3]={sinf(heading)*cosf(pitch),sinf(pitch),cosf(heading)*cosf(pitch)};
+    auto below=[&](float t,float* q){for(int i=0;i<3;i++)q[i]=eye[i]+d[i]*t;float fl=ground::floorAt(q[0],q[2])-.3f;return fl>-1e8f&&q[1]<=fl;};   // (floorAt is the drone's floor, 0.3 m up)
+    float q[3],t0=2;for(float t=3;t<300;t+=2){if(below(t,q)){float a=t0,b=t;for(int k=0;k<6;k++){float m=(a+b)/2;if(below(m,q))b=m;else a=m;}
+        below(b,p);p[1]=ground::floorAt(p[0],p[2])-.3f;return true;}t0=t;}
+    return false;
+}
+static bool aimOk;static float aimPos[3];   // where the camera looks on the ground (3D cross, model.h)
 static void landHere(){
     if(chase::mode){fx::note("land: let the rider go first\n");return;}
-    float d[3]={sinf(heading)*cosf(pitch),sinf(pitch),cosf(heading)*cosf(pitch)},p[3];bool hit=false;
-    for(float t=1;t<300&&!hit;t+=.5f){for(int i=0;i<3;i++)p[i]=eye[i]+d[i]*t;float fl=ground::floorAt(p[0],p[2]);if(fl>-1e8f&&p[1]<=fl){p[1]=fl;hit=true;}}
-    if(!hit){fx::note("land: no ground in view\n");return;}
+    float p[3];if(!aimGround(p)){fx::note("land: no ground in view\n");return;}
     memcpy(landPos,p,12);fx::note("land here: %.0f %.0f %.0f (%.0f m)\n",p[0],p[1],p[2],sqrtf((p[0]-eye[0])*(p[0]-eye[0])+(p[2]-eye[2])*(p[2]-eye[2])));
     if(acro::active){landing=true;landPh=0;return;}
-    wpPos[0]=p[0];wpPos[1]=p[1]+.35f;wpPos[2]=p[2];wpHead=heading;wpPitch=-.12f;wpOn=true;wpAt=0;
+    wpPos[0]=p[0];wpPos[1]=p[1]+.65f;wpPos[2]=p[2];wpHead=heading;wpPitch=-.12f;wpOn=true;wpAt=0;
 }
 static void controls(HDC dc,bool track){
     static bool held;
@@ -179,6 +186,7 @@ static void controls(HDC dc,bool track){
                       else go(i);}
         hK[i]=k;}
      if(wpOn&&fabsf(forward)+fabsf(strafe)+fabsf(climb)>.3f)wpOn=false;}
+    aimOk=chase::mode==0&&aimGround(aimPos);
     {auto n=[](SHORT v){return std::clamp(v/32767.f,-1.f,1.f);};acro::stk[0]=n(g.sThumbLX);acro::stk[1]=n(g.sThumbLY);acro::stk[2]=n(g.sThumbRX);acro::stk[3]=n(g.sThumbRY);}   // OSD sticks, every mode
     if(!acro::active){signal=1;crt=0;}   // the video range applies to free acro flight
     if(chase::update((g.wButtons&XINPUT_GAMEPAD_A)||(kb&&down('L')),
