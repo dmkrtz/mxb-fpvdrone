@@ -166,3 +166,13 @@ F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experi
 ## 1.0.0
 
 First full release: one ZIP with the loader, the core and the controller icons (unpack into MX Bikes\plugins), README install section. Same code as 0.9.13.
+
+## Sharing a page (export / import)
+
+Every F8 page ends with "Share this page": **Export page** copies the page as one line of text to the clipboard and saves it to `fpvdrone_export_<page>.txt` in the drone folder; **Import page** loads such a line from the clipboard (or from `fpvdrone_import.txt` when the clipboard holds no code). Example:
+
+`FPVD1;acro;crate=200;rate=670;ycrate=180;yawrate=450;expo=0.35;thrmid=0.35;...;fmode=1;layout=0;air_mode=1;turtle=0`
+
+- The code must be for the page it is imported on; unknown keys and bad numbers are skipped, values outside the allowed range are limited, and nothing changes if no value is valid. The result is shown on the page.
+- Acro page: rates, expo, throttle, camera tilt, physics, flight mode, pad layout, assists. The landing-height fine tune is not shared (personal calibration). Importing sets the pilot level to Custom; the camera pages switch the preset to Custom.
+- Code: `share.h`, buttons and clipboard in `tune.h`.
