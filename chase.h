@@ -181,7 +181,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         idleSide=side;
         if(idleT<=1.5f)offSide=std::clamp(offSide+side*7.f*dt,-18.f,18.f);   // idle: the stick orbits instead
         offUp=std::clamp(offUp+climb*5.f*dt,-1.8f,18.f);
-        offFar=std::clamp(offFar*expf(-closer*.9f*dt),.45f,3.f);
+        offFar=std::clamp(offFar*expf(-closer*.9f*dt),.45f,6.f);
     }
     if(!mode){int i=pick(camera,proj);aimId=i<0?-1:frame.riders[i].id;}
     // Race distance = laps + lap progress (the feed only gives the lap fraction):
@@ -215,14 +215,25 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     }
     cycle=0;
     if(lock&&mode){mode=0;fx::note("chase released\n");return false;}
+    // Free flight: A follows the rider under the crosshair, Y only watches him (aims,
+    // the drone stays put). Locked: A lets go, Y switches between follow and watch.
     if(!mode&&(lock||follow)){
         int i=pick(camera,proj);if(i<0){fx::note("chase no target\n");return false;}
         auto& r=frame.riders[i];id=r.id;prev=point(r);stamp=frame.stamp;
-        speed={};accel=0;bearing=heading;mode=1;aim=point(r);baseY=lookY=aim.y;
-        fx::note("chase locked id=%d progress=%.4f length=%.1f\n",id,r.progress,total);
+        speed={};accel=0;bearing=heading;mode=lock?2:1;aim=point(r);baseY=lookY=aim.y;
+        // The distance the pilot chose is the new base: following keeps it (also in
+        // corners, before jumps and while he stands) until B resets it.
+        {V d=V{eye[0],eye[1],eye[2]}-aim;float h=hypotf(d.x,d.z);
+         offFar=std::clamp(h/(4.6f*std::max(.3f,tune::g("dist"))),.45f,6.f);
+         offUp=std::clamp(d.y-tune::g("height"),-1.8f,18.f);offSide=0;}
+        fx::note("chase locked id=%d mode=%d progress=%.4f length=%.1f base x%.2f up %.1f\n",id,mode,r.progress,total,offFar,offUp);
+        lock=follow=false;
     }
     if(!mode){springInit=true;return false;}
-    if(follow){mode=mode==1?2:1;fx::note("chase mode=%d\n",mode);}
+    if(follow){mode=mode==1?2:1;
+        if(mode==2){V d=V{eye[0],eye[1],eye[2]}-aim;   // watch -> follow: from where it is now
+            offFar=std::clamp(hypotf(d.x,d.z)/(4.6f*std::max(.3f,tune::g("dist"))),.45f,6.f);offUp=std::clamp(d.y-tune::g("height"),-1.8f,18.f);offSide=0;}
+        fx::note("chase mode=%d base x%.2f\n",mode,offFar);}
     const race::Rider* rider=nullptr;
     for(int i=0;i<frame.count;i++)if(frame.riders[i].id==id&&valid(frame.riders[i]))rider=&frame.riders[i];
     V pos{eye[0],eye[1],eye[2]},v{velocity[0],velocity[1],velocity[2]};
@@ -322,7 +333,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         V outside=right*(antBend>0?-1.f:1.f);
         // Jump coming (steep ramp ahead) or airborne: open the distance to ~5.8 m.
         jumpPrep+=(((rampAhead>.18f)||air>0?1.f:0.f)-jumpPrep)*(1-expf(-dt/(rampAhead>.18f||air>0?.12f:.5f)));
-        float g2=gap+(5.0f-gap)*jumpPrep;
+        float farK=mode==2?offFar:1.f,g2=gap+(std::max(5.0f*tune::g("dist")*farK,gap)-gap)*jumpPrep;
         // Fly-by orbit (FPV slingshot): the position is an ANGLE around the rider,
         // 0 = straight behind, -90 deg = left of him, +90 = right. Right-hander:
         // swing out left and up to level / slightly ahead of him; left-hander:
@@ -360,14 +371,14 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         {static bool was;if(crashed&&!was){V d=pos-p;d.y=0;crashDir=d.len()>.5f?d.unit():back*-1.f;crashR=std::max(d.len(),3.5f);
             fx::note("chase: rider crashed - crash camera\n");}
          if(!crashed&&was)fx::note("chase: rider up again - back to the follower\n");was=crashed;}
-        if(crashed){crashK+=(1-crashK)*(1-expf(-1.2f*dt));crashR+=(6.f-crashR)*(1-expf(-.8f*dt));}
+        if(crashed){crashK+=(1-crashK)*(1-expf(-1.2f*dt));crashR+=(std::max(6.f,gap)-crashR)*(1-expf(-.8f*dt));}
         else crashK=std::max(0.f,crashK-dt/1.5f);
         if(air<=1.f&&!crashed){float tau=fabsf(wantOrbit)>fabsf(orbitA)?.75f:.95f;
             float wr=std::clamp((wantOrbit-orbitA)/tau*2.2f,-.96f,.96f);
             orbitRate+=std::clamp(wr-orbitRate,-1.92f*dt,1.92f*dt);
             orbitA+=orbitRate*dt;}
         else orbitRate=0;
-        float radius=g2+(4.5f*tune::g("dist")-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
+        float radius=g2+(4.5f*tune::g("dist")*farK-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
         V goal=p+(back*(-cosf(orbitA))+right*sinf(orbitA))*radius+right*offSide;
         // The real position angle (lagging bearing + orbit) never more than 75 deg
         // off the line straight behind his direction of travel.
@@ -395,7 +406,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             else if(manualT>0)manualT-=dt;else orbitAng+=.35f*(.75f+.35f*sinf(idleT*.13f))*dt;
             float breathe=manualT>0?1.f:1.15f+.45f*sinf(idleT*.21f);
             idleUp+=((manualT>0?0.f:1.6f*(.5f-.5f*cosf(idleT*.16f)))-idleUp)*(1-expf(-1.5f*dt));
-            goal=p+V{sinf(orbitAng),0,cosf(orbitAng)}*(std::max(4.5f,gap)*breathe);
+            goal=p+V{sinf(orbitAng),0,cosf(orbitAng)}*(std::max(4.5f*farK,gap)*breathe);
         }else idleUp*=expf(-2.f*dt);
         if(crashed)idleT=0;   // no idle orbit round a crashed rider
         if(crashK>0){V cg=p+crashDir*crashR;goal.x+=(cg.x-goal.x)*crashK;goal.z+=(cg.z-goal.z)*crashK;}

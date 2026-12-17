@@ -145,3 +145,10 @@ F8 "Acro / FPV" now starts with **Pilot level**, a recommended set-up per experi
 
 - F8 "Drone design": while the page is shown (MXB-UI events open / page / preview with page "design", until close) a framed live preview draws the quad turning slowly, left of the settings window - also with the drone off (osd::designPreview, model::preview; model::draw split into draw + parts).
 - Camera uptilt now -30..60 deg (D-pad up / down or F8): negative points the FPV camera down. The small FPV camera is what you fly with; the GoPro is the HD camera you film with - real quads carry both.
+
+## One OSD for every state, A / Y, chosen distance (0.9.0)
+
+- The pilot OSD now shows in every drone state; the old bottom HUD bar only shows with the OSD switched off. The pill names the state: ACRO / ANGLE / HORIZON / TRAINER (free acro flight, other flight modes greyed beside it), FOLLOW, WATCH, FREE (cinematic free flight). Beside FOLLOW / WATCH: the rider (position, number, name, ping coloured).
+- Values per state: acro as before; follow / watch: ALT, SPD, V.SPD, RIDER (distance) | R.SPD, PITCH, ZOOM, VIEW; free: HOME and HDG instead of the rider cells. Sticks always live; the throttle bar only in acro.
+- Buttons: in free flight A = follow the rider under the crosshair, Y = watch him (aim only). Locked: A = let go, Y = follow <-> watch. Locking switches acro off (it used to stay on behind the follower, so the OSD still said ACRO); letting go restarts acro level.
+- Distance: on locking (and watch -> follow) the current distance and height become the follower's base (offFar up to 6x, offUp), also used for the jump distance, the corner orbit radius, the idle orbit and the crash camera (at least 6 m). B resets it.
