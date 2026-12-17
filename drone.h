@@ -100,7 +100,7 @@ static void controls(HDC dc,bool track){
     // Without focus keep flying (follower keeps tracking), but ignore pad and keyboard.
     bool kb=focused;
     if(!focused)state={};
-    {static bool heldSpace;bool sp=kb&&down('H');if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
+    {static bool heldSpace;bool sp=kb&&(down('H')||down(VK_SPACE));if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
     // Select / V: first person <-> third person (camera behind a small drone model).
     // Select held 0.6 s / T: next flight mode (Cinematic -> Acro -> Angle).
     {static bool held,switched;static float t;bool b=(state.Gamepad.wButtons&XINPUT_GAMEPAD_BACK)!=0;

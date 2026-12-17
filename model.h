@@ -86,11 +86,14 @@ static void draw(){
     glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
     alpha=1;
-    auto carbon=[]{mat(.045f,.045f,.05f,.22f,28);};      // satin carbon
+    // Colours from the drone design (F8 "Drone design")
+    auto pal=[](int i){return tune::palette[std::clamp(i,0,9)];};
+    auto carbon=[&]{auto c=pal(tune::dFrame);mat(c[0],c[1],c[2],.22f,28);};      // frame
     auto plastic=[]{mat(.03f,.03f,.035f,.45f,60);};      // glossy black plastic
     auto rubber=[]{mat(.05f,.05f,.055f,.04f,8);};        // matte (TPU, battery wrap)
     auto metal=[]{mat(.20f,.21f,.23f,.9f,90);};          // gunmetal
-    auto anod=[]{mat(.55f,.06f,.05f,.9f,70);};           // red anodised accents
+    auto anod=[&]{auto c=pal(tune::dAccent);mat(c[0],c[1],c[2],.9f,70);};      // anodised accents
+    auto tpu=[&]{auto c=pal(tune::dTpu);mat(c[0],c[1],c[2],.06f,8);};          // printed TPU parts
     const float AX=.082f,AZ=.074f;                         // motor positions (slightly wide X)
     // Arms: thin, tapered carbon.
     carbon();
@@ -105,21 +108,29 @@ static void draw(){
     box(0,.009f,-.040f,.009f,.005f,.010f);                 // video transmitter
     rubber();
     box(0,-.012f,-.004f,.015f,.009f,.036f);                // battery slung underneath
-    mat(.5f,.5f,.52f,.1f,10);box(0,-.012f,-.004f,.0155f,.0095f,.004f);   // strap
-    // FPV camera between the plates at the nose.
-    plastic();box(0,.012f,.060f,.0095f,.0095f,.007f);
-    metal();barrel(0,.012f,.066f,.006f,.006f);
-    mat(.04f,.10f,.22f,1.2f,140);barrel(0,.012f,.0722f,.0045f,.0006f);
-    // Action camera on a tilted mount (25 deg up) at the nose.
+    tpu();box(0,-.012f,-.004f,.0155f,.0095f,.004f);   // strap
+    // FPV camera between the plates at the nose, tilted up by the camera uptilt.
     {float keepU[3][3],keepO[3];memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
+     const float t=tune::g("uptilt")*.0174533f,ct=cosf(t),st=sinf(t);
+     for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*.012f+keepU[2][i]*.060f)*S;
+        U[1][i]=keepU[1][i]*ct-keepU[2][i]*st;U[2][i]=keepU[2][i]*ct+keepU[1][i]*st;}
+     tpu();box(-.0105f,0,0,.0012f,.008f,.006f);box(.0105f,0,0,.0012f,.008f,.006f);   // side mounts
+     plastic();box(0,0,0,.0095f,.0095f,.007f);
+     metal();barrel(0,0,.006f,.006f,.006f);
+     mat(.04f,.10f,.22f,1.2f,140);barrel(0,0,.0122f,.0045f,.0006f);
+     memcpy(U,keepU,sizeof U);memcpy(O,keepO,sizeof O);}
+    // Action camera on a tilted mount (25 deg up) on top.
+    if(tune::dCam>0){bool naked=tune::dCam==2;float sc=naked?.7f:1.f;
+     float keepU[3][3],keepO[3];memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
      const float t=.44f,ct=cosf(t),st=sinf(t);
      for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*.026f+keepU[2][i]*.040f)*S;
         U[1][i]=keepU[1][i]*ct-keepU[2][i]*st;U[2][i]=keepU[2][i]*ct+keepU[1][i]*st;}
-     rubber();box(0,.003f,0,.013f,.003f,.012f);            // mount
-     plastic();box(0,.022f,0,.021f,.0155f,.0105f);         // camera body
-     metal();barrel(-.008f,.025f,.0105f,.0085f,.004f);     // lens ring
-     mat(.03f,.07f,.16f,1.4f,160);barrel(-.008f,.025f,.0146f,.0068f,.0006f);   // glass
-     mat(1,.05f,.04f,0,1);box(.014f,.033f,.0108f,.0015f,.0015f,.0004f);       // record light
+     tpu();box(0,.003f,0,.013f,.003f,.012f);               // mount
+     if(naked){plastic();box(0,.003f+.0155f*sc,0,.021f*sc,.0155f*sc,.0105f*sc);mat(.08f,.3f,.1f,.3f,30);box(0,.003f+.0155f*sc,-.0105f*sc,.02f*sc,.014f*sc,.0006f);}   // bare board
+     else{plastic();box(0,.022f,0,.021f,.0155f,.0105f);}  // camera body
+     metal();barrel(-.008f*sc,.003f+.022f*sc,.0105f*sc,.0085f*sc,.004f);     // lens ring
+     mat(.03f,.07f,.16f,1.4f,160);barrel(-.008f*sc,.003f+.022f*sc,.0105f*sc+.0041f,.0068f*sc,.0006f);   // glass
+     if(!naked){mat(1,.05f,.04f,0,1);box(.014f,.033f,.0108f,.0015f,.0015f,.0004f);}       // record light
      memcpy(U,keepU,sizeof U);memcpy(O,keepO,sizeof O);}
     // Motors: dark base, metal bell with a red ring, prop nut.
     for(int i=0;i<4;i++){float x=i&1?AX:-AX,z=i&2?AZ:-AZ;
@@ -127,10 +138,13 @@ static void draw(){
         metal();cyl(x,.008f,z,.0128f,.0118f,.010f);
         anod();cyl(x,.018f,z,.0118f,.0060f,.002f);
         metal();cyl(x,.020f,z,.0032f,.0026f,.006f,8);}
-    // Tail: antenna stalks, tally light.
-    rubber();
-    glBegin(GL_LINES);nrm(0,1,0);vtx(-.008f,.024f,-.058f);vtx(-.022f,.062f,-.082f);vtx(.008f,.024f,-.058f);vtx(.022f,.062f,-.082f);glEnd();
-    plastic();cyl(-.022f,.060f,-.082f,.0028f,.0028f,.010f,8);cyl(.022f,.060f,-.082f,.0028f,.0028f,.010f,8);
+    // Tail: antennas (none / one / V pair / long whips), tally light.
+    if(tune::dAnt>0){float len=tune::dAnt==3?2.f:1.f;
+     auto stalk=[&](float sx){float tx=sx*.014f*(tune::dAnt==1?0:1),ty=.024f+.038f*len,tz=-.058f-.024f*len;
+        rubber();arm(sx*.004f,-.058f,sx*.004f+tx,tz,.0012f,.0012f,.024f,.0016f);   // flat stalk seen from above
+        glBegin(GL_LINES);nrm(0,1,0);vtx(sx*.004f,.024f,-.058f);vtx(tx,ty,tz);glEnd();
+        tpu();cyl(tx,ty-.002f,tz,.0028f,.0028f,.010f,8);};
+     if(tune::dAnt==1)stalk(0);else{stalk(-1);stalk(1);}}
     glColor4f(1,.08f,.05f,1);
     glBegin(GL_QUADS);vtx(-.008f,.006f,-.0665f);vtx(.008f,.006f,-.0665f);vtx(.008f,.011f,-.0665f);vtx(-.008f,.011f,-.0665f);glEnd();
     // Spinning props: a faint smoked disc with three blurred blades.
@@ -143,16 +157,17 @@ static void draw(){
         if(blur<.999f){float t=i*.7f+spin*(i==0||i==3?1.f:-1.f);   // blades, solid as they slow down
             glBegin(GL_TRIANGLES);
             for(int k=0;k<3;k++){float u=t+k*2.0944f;float a=(1-blur)*.95f;
-                glColor4f(.04f,.04f,.05f,a);vtx(x,py+.0005f,z);
+                {auto pc=pal(tune::dProps);glColor4f(pc[0],pc[1],pc[2],a);}vtx(x,py+.0005f,z);
                 vtx(x+R*cosf(u-.07f),py+.0005f,z+R*sinf(u-.07f));vtx(x+R*cosf(u+.09f),py+.0005f,z+R*sinf(u+.09f));}
             glEnd();
             if(blur<.01f)continue;}
-        glBegin(GL_TRIANGLE_FAN);glColor4f(.08f,.08f,.09f,.03f*blur);vtx(x,py,z);
-        for(int k=0;k<=24;k++){float t=k*6.2831853f/24;glColor4f(.10f,.10f,.11f,.13f*blur);vtx(x+R*cosf(t),py,z+R*sinf(t));}glEnd();
+        auto pc=pal(tune::dProps);
+        glBegin(GL_TRIANGLE_FAN);glColor4f(pc[0],pc[1],pc[2],.03f*blur);vtx(x,py,z);
+        for(int k=0;k<=24;k++){float t=k*6.2831853f/24;glColor4f(pc[0]*1.1f,pc[1]*1.1f,pc[2]*1.1f,.16f*blur);vtx(x+R*cosf(t),py,z+R*sinf(t));}glEnd();
         float t=spin*(i==0||i==3?1.f:-1.f)+i;
         glBegin(GL_TRIANGLES);
-        for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(.05f,.05f,.06f,.30f*blur);vtx(x,py+.0003f,z);
-            glColor4f(.05f,.05f,.06f,.12f*blur);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
+        for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(pc[0],pc[1],pc[2],.30f*blur);vtx(x,py+.0003f,z);
+            glColor4f(pc[0],pc[1],pc[2],.12f*blur);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
         glEnd();}
     glDepthMask(GL_TRUE);glDisable(GL_DEPTH_TEST);
 }

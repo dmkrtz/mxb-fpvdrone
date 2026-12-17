@@ -52,7 +52,7 @@ static std::vector<Hint> hints(){
         if(tune::fmode==1){int l=int(lroundf(acro::latch*57.3f));v.push_back({L"LB/RB",l?L"Roll set "+std::to_wstring(l)+L"\u00b0/s":L"Roll set (tap)"});}
         v.push_back({L"LB+RB",acro::leveling?L"Hovering":L"Hover"});v.push_back({L"D-PAD",L"Camera tilt"});
         v.push_back({L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)});
-        v.push_back({L"SEL",L"Hold: mode"});v.push_back(soundHint());v.push_back({L"F6",L"Exit"});
+        v.push_back({L"SEL",L"Hold: mode"});v.push_back(soundHint());v.push_back({L"SPACE",L"OSD"});v.push_back({L"F6",L"Exit"});
         return v;}
     if(chase::mode==0)return {{L"D-PAD",L"Pick rider"},{L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)},{L"Y",L"Follow"},{L"LS",L"Move"},{L"RS",L"Look"},
                               {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
