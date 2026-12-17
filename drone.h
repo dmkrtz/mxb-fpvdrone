@@ -183,6 +183,7 @@ static void controls(HDC dc,bool track){
         if(pad<0)thr=hv;   // keyboard only: hover unless E / Q / Shift
         if(kb&&(down('E')||down('Q')||down(VK_SHIFT)))thr=down(VK_SHIFT)?1.f:down('E')?std::min(1.f,hv+.4f):0.f;
         bool lb=(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)||(kb&&down('Z')),rb=(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)||(kb&&down('X'));
+        {auto n=[](SHORT v){return std::clamp(v/32767.f,-1.f,1.f);};acro::stk[0]=n(g.sThumbLX);acro::stk[1]=n(g.sThumbLY);acro::stk[2]=n(g.sThumbRX);acro::stk[3]=n(g.sThumbRY);}
         acro::fly(thr,std::clamp(yaw,-1.f,1.f),std::clamp(pit,-1.f,1.f),std::clamp(rol,-1.f,1.f),lb,rb,dt,velocity);
         // heading / pitch / bank of the camera, for everything that still uses them
         // (shadow, lock picking, sound, viewpoints, leaving acro)

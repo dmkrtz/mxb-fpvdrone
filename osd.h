@@ -8,7 +8,8 @@
 //   horizon line (first person)
 // - bottom left the flight mode pill; bottom a bar with icon + label + value cells:
 //   ALT, SPD, V.SPD, HOME | quad icon | G-FORCE, THR, ROLL, PITCH, CAM
-// - the control help above the bar, in the same style (always on)
+// - the control help under the bar, in the same style (always on); in the centre
+//   notch the two pad sticks and the throttle
 // Text from a glyph atlas built once with GDI; per frame only some hundred quads and
 // lines in immediate mode (well under the 0.05 ms budget).
 namespace osd {
@@ -142,12 +143,15 @@ static void draw(const GLint* vp){
     if(!drone::enabled||!acro::active){float t=(GetTickCount64()-drone::crtEnd)/700.f;
         if(drone::crtEnd&&t<1){if(!tex)build();crtStatic(float(vp[2]),float(vp[3]),1-t);}}
     if(!acro::active||!tune::osdOn||!drone::enabled){haveHome=false;return;}
+    if(drone::hideHud){if(drone::crt>.01f)crtStatic(float(vp[2]),float(vp[3]),drone::crt);return;}
     if(!haveHome||acro::resting){memcpy(home,drone::eye,12);haveHome=true;}   // home = where it last took off
     if(!tex)build();if(!tex)return;
     float W=float(vp[2]),Hh=float(vp[3]),u=Hh/1080.f,cx=W/2,cy=Hh/2;
     glViewport(vp[0],vp[1],vp[2],vp[3]);
     glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
     glDisable(GL_TEXTURE_2D);
+    if(drone::crt>.01f){if(!tex)build();crtStatic(W,Hh,drone::crt);
+        glViewport(vp[0],vp[1],vp[2],vp[3]);glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();}
     const float panelA=.62f;
     // ---- frame corners ----
     {float m=22*u,l=46*u,w=3*u;col(1,1,1,.8f);
@@ -208,13 +212,20 @@ static void draw(const GLint* vp){
      if(now<until){const wchar_t* t=tip[std::clamp(tune::fmode,1,4)];float a=std::min(1.f,(until-now)/1000.f);
         text(t,cx-width(t,24*u)/2,cy+170*u,24*u,1,1,1,a);}}
     // ---- bottom bar ----
-    float y0=Hh-112*u,y1=Hh-34*u,L0=36*u,R0=W-36*u;
+    float y0=Hh-152*u,y1=Hh-74*u,L0=36*u,R0=W-36*u;
     {col(.06f,.08f,.1f,panelA);
      quad(L0,y0,cx-102*u,y0,cx-124*u,y1,L0,y1);                     // left panel
      quad(cx+102*u,y0,R0,y0,R0,y1,cx+124*u,y1);                     // right panel
-     col(.06f,.08f,.1f,panelA+.12f);quad(cx-80*u,y0-14*u,cx+80*u,y0-14*u,cx+104*u,y1,cx-104*u,y1);   // centre notch
-     col(1,1,1,.18f);thick(L0,y0,cx-102*u,y0,1.2f*u);thick(cx+102*u,y0,R0,y0,1.2f*u);thick(cx-80*u,y0-14*u,cx+80*u,y0-14*u,1.2f*u);
-     col(1,1,1,.9f);quadIcon(cx,(y0+y1)/2-6*u,30*u,3*u);
+     col(.06f,.08f,.1f,panelA+.12f);quad(cx-80*u,y0-30*u,cx+80*u,y0-30*u,cx+104*u,y1,cx-104*u,y1);   // centre notch
+     col(1,1,1,.18f);thick(L0,y0,cx-102*u,y0,1.2f*u);thick(cx+102*u,y0,R0,y0,1.2f*u);thick(cx-80*u,y0-30*u,cx+80*u,y0-30*u,1.2f*u);
+     // the two sticks (as the pad gives them) and the throttle between them
+     {float bs=62*u,by=y0-22*u;
+      auto box=[&](float bx,float sx,float sy){col(0,0,0,.35f);quad(bx,by,bx+bs,by,bx+bs,by+bs,bx,by+bs);
+          col(OR,OG,OB,.85f);thick(bx+bs/2,by,bx+bs/2,by+bs,1.4f*u);thick(bx,by+bs/2,bx+bs,by+bs/2,1.4f*u);
+          float px=bx+bs/2+sx*bs*.42f,py=by+bs/2-sy*bs*.42f;col(OR,OG,OB,1);ring(px,py,5*u,2.4f*u,12);col(1,1,1,.9f);ring(px,py,2*u,2*u,8);};
+      box(cx-bs-9*u,acro::stk[0],acro::stk[1]);box(cx+9*u,acro::stk[2],acro::stk[3]);
+      float t=std::clamp(acro::throttle,0.f,1.f);col(1,1,1,.2f);quad(cx-2*u,by,cx+2*u,by,cx+2*u,by+bs,cx-2*u,by+bs);
+      col(OR,OG,OB,1);quad(cx-2*u,by+bs*(1-t),cx+2*u,by+bs*(1-t),cx+2*u,by+bs,cx-2*u,by+bs);}
      col(OR,OG,OB,1);thick(cx-118*u,y1-2*u,cx-108*u,y1-36*u,6*u);thick(cx+118*u,y1-2*u,cx+108*u,y1-36*u,6*u);
      thick(L0+2*u,y0,L0+2*u,y0+34*u,4*u);}
     {const float* v=drone::velocity;wchar_t a[32],b[32];
@@ -240,14 +251,14 @@ static void draw(const GLint* vp){
      swprintf(b,32,L"%.0f°",tune::g("uptilt"));cell(x,y0,u,8,L"CAM",b,L"");}
     // ---- mode pill ----
     {static const wchar_t* m[]={L"",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER"};const wchar_t* s=m[std::clamp(tune::fmode,1,4)];
-     float px=74*u,py=y0-58*u-54*u,w=width(s,28*u)+40*u,h=44*u;
+     float h=44*u,tw=width(s,28*u),w=tw+h*1.2f,px=74*u,py=y0-h-14*u;
      col(.06f,.08f,.1f,panelA+.1f);roundRect(px,py,px+w,py+h,h/2,true);
      col(OR,OG,OB,1);roundRect(px,py,px+w,py+h,h/2,false,2.6f*u);
      thick(px-30*u,py+h-4*u,px-20*u,py+4*u,5*u);thick(px-16*u,py+h-4*u,px-6*u,py+4*u,5*u);
-     text(s,px+20*u,py+6*u,28*u,1,1,1);}
-    // ---- control help: a full-width strip above the bar, in the bar's style ----
+     text(s,px+(w-tw)/2-2*u,py+h/2-17*u,28*u,1,1,1);}   // centred (minus the italic lean)
+    // ---- control help: a full-width strip under the bar, in the bar's style ----
     {auto list=hud::hints();
-     float sy0=y0-56*u,sy1=y0-22*u,avail=R0-L0-60*u,ks=16*u,ls=19*u;
+     float sy0=y1+8*u,sy1=y1+42*u,avail=R0-L0-60*u,ks=16*u,ls=19*u;   // under the bar
      auto natural=[&](float k){float t=0;for(auto& h:list)t+=width(h.key,ks*k)+14*u*k+8*u*k+width(h.label.c_str(),ls*k);return t;};
      float k=1,nat=natural(1),minGap=22*u;
      if(nat+minGap*(list.size()-1)>avail){k=std::max(.7f,(avail-minGap*(list.size()-1))/nat);nat=natural(k);}
