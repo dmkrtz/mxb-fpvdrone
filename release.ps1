@@ -2,10 +2,12 @@
 #   ./release.ps1 -Notes "Point one|Point two"            core only: hot-reloaded, no restart
 #   ./release.ps1 -Loader -Notes "..."                     also the loader (.dlo): game restart
 # Runs on a developer PC (key from DPAPI file) or in the GitHub workflow release.yml (key from FPV_UPDATE_KEY).
+#   -Full: also a normal GitHub release v<version> ("latest") with the full package mxb_fpvdrone-<version>.zip
+#          (loader + core + icons, manual install) - the download the README points to.
 # Version: FPV_VERSION in version.h (raise it first). Builds, packs fpvdrone-update-<v>.zip
 # (top-level entries = names in "files"), writes fpvdrone-update.json, signs it with the key
 # from tools/UpdateKey.ps1 and uploads all three to the GitHub release "updates".
-param([string]$Notes='',[switch]$Loader)
+param([string]$Notes='',[switch]$Loader,[switch]$Full)
 $ErrorActionPreference='Stop'
 $gh='C:\Program Files\GitHub CLI\gh.exe'
 if(!(Test-Path $gh)){$gh='gh'}   # GitHub runner: gh is on the PATH (GH_TOKEN set)
@@ -38,5 +40,14 @@ $ErrorActionPreference="Continue"; & $gh release view updates 2>&1 | Out-Null; $
  if ($LASTEXITCODE) {& $gh release create updates --prerelease --title 'Updates (MXB-UI)' --notes 'Update channel read by MXB-UI. Manual install: unpack the zip into MX Bikes\plugins.'}
  & $gh release upload updates $zip $jsonPath "$jsonPath.sig" --clobber
  if ($LASTEXITCODE) {throw 'upload'}
+ if($Full){
+   $fp="$out/fullpack";New-Item -ItemType Directory -Force "$fp/mxb_fpvdrone/prompts" | Out-Null
+   Copy-Item build/Release/mxb_fpvdrone.dlo "$fp/"; Copy-Item build/Release/core/fpvdrone_core.dll "$fp/mxb_fpvdrone/"; Copy-Item assets/prompts/* "$fp/mxb_fpvdrone/prompts/"
+   $full="$out/mxb_fpvdrone-$Version.zip";Compress-Archive -Path "$fp/*" -DestinationPath $full
+   $ErrorActionPreference="Continue"; & $gh release view "v$Version" 2>&1 | Out-Null; $exists=($LASTEXITCODE -eq 0); $ErrorActionPreference="Stop"
+   if(!$exists){& $gh release create "v$Version" $full --latest --target master --title "MXB FPV Drone $Version" --notes (($Notes -replace '\|',"`n- ").Insert(0,'- ') + "`n`nInstall: unpack the zip into MX Bikes\plugins (game closed). Updates for installed versions arrive through MXB-UI.")}
+   else{& $gh release upload "v$Version" $full --clobber}
+   if ($LASTEXITCODE) {throw 'full release'}
+ }
  Write-Host "Released $Version (loader=$([bool]$Loader))"
 } finally {Pop-Location}
