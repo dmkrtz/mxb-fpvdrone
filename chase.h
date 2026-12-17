@@ -153,7 +153,7 @@ static float idleT,orbitAng,idleSide,manualT,idleUp;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;
 static double delayNow=.1;
-static float crashT,jumpAhead,tilt,yawSpeed;   // seconds left of the fly-past after a sudden stop
+static float crashT,jumpAhead,tilt,yawSpeed,crashK,crashR;static V crashDir;   // seconds left of the fly-past after a sudden stop
 static ULONGLONG stamp;
 static bool springInit=true;   // camera spring starts from the drone's own view
 static void reset(){
@@ -352,7 +352,17 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // Calm, predictable orbit: in 0.75 s / out 0.95 s, at most 55 deg/s and
         // 110 deg/s^2 - no sudden change of perspective.
         dbgWant=wantOrbit;
-        if(air<=1.f){float tau=fabsf(wantOrbit)>fabsf(orbitA)?.75f:.95f;
+        // Crash camera: while the game reports him crashed, the orbit freezes, the
+        // drone rises slowly to ~2.5 m and backs off to ~6 m on the side it is on,
+        // keeping him and the crash site in frame; after he is back up it blends
+        // into the normal follower within 1.5 s.
+        bool crashed=rider&&rider->crashed!=0;
+        {static bool was;if(crashed&&!was){V d=pos-p;d.y=0;crashDir=d.len()>.5f?d.unit():back*-1.f;crashR=std::max(d.len(),3.5f);
+            fx::note("chase: rider crashed - crash camera\n");}
+         if(!crashed&&was)fx::note("chase: rider up again - back to the follower\n");was=crashed;}
+        if(crashed){crashK+=(1-crashK)*(1-expf(-1.2f*dt));crashR+=(6.f-crashR)*(1-expf(-.8f*dt));}
+        else crashK=std::max(0.f,crashK-dt/1.5f);
+        if(air<=1.f&&!crashed){float tau=fabsf(wantOrbit)>fabsf(orbitA)?.75f:.95f;
             float wr=std::clamp((wantOrbit-orbitA)/tau*2.2f,-.96f,.96f);
             orbitRate+=std::clamp(wr-orbitRate,-1.92f*dt,1.92f*dt);
             orbitA+=orbitRate*dt;}
@@ -387,6 +397,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             idleUp+=((manualT>0?0.f:1.6f*(.5f-.5f*cosf(idleT*.16f)))-idleUp)*(1-expf(-1.5f*dt));
             goal=p+V{sinf(orbitAng),0,cosf(orbitAng)}*(std::max(4.5f,gap)*breathe);
         }else idleUp*=expf(-2.f*dt);
+        if(crashed)idleT=0;   // no idle orbit round a crashed rider
+        if(crashK>0){V cg=p+crashDir*crashR;goal.x+=(cg.x-goal.x)*crashK;goal.z+=(cg.z-goal.z)*crashK;}
         // Height: terrain under the drone's own spot (so it drops into dips and
         // climbs hills with the track), plus clearance, plus part of a jump.
         float under=ground::floorAt(goal.x,goal.z);
@@ -406,6 +418,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float hWant=std::max(.5f,hBase+(2.1f-hBase)*corner+offUp+idleUp);
         float target=riderGround+hWant+tune::g("jumpclimb")*jumpPrep;
         if(air>0)target=std::min(std::max(target,p.y-1.f+1.f),p.y-1.f+tune::g("airh"));
+        target+=(riderGround+2.5f-target)*crashK;
         baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:(baseY-target>1.5f?6.f:3.5f))*dt));   // up quick, down soft - unless he drops away (landing, downhill)
         goal.y=baseY;
         // Clearance along the way: where the drone itself will be in the next

@@ -9,7 +9,7 @@ struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;cons
 // def: Smooth, Balanced, Aggressive
 static P ps[]={
  {"dist","Follow distance","follow",1,.5f,2,.05f,"%.2fx",{1.1f,1.f,.95f}},
- {"height","Follow height","follow",1.15f,.5f,3,.05f,"%.2f m",{1.3f,1.15f,1.f}},
+ {"height","Follow height","follow",1.25f,.5f,3,.05f,"%.2f m",{1.3f,1.25f,1.f}},
  {"chase","Catch-up strength","follow",3.4f,1,8,.1f,"%.1f",{2.9f,3.4f,4.2f}},
  {"accel","Acceleration","follow",10.5f,2,20,.5f,"%.1f",{9,10.5f,13}},
  {"maxspeed","Max speed","follow",75,20,100,5,"%.0f m/s",{65,75,85}},
@@ -18,9 +18,9 @@ static P ps[]={
  {"jumpclimb","Climb before jumps","jumps",1.2f,0,3,.1f,"%.1f m",{1.4f,1.2f,1.f}},
  {"airh","Airborne height","jumps",1.6f,.5f,3,.1f,"%.1f m",{1.8f,1.6f,1.4f}},
  {"jumpreact","Jump reaction","jumps",.45f,.1f,1.2f,.05f,"%.2f s",{.55f,.45f,.35f}},
- {"lookresp","Look response","look",.05f,.01f,.5f,.01f,"%.2f s",{.08f,.05f,.03f}},
+ {"lookresp","Look response","look",.06f,.01f,.5f,.01f,"%.2f s",{.08f,.06f,.03f}},
  {"locksmooth","Lock smoothing","look",.22f,.05f,.8f,.01f,"%.2f s",{.32f,.22f,.14f}},
- {"bank","Share of bike lean","look",.25f,0,1,.05f,"%.2f",{.2f,.25f,.35f}},
+ {"bank","Share of bike lean","look",.20f,0,1,.05f,"%.2f",{.2f,.20f,.35f}},
  {"manual","Free flight speed","free",18,5,60,1,"%.0f m/s",{12,18,25}},
  {"boost","Boost speed","free",45,10,120,5,"%.0f m/s",{35,45,60}},
  // Acro / Angle flight (acro.h): kept as set, not part of the camera presets

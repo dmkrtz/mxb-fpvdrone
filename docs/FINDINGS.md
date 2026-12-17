@@ -82,3 +82,7 @@ The exe on disk is packed (no call to setupView found in it); a dump of the runn
 ## FOV judder / double image (0.8.5)
 
 setupView runs more than once per frame on the main camera copy. The core took the FOV base from the loader's raw copy; once that copy already carried the drone value, the base became the drone value and was scaled again, so the FOV flipped between frames (judder, everything doubled, shadows refitted every frame). fovmem::apply now remembers the game's own value and never scales its own result. A check logs "fov check: N jumps in M frames" every 5 s (jumps = main projection changing > 2 % between frames at a steady zoom); after the fix: 0 jumps.
+
+## Zoom instead of a wider FOV (0.8.6)
+
+Even with the game's own FOV field set, a FOV wider than the game's shows missing ground and shadows at the edges (the game builds some of its terrain / shadow coverage from its own view). Narrower is clean. The drone FOV is now a zoom: PgUp / PgDn (D-pad in other modes) only narrow the view, 0.35x .. 1x of the game's FOV.

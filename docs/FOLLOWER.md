@@ -88,3 +88,9 @@ Ctrl+D adds `Curv | Orbit is/want | dist | Air` to the HUD and writes four lines
 ## Rider switch (0.7.1)
 
 D-pad switch: the camera spring turns to the new rider in about 0.9 s (easing back to the normal response over 1.25 s), without the hard "rider stays in the picture" limit, which snapped the view onto the new, far rider in one frame. The flight over the track is capped at 60 m/s (was 35: a far switch took 10 s and more).
+
+## Balanced tuning, crash camera (0.8.6)
+
+- Balanced after the outdoor review: follow height 1.15 -> 1.25 m, look response 0.05 -> 0.06 s, share of bike lean 0.25 -> 0.20. Orbit 65 deg, catch-up 3.4, acceleration 10.5 unchanged (frozen).
+- Crash camera: the game's race feed reports each rider's crash state (SPluginsRaceTrackPosition_t m_iCrashed, our Rider::crashed). While the followed rider is crashed: the orbit freezes, the idle orbit is off, the drone rises slowly towards 2.5 m over the ground and backs off to ~6 m on the side it was on, still aimed at him. When he is up again it blends back into the normal follower over 1.5 s. Log: "chase: rider crashed - crash camera" / "rider up again".
+- Not yet checked: the local rider (telemetry) carries no crash flag - the crash camera works for riders from the race feed (replays, online, AI).

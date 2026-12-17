@@ -128,7 +128,7 @@ static void controls(HDC dc,bool track){
      if(c!=0){tune::set("uptilt",tune::g("uptilt")+c*25.f*dt,false);was=true;}
      else if(was){was=false;tune::set("uptilt",roundf(tune::g("uptilt")),true);fx::note("camera uptilt %.0f deg\n",tune::g("uptilt"));}}
     if(H->abi>=4){float z=(camKeys?0.f:float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_DOWN))-float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_UP)))+(!kb?0:down(VK_NEXT)-down(VK_PRIOR));
-        if(z!=0)fovK=std::clamp(fovK*expf(z*.6f*dt),.35f,1.6f);
+        if(z!=0)fovK=std::clamp(fovK*expf(z*.6f*dt),.35f,1.f);
         // Prefer the game's own FOV value (shadows, culling and LOD then fit the
         // wider view); frustum scaling only until it is found or if it is not.
         auto& F=*H->frame3d;float used=F.fovScale>.2f?F.fovScale:1.f;
