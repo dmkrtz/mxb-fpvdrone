@@ -14,7 +14,10 @@ static float fovK=1;static int wpAt;static float wpPos[3],wpHead,wpPitch;
 struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
 static float drawn[6],bodyTilt,camEye[3],drawnBody[9];static bool drawnAcro;   // drawn: drone pose of the image on screen (model.h)
 static float eye[3],heading,pitch,bank,velocity[3],accel[3],camera[16];
-static float agl=-1;static bool aglEst;   // height over the ground for the OSD (-1 unknown; aglEst: from the last known ground)
+static float agl=-1;static bool aglEst;
+// Video link: full inside the track area, fading over "range" metres outside it;
+// at zero the picture breaks up (osd.h draws the static) and the drone mode ends.
+static float signal=1,crt;static ULONGLONG crtEnd;   // height over the ground for the OSD (-1 unknown; aglEst: from the last known ground)
 // camera[] is in the game's convention (row 2 = forward). OpenGL looks down -z:
 // glView = camera with row 2 negated - for unprojecting the depth buffer and for
 // drawing our own things (shadow) into the game's 3D view.
@@ -229,7 +232,15 @@ static void controls(HDC dc,bool track){
     {float hv=hypotf(velocity[0],velocity[2]),want=std::clamp((3.f-hv)/1.5f,0.f,1.f);   // landing allowed below 1.5 m/s, gone at 3
      ground::land+=(want-ground::land)*(1-expf(-dt*(want>ground::land?3.f:8.f)));}
     ground::move(eye,velocity,dt);
-    if(acro::active){float fl=ground::floorFor(eye);acro::onGround=fl>-1e8f&&eye[1]<fl+.3f;{static float lastFl=-1e9f;if(fl>-1e8f){lastFl=fl;aglEst=false;agl=std::max(0.f,eye[1]-fl);}else if(lastFl>-1e8f){aglEst=true;agl=std::max(0.f,eye[1]-lastFl);}else agl=-1;}
+    if(acro::active){
+        {static ULONGLONG nb;static float bc[3],bext;static bool hb;static float lostT;
+         if(GetTickCount64()>nb){nb=GetTickCount64()+1000;hb=chase::center(bc,bext);}
+         if(hb){float out=std::max(fabsf(eye[0]-bc[0]),fabsf(eye[2]-bc[2]))-bext;
+            out=std::max(out,eye[1]-(bc[1]+250.f));
+            signal=std::clamp(1-out/std::max(10.f,tune::g("range")),0.f,1.f);}else signal=1;
+         crt=signal<.4f?(.4f-signal)/.4f*.7f:0;
+         if(signal<=0){crt=1;lostT+=dt;if(lostT>1.2f){lostT=0;crtEnd=GetTickCount64();fx::note("drone: video signal lost (left the track area) - drone off\n");toggle(false);return;}}else lostT=0;}
+        float fl=ground::floorFor(eye);acro::onGround=fl>-1e8f&&eye[1]<fl+.3f;{static float lastFl=-1e9f;if(fl>-1e8f){lastFl=fl;aglEst=false;agl=std::max(0.f,eye[1]-fl);}else if(lastFl>-1e8f){aglEst=true;agl=std::max(0.f,eye[1]-lastFl);}else agl=-1;}
         if(acro::resting&&acro::onGround&&velocity[1]<0)velocity[1]=0;}   // lying: no bouncing
 }
 // Per frame, from the SwapBuffers hook.
