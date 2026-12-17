@@ -40,24 +40,29 @@ static bool soundOn=true;static float soundVol=.35f;
 // Flight mode (Select held / T): 0 Cinematic (the smooth free flight), 1 Acro, 2 Angle.
 // Throttle input for Acro / Angle: 0 right trigger, 1 left stick (centre 50 %), 2 left stick (centre = hover).
 static int fmode=0,thrIn=2;
+// Pad layout for Acro / Angle: 0 Game (LS pitch / roll like moving, RS X yaw, RT / LT up / down around hover),
+// 1 Mode 2 (FPV radio: LS throttle / yaw, RS pitch / roll). invPitch: stick up = nose up.
+static int layout=0;static bool invPitch=false;
 static const char* fmodeNames[]={"Cinematic","Acro","Angle"};
 inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;return 0;}
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
-static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\n",preset,int(soundOn),soundVol,fmode,thrIn);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
+static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch));for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
 static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
 static void load(const fs::path& root){
     file=root/L"fpvdrone_settings8.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
-        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,2);else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
+        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,2);else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
 }
 static std::string json(){
     std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / Angle"}};
     for(int i=0;i<5;i++){
         s+=std::string(i?",":"")+"{\"id\":\""+pg[i][0]+"\",\"label\":\""+pg[i][1]+"\",\"items\":[";bool first=true;
         if(i==4){s+="{\"type\":\"choice\",\"id\":\"fmode\",\"label\":\"Flight mode (Select hold / T)\",\"value\":"+std::to_string(fmode)+",\"options\":[\"Cinematic\",\"Acro\",\"Angle\"]},"
-                   "{\"type\":\"choice\",\"id\":\"thr_in\",\"label\":\"Throttle\",\"value\":"+std::to_string(thrIn)+",\"options\":[\"Right trigger\",\"Left stick (centre 50 %)\",\"Left stick (centre = hover)\"]},"
-                   "{\"type\":\"note\",\"text\":\"Mode 2: left stick throttle / yaw, right stick pitch / roll. L1 / R1 tap: add a steady roll (barrel roll), hold: roll. L1 + R1: level out.\"}";first=false;}
+                   "{\"type\":\"choice\",\"id\":\"layout\",\"label\":\"Pad layout\",\"value\":"+std::to_string(layout)+",\"options\":[\"Game (LS move, RS turn, RT/LT up/down)\",\"Mode 2 (FPV radio)\"]},"
+                   "{\"type\":\"toggle\",\"id\":\"inv_pitch\",\"label\":\"Invert pitch (stick up = nose up)\",\"value\":"+std::string(invPitch?"true":"false")+"},"
+                   "{\"type\":\"choice\",\"id\":\"thr_in\",\"label\":\"Mode 2 throttle\",\"value\":"+std::to_string(thrIn)+",\"options\":[\"Right trigger\",\"Left stick (centre 50 %)\",\"Left stick (centre = hover)\"]},"
+                   "{\"type\":\"note\",\"text\":\"Game: left stick tilts like moving (up = nose down, forward), right stick turns, RT / LT up / down (released = hover). Mode 2: left stick throttle / yaw, right stick pitch / roll. L1 / R1 tap: add a steady roll (barrel roll), hold: roll. L1 + R1: level out.\"}";first=false;}
         if(i==0){s+="{\"type\":\"choice\",\"id\":\"preset\",\"label\":\"Preset\",\"style\":\"dropdown\",\"value\":"+std::to_string(preset)+",\"options\":[\"Smooth\",\"Balanced\",\"Aggressive\",\"Custom\"]}";first=false;}
         for(auto&p:ps)if(!strcmp(p.page,pg[i][0])){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
             bool mod=p.keep?fabsf(p.v-p.def[1])>1e-4f:preset<3?false:fabsf(p.v-p.def[1])>1e-4f;
@@ -85,6 +90,8 @@ static void tick(){
             if(!strcmp(id,"sound_vol")){soundVol=std::clamp(num(e,"\"value\":")/100.f,0.f,1.f);changed=true;}
             if(!strcmp(id,"preset")){int k=int(num(e,"\"value\":"));if(k>=0&&k<4){apply(k);changed=true;}}
             if(!strcmp(id,"fmode")){fmode=std::clamp(int(num(e,"\"value\":")),0,2);changed=true;}
+            if(!strcmp(id,"layout")){layout=std::clamp(int(num(e,"\"value\":")),0,1);changed=true;}
+            if(!strcmp(id,"inv_pitch")){invPitch=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"thr_in")){thrIn=std::clamp(int(num(e,"\"value\":")),0,2);changed=true;}
             for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;changed=true;}}
         else if(strstr(e,"\"type\":\"profile\"")){int k=int(num(e,"\"index\":"));if(k>=0&&k<4){apply(k);changed=true;}}

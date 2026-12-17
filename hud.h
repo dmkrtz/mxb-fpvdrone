@@ -46,8 +46,9 @@ static Hint soundHint(){
 static std::vector<Hint> hints(){
     if(chase::mode==0&&acro::active){
         std::vector<Hint> v;
-        if(tune::thrIn==0){v.push_back({L"RT",L"Throttle"});v.push_back({L"LS",L"Yaw"});}else v.push_back({L"LS",L"Throttle / Yaw"});
-        v.push_back({L"RS",tune::fmode==2?L"Tilt":L"Pitch / Roll"});
+        if(tune::layout==0){v.push_back({L"LS",tune::fmode==2?L"Tilt":L"Pitch / Roll"});v.push_back({L"RS",L"Yaw"});v.push_back({L"RT",L"Up"});v.push_back({L"LT",L"Down"});}
+        else{if(tune::thrIn==0){v.push_back({L"RT",L"Throttle"});v.push_back({L"LS",L"Yaw"});}else v.push_back({L"LS",L"Throttle / Yaw"});
+            v.push_back({L"RS",tune::fmode==2?L"Tilt":L"Pitch / Roll"});}
         if(tune::fmode==1){int l=int(lroundf(acro::latch*57.3f));v.push_back({L"LB/RB",l?L"Roll set "+std::to_wstring(l)+L"\u00b0/s":L"Roll set (tap)"});}
         v.push_back({L"LB+RB",L"Level"});
         v.push_back({L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)});
