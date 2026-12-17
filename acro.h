@@ -64,9 +64,6 @@ static void fly(float thr,float yaw,float pit,float rol,bool lb,bool rb,float dt
     if(lb&&!hl){tl=0;usedL=false;}if(rb&&!hr){tr=0;usedR=false;}
     if(lb)tl+=dt;if(rb)tr+=dt;
     if(lb&&rb&&!(usedL&&usedR)){latch=0;leveling=true;usedL=usedR=true;fx::note("acro: level\n");}
-    // a short tap on L1 / R1 alone steps the flight mode (ACRO -> ANGLE -> HORIZON -> TRAINER)
-    int stepM=0;if(!lb&&hl&&!usedL&&tl<.4f)stepM=-1;if(!rb&&hr&&!usedR&&tr<.4f)stepM=1;
-    if(stepM)tune::stepMode(stepM);
     const float hold=0;
     hl=lb;hr=rb;
     float want[3];

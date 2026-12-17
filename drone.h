@@ -10,6 +10,7 @@
 namespace drone {
 static float lens[16];
 static bool enabled,init,hideHud,thirdPerson,wpOn;
+static bool landing;static int landPh;static float landPos[3];   // "land here" (Select hold / T) in acro
 static float fovK=1;static int wpAt;static float wpPos[3],wpHead,wpPitch;
 struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
 static float drawn[6],bodyTilt,camEye[3],drawnBody[9];static bool drawnAcro;   // drawn: drone pose of the image on screen (model.h)
@@ -71,6 +72,18 @@ static void shutdown(){
     if(enabled)toggle(false);
     if(input)FreeLibrary(input);
 }
+// Select hold / T: land where the camera looks - the first ground along the view ray
+// (up to 300 m). Free flight flies there as a viewpoint and settles just above it,
+// acro flies over the spot level and sinks onto it (acro.h hover).
+static void landHere(){
+    if(chase::mode){fx::note("land: let the rider go first\n");return;}
+    float d[3]={sinf(heading)*cosf(pitch),sinf(pitch),cosf(heading)*cosf(pitch)},p[3];bool hit=false;
+    for(float t=1;t<300&&!hit;t+=.5f){for(int i=0;i<3;i++)p[i]=eye[i]+d[i]*t;float fl=ground::floorAt(p[0],p[2]);if(fl>-1e8f&&p[1]<=fl){p[1]=fl;hit=true;}}
+    if(!hit){fx::note("land: no ground in view\n");return;}
+    memcpy(landPos,p,12);fx::note("land here: %.0f %.0f %.0f (%.0f m)\n",p[0],p[1],p[2],sqrtf((p[0]-eye[0])*(p[0]-eye[0])+(p[2]-eye[2])*(p[2]-eye[2])));
+    if(acro::active){landing=true;landPh=0;return;}
+    wpPos[0]=p[0];wpPos[1]=p[1]+.35f;wpPos[2]=p[2];wpHead=heading;wpPitch=-.12f;wpOn=true;wpAt=0;
+}
 static void controls(HDC dc,bool track){
     static bool held;
     static ULONGLONG scan;static double last;
@@ -102,13 +115,20 @@ static void controls(HDC dc,bool track){
     if(!focused)state={};
     {static bool heldSpace;bool sp=kb&&(down('H')||down(VK_SPACE));if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
     // Select / V: first person <-> third person (camera behind a small drone model).
-    // Select held 0.6 s / T: next flight mode (Cinematic -> Acro -> Angle).
+    // Select held 0.6 s / T: land where the camera looks.
     {static bool held,switched;static float t;bool b=(state.Gamepad.wButtons&XINPUT_GAMEPAD_BACK)!=0;
-     if(b){t+=dt;if(t>=.6f&&!switched){tune::nextMode();switched=true;}}
+     if(b){t+=dt;if(t>=.6f&&!switched){landHere();switched=true;}}
      else{if(held&&!switched){thirdPerson=!thirdPerson;fx::note("view: %s person\n",thirdPerson?"third":"first");}t=0;switched=false;}
      held=b;}
     {static bool held;bool b=kb&&down('V');if(b&&!held){thirdPerson=!thirdPerson;fx::note("view: %s person\n",thirdPerson?"third":"first");}held=b;}
-    {static bool held;bool b=kb&&down('T');if(b&&!held)tune::nextMode();held=b;}
+    {static bool held;bool b=kb&&down('T');if(b&&!held)landHere();held=b;}
+    // LB / RB (Z / X) tapped: previous / next flight mode in free flight (LB + RB together
+    // is hover in acro and never switches).
+    {static bool hl,hr,both;static float tl,tr;const auto& gp=state.Gamepad;
+     bool lb=(gp.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)||(kb&&down('Z')),rb=(gp.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)||(kb&&down('X'));
+     if(lb&&!hl)tl=0;if(rb&&!hr)tr=0;if(lb)tl+=dt;if(rb)tr+=dt;if(lb&&rb)both=true;
+     if(chase::mode==0&&!both){if(!lb&&hl&&tl<.4f){tune::stepMode(-1);landing=false;}if(!rb&&hr&&tr<.4f){tune::stepMode(1);landing=false;}}
+     if(!lb&&!rb)both=false;hl=lb;hr=rb;}
     // M: drone sound on / off (Ctrl+M is left alone - other plugins use it)
     {static bool held;bool b=kb&&down('M')&&!down(VK_CONTROL);if(b&&!held)tune::toggleSound();held=b;}
     // Ctrl+D: debug values in the HUD and the follow log.
@@ -172,7 +192,7 @@ static void controls(HDC dc,bool track){
     // Acro / Angle: real attitude, Mode 2 sticks (acro.h). Only in free flight;
     // locking a rider hands the camera back to the lock.
     bool wantAcro=tune::fmode!=0&&chase::mode==0;
-    if(wantAcro&&!acro::active){acro::begin(heading);memset(accel,0,sizeof accel);wpOn=false;}
+    if(wantAcro&&!acro::active){acro::begin(heading);memset(accel,0,sizeof accel);wpOn=false;landing=false;}
     if(!wantAcro&&acro::active){acro::active=false;pitch=std::clamp(pitch,-1.43f,1.43f);bank=0;fx::note("acro: off\n");}
     if(acro::active){
         wpOn=false;
@@ -189,11 +209,21 @@ static void controls(HDC dc,bool track){
                 default:thr=ls<0?hv*(1+ls):hv+(1-hv)*ls;}
         }
         if(tune::invPitch)pit=-pit;
+        // land here: fly over the spot, then sink onto it, level; any stick takes over
+        if(landing){bool any=fabsf(acro::stk[0])>.35f||fabsf(acro::stk[2])>.35f||fabsf(acro::stk[3])>.35f||(tune::layout==0&&fabsf(acro::stk[1])>.35f)||trigger(g.bRightTrigger)>.3f||trigger(g.bLeftTrigger)>.3f;
+            if(any||acro::resting){landing=false;fx::note(any?"land: cancelled\n":"land: down\n");}
+            else{pit=rol=yaw=0;acro::leveling=true;float dx=landPos[0]-eye[0],dz=landPos[2]-eye[2];
+                if(landPh==0&&hypotf(dx,dz)<.8f){landPh=1;fx::note("land: over the spot, sinking\n");}
+                thr=landPh==0?hv:hv*.55f;}}
         yaw+=!kb?0:down(VK_RIGHT)-down(VK_LEFT);pit+=!kb?0:down('W')-down('S');rol+=!kb?0:down('D')-down('A');
         if(pad<0)thr=hv;   // keyboard only: hover unless E / Q / Shift
         if(kb&&(down('E')||down('Q')||down(VK_SHIFT)))thr=down(VK_SHIFT)?1.f:down('E')?std::min(1.f,hv+.4f):0.f;
         bool lb=(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)||(kb&&down('Z')),rb=(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)||(kb&&down('X'));
+        if(landing)lb=rb=false;
         acro::fly(thr,std::clamp(yaw,-1.f,1.f),std::clamp(pit,-1.f,1.f),std::clamp(rol,-1.f,1.f),lb,rb,dt,velocity);
+        if(landing&&landPh==0){float t[3]={landPos[0],landPos[1]+1.2f,landPos[2]},d[3],D=0;for(int i=0;i<3;i++){d[i]=t[i]-eye[i];D+=d[i]*d[i];}D=sqrtf(D);
+            float sp=std::min(tune::g("boost")*.6f,D*1.1f),k=1-expf(-3.f*dt);
+            for(int i=0;i<3;i++)velocity[i]+=((D>.05f?d[i]/D*sp:0.f)-velocity[i])*k;}
         // heading / pitch / bank of the camera, for everything that still uses them
         // (shadow, lock picking, sound, viewpoints, leaving acro)
         float x[3],y[3],z[3];acro::camera(x,y,z);
@@ -203,7 +233,7 @@ static void controls(HDC dc,bool track){
         bank=atan2f(acro::dot(x,yl),acro::dot(x,xl));
     }else{
         float tilt=axis(g.sThumbRY)+(!kb?0:down(VK_UP)-down(VK_DOWN));
-        float roll=bool(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)-bool(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER);
+        const float roll=0;   // (LB / RB switch the flight mode now)
         if(chase::mode)turn=tilt=0;
         // Turning has a little inertia (rates ramp in ~0.1 s), like a real quad's yaw.
         static float yawRate,tiltRate;

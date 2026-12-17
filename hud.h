@@ -52,10 +52,10 @@ static std::vector<Hint> hints(){
             v.push_back({L"RS",(tune::fmode==2||tune::fmode==3)?L"Tilt":L"Pitch / Roll"});}
         v.push_back({L"LB/RB",L"Flight mode -/+"});v.push_back({L"LB+RB",acro::leveling?L"Hovering":L"Hover (both)"});v.push_back({L"D-PAD UD",L"Camera tilt"});
         v.push_back({L"A",chase::aimId<0?L"Follow (aim at a rider)":L"Follow "+rider(chase::aimId)});v.push_back({L"Y",L"Watch"});
-        v.push_back({L"SEL",L"Hold: mode"});v.push_back(soundHint());v.push_back({L"SPACE",L"OSD"});v.push_back({L"F6",L"Exit"});
+        v.push_back({L"SEL",drone::thirdPerson?L"1st person / hold: land":L"3rd person / hold: land"});v.push_back(soundHint());v.push_back({L"SPACE",L"OSD"});v.push_back({L"F6",L"Exit"});
         return v;}
     if(chase::mode==0)return {{L"D-PAD LR",L"Pick rider"},{L"A",chase::aimId<0?L"Follow (aim at a rider)":L"Follow "+rider(chase::aimId)},{L"Y",L"Watch"},{L"LS",L"Move"},{L"RS",L"Look"},
-                              {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
+                              {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"LB/RB",L"Flight mode -/+"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person / hold: land":L"3rd person / hold: land"},soundHint(),{L"F6",L"Exit"}};
     std::wstring who=tune::osdOn?L"":(chase::mode==1?L"Watching ":L"Following ");
     {int pos=0,n=0;auto& F=chase::frame;const race::Rider* me=nullptr;
      for(int i=0;i<F.count;i++)if(F.riders[i].id==chase::id)me=&F.riders[i];

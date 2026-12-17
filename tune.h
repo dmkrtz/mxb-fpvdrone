@@ -43,7 +43,7 @@ static const char* presetNames[]={"Smooth","Balanced","Aggressive","Custom"};
 static int preset=1;
 // Drone sound (buzz.h): outside the presets, kept as set.
 static bool soundOn=true;static float soundVol=.35f;
-// Flight mode (Select held / T): 0 Cinematic (the smooth free flight), 1 Acro, 2 Angle.
+// Flight mode (LB / RB, Z / X): 0 Cinematic (the smooth free flight), 1 Acro, 2 Angle.
 // Throttle input for Acro / Angle: 0 right trigger, 1 left stick (centre 50 %), 2 left stick (centre = hover).
 static int fmode=0,thrIn=2;
 // Pad layout for Acro / Angle: 0 Game (LS pitch / roll like moving, RS X yaw, RT / LT up / down around hover),
@@ -87,10 +87,18 @@ static const Level levels[5]={
  {1,false,220,900,200,500,.30f,30,55,35}};
 static const char* fmodeNames[]={"Cinematic","Acro","Angle","Horizon","Acro Trainer"};
 static constexpr int NMODES=5;
+// Custom: the pilot's own acro set-up from F8 (mode, assists, rates, camera), kept
+// apart so LB / RB can step to the plain modes and back to CUSTOM without losing it.
+static bool haveCustom,customOn;static int cMode=1;static bool cAlt,cAir=true;static float cVal[64];
 inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;return 0;}
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
-static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\npilot=%d\nd_frame=%d\nd_accent=%d\nd_props=%d\nd_tpu=%d\nd_ant=%d\nd_cam=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn),pilot,dFrame,dAccent,dProps,dTpu,dAnt,dCam);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
+static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\npilot=%d\nd_frame=%d\nd_accent=%d\nd_props=%d\nd_tpu=%d\nd_ant=%d\nd_cam=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn),pilot,dFrame,dAccent,dProps,dTpu,dAnt,dCam);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);
+    fprintf(f,"c_have=%d\nc_on=%d\nc_fmode=%d\nc_alt=%d\nc_air=%d\n",int(haveCustom),int(customOn),cMode,int(cAlt),int(cAir));
+    {int i=0;for(auto&p:ps){if(!strcmp(p.page,"acro")&&i<64)fprintf(f,"c_%s=%g\n",p.id,cVal[i]);i++;}}
+    fclose(f);}}
+static void snapCustom(){haveCustom=true;if(fmode>0)cMode=fmode;cAlt=altHold;cAir=airMode;int i=0;for(auto&p:ps){if(i<64)cVal[i]=p.v;i++;}}
+static void loadCustom(){fmode=cMode;altHold=cAlt;airMode=cAir;int i=0;for(auto&p:ps){if(!strcmp(p.page,"acro")&&i<64)p.v=std::clamp(cVal[i],p.mn,p.mx);i++;}}
 static void setP(const char* id,float v){for(auto&p:ps)if(!strcmp(p.id,id))p.v=std::clamp(v,p.mn,p.mx);}
 static void applyPilot(int k){
     pilot=std::clamp(k,0,5);if(pilot>4)return;auto& L=levels[pilot];
@@ -102,7 +110,12 @@ static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
 static void load(const fs::path& root){
     file=root/L"fpvdrone_settings8.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
-        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strncmp(k,"d_",2)){for(auto& o:dopts)if(!strcmp(o.id,k))*o.v=std::clamp(int(v),0,o.n-1);}else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
+        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strncmp(k,"d_",2)){for(auto& o:dopts)if(!strcmp(o.id,k))*o.v=std::clamp(int(v),0,o.n-1);}else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;
+            else if(!strcmp(k,"c_have"))haveCustom=v!=0;else if(!strcmp(k,"c_on"))customOn=v!=0;else if(!strcmp(k,"c_fmode"))cMode=std::clamp(int(v),1,NMODES-1);
+            else if(!strcmp(k,"c_alt"))cAlt=v!=0;else if(!strcmp(k,"c_air"))cAir=v!=0;
+            else if(!strncmp(k,"c_",2)){int i=0;for(auto&p:ps){if(i<64&&!strcmp(p.id,k+2))cVal[i]=v;i++;}}
+            else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
+    if(pilot==5&&!haveCustom&&fmode>0){snapCustom();customOn=true;}   // an existing own set-up becomes CUSTOM
 }
 static std::string json(){
     std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"}};
@@ -122,13 +135,13 @@ static std::string json(){
             auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"},";};
             s+="{\"type\":\"choice\",\"id\":\"pilot\",\"label\":\"Pilot level\",\"style\":\"dropdown\",\"value\":"+std::to_string(pilot)+",\"options\":[\"1 Beginner\",\"2 Learner\",\"3 Intermediate\",\"4 Advanced\",\"5 Freestyle pro\",\"Custom\"]},";
             s+=note(pilotNotes[pilot]);
-            s+="{\"type\":\"choice\",\"id\":\"fmode\",\"label\":\"Flight mode (Select hold / T)\",\"value\":"+std::to_string(fmode)+",\"options\":[\"Cinematic\",\"Acro\",\"Angle\",\"Horizon\",\"Acro Trainer\"]},";
+            s+="{\"type\":\"choice\",\"id\":\"fmode\",\"label\":\"Flight mode (LB / RB)\",\"value\":"+std::to_string(fmode)+",\"options\":[\"Cinematic\",\"Acro\",\"Angle\",\"Horizon\",\"Acro Trainer\"]},";
             s+=note(modeNotes[fmode]);
             s+="{\"type\":\"choice\",\"id\":\"layout\",\"label\":\"Pad layout\",\"value\":"+std::to_string(layout)+",\"options\":[\"Game (LS move, RS turn, RT/LT up/down)\",\"Mode 2 (FPV radio)\"]},";
             s+=note(layout==0?"Game: like the normal drone. Left stick tilts the quad (up = nose down = forward), right stick turns, RT climbs, LT sinks; nothing pressed = hover thrust. Recommended on a gamepad.":"Mode 2: like a real FPV radio. Left stick = throttle (up / down) and yaw (left / right), right stick = pitch and roll. Choose this if you fly real quads or a simulator.");
             if(layout==1)s+="{\"type\":\"choice\",\"id\":\"thr_in\",\"label\":\"Mode 2 throttle\",\"value\":"+std::to_string(thrIn)+",\"options\":[\"Right trigger\",\"Left stick (centre 50 %)\",\"Left stick (centre = hover)\"]},";
             s+="{\"type\":\"toggle\",\"id\":\"inv_pitch\",\"label\":\"Invert pitch (stick up = nose up)\",\"value\":"+B(invPitch)+"},";
-            s+=note("Buttons: L1 + R1 = hover (level, brake, hold height) - your emergency button. L1 / R1 tap = add a steady roll, hold = roll. D-pad up / down = camera tilt. Long LT on the ground = motors off, throttle up = motors on.");
+            s+=note("Buttons: L1 + R1 = hover (level, brake, hold height) - your emergency button. L1 / R1 tap = previous / next flight mode (Free, Acro, Angle, Horizon, Trainer, Custom). Select hold = land where you look. D-pad up / down = camera tilt. Long LT on the ground = motors off, throttle up = motors on.");
             s+="{\"type\":\"toggle\",\"id\":\"osd\",\"label\":\"Pilot OSD (height, speed, tilt, horizon)\",\"value\":"+B(osdOn)+"},";
             s+="{\"type\":\"toggle\",\"id\":\"alt_hold\",\"label\":\"Altitude Hold (throttle = climb / sink)\",\"value\":"+B(altHold)+"},";
             s+="{\"type\":\"toggle\",\"id\":\"air_mode\",\"label\":\"Air Mode (control at zero throttle)\",\"value\":"+B(airMode)+"},";
@@ -179,6 +192,8 @@ static void tick(){
             designPage=strstr(e,"\"page\":\"design\"")&&!strstr(e,"\"on\":false");
         if(strstr(e,"\"type\":\"close\""))designPage=false;
     }
+    // a hand-made set-up (pilot level Custom) becomes the CUSTOM entry of LB / RB
+    if(changed&&pilot==5&&fmode>0){snapCustom();customOn=true;}else if(changed&&pilot<5)customOn=false;
     if(changed){save();ui->Publish(handle,json().c_str());}
 }
 // MXB-UI 1.1.13+ (API 3): its interface switch hides menus, pause, replay bar and
@@ -195,9 +210,13 @@ static void hideUi(bool on){
     else{if(before!=1&&ui->GetUiHidden()){ui->SetUiHidden(handle>0?handle:0,0);fx::note("MXB-UI interface shown\n");}before=-1;}
 }
 // Sound on / off from the drone's M key: saved and shown in MXB-UI at once.
-// Select held / T: next flight mode, saved and shown in MXB-UI.
-// LB / RB in acro: step through the four acro flight modes (Cinematic stays on SEL hold / F8).
-static void stepMode(int d){fmode=fmode<1?1:(fmode-1+d+4)%4+1;pilot=5;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s (LB/RB)\n",fmodeNames[fmode]);}
+// LB / RB: step FREE (Cinematic) -> ACRO -> ANGLE -> HORIZON -> TRAINER -> CUSTOM (only
+// when there is one) and round. The plain modes change only the mode; CUSTOM loads the
+// pilot's own F8 set-up again.
+static int modeSlot(){return customOn?5:fmode;}
+static void stepMode(int d){int n=haveCustom?6:5,s=(modeSlot()+d+n)%n;
+    if(s==5){loadCustom();customOn=true;pilot=5;}else{customOn=false;fmode=s;}
+    save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s (LB/RB)\n",s==5?"Custom":fmodeNames[fmode]);}
 static void nextMode(){fmode=(fmode+1)%NMODES;pilot=5;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s\n",fmodeNames[fmode]);}
 // Set a value from a key (camera uptilt on the d-pad): saved and shown when final.
 static void set(const char* id,float v,bool final){for(auto&p:ps)if(!strcmp(p.id,id))p.v=std::clamp(v,p.mn,p.mx);if(final){save();if(ui&&handle>0)ui->Publish(handle,json().c_str());}}
