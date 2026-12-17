@@ -43,10 +43,10 @@ $ErrorActionPreference="Continue"; & $gh release view updates 2>&1 | Out-Null; $
  if($Full){
    $fp="$out/fullpack";New-Item -ItemType Directory -Force "$fp/mxb_fpvdrone/prompts" | Out-Null
    Copy-Item build/Release/mxb_fpvdrone.dlo "$fp/"; Copy-Item build/Release/core/fpvdrone_core.dll "$fp/mxb_fpvdrone/"; Copy-Item assets/prompts/* "$fp/mxb_fpvdrone/prompts/"
-   $full="$out/mxb_fpvdrone-$Version.zip";Compress-Archive -Path "$fp/*" -DestinationPath $full
+   $fullZip="$out/mxb_fpvdrone-$Version.zip";Compress-Archive -Path "$fp/*" -DestinationPath $fullZip
    $ErrorActionPreference="Continue"; & $gh release view "v$Version" 2>&1 | Out-Null; $exists=($LASTEXITCODE -eq 0); $ErrorActionPreference="Stop"
-   if(!$exists){& $gh release create "v$Version" $full --latest --target master --title "MXB FPV Drone $Version" --notes (($Notes -replace '\|',"`n- ").Insert(0,'- ') + "`n`nInstall: unpack the zip into MX Bikes\plugins (game closed). Updates for installed versions arrive through MXB-UI.")}
-   else{& $gh release upload "v$Version" $full --clobber}
+   if(!$exists){& $gh release create "v$Version" $fullZip --latest --target master --title "MXB FPV Drone $Version" --notes (($Notes -replace '\|',"`n- ").Insert(0,'- ') + "`n`nInstall: unpack the zip into MX Bikes\plugins (game closed). Updates for installed versions arrive through MXB-UI.")}
+   else{& $gh release upload "v$Version" $fullZip --clobber}
    if ($LASTEXITCODE) {throw 'full release'}
  }
  Write-Host "Released $Version (loader=$([bool]$Loader))"
