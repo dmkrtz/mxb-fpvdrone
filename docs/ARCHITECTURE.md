@@ -21,7 +21,7 @@ The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3
 - **No callbacks into the core from other modules** (MXB-UI settings use `Poll()`): a callback would pin a stale module after a reload.
 - GL state the core changes must be put back, including pixel-store state and the texture matrix (not covered by `glPushAttrib`).
 - `__try` must not share a function with C++ objects that need unwinding (split it out, see `hud.h` `pingScan`).
-- Test in single player or on your own servers.
+- Test in single player first; online use is supported.
 
 ## What the loader does
 
