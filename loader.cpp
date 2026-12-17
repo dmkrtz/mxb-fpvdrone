@@ -11,13 +11,35 @@
 #include <cstdio>
 #include <cstdarg>
 #include <cstring>
+#include <cctype>
+#include <cwchar>
 #include <mutex>
 #include <string>
 namespace fs=std::filesystem;
 #define API extern "C" __declspec(dllexport)
 #include "version.h"
 static const char* VERSION=FPV_VERSION;
-extern "C" __declspec(dllexport) const char MXBUI_UpdateInfo[]=FPV_UPDATE_INFO;
+// MXB-UI reads this text (the plugin's version) from every loaded module - often BEFORE our core is loaded (the
+// core is only swapped in by the first frames, and core updates never replace this .dlo). So the version in it must
+// not be the loader's own but the one of the core file next to it, found at load time (static init, before anyone can
+// ask): the core exports the tag "FPVCORE-VERSION:x.y.z;" (core.cpp). Not found = the loader's own version.
+extern "C" __declspec(dllexport) char MXBUI_UpdateInfo[sizeof(FPV_UPDATE_INFO)+32]=FPV_UPDATE_INFO;
+static struct UpdateInfoPatch{UpdateInfoPatch(){
+    HMODULE self=nullptr;wchar_t p[MAX_PATH]{};
+    if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCWSTR)MXBUI_UpdateInfo,&self)||!GetModuleFileNameW(self,p,MAX_PATH))return;
+    wchar_t* slash=wcsrchr(p,L'\\');if(!slash||slash-p+34>MAX_PATH)return;
+    wcscpy_s(slash+1,p+MAX_PATH-slash-1,L"mxb_fpvdrone\\fpvdrone_core.dll");
+    HANDLE f=CreateFileW(p,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,0,nullptr);if(f==INVALID_HANDLE_VALUE)return;
+    DWORD size=GetFileSize(f,nullptr);std::string data;
+    if(size>0&&size<16u*1024*1024){data.resize(size);DWORD got=0;if(!ReadFile(f,&data[0],size,&got,nullptr)||got!=size)data.clear();}
+    CloseHandle(f);
+    static const char tag[]="FPVCORE-VERSION:";auto at=data.find(tag);if(at==std::string::npos)return;
+    at+=sizeof tag-1;std::string v;while(at<data.size()&&v.size()<16&&(isdigit((unsigned char)data[at])||data[at]=='.'))v+=data[at++];
+    if(v.empty()||at>=data.size()||data[at]!=';')return;
+    std::string info=FPV_UPDATE_INFO;static const char key[]="\"version\":\"";auto k=info.find(key);if(k==std::string::npos)return;
+    k+=sizeof key-1;auto e=info.find('"',k);if(e==std::string::npos)return;
+    info.replace(k,e-k,v);if(info.size()<sizeof MXBUI_UpdateInfo)memcpy(MXBUI_UpdateInfo,info.c_str(),info.size()+1);
+}} updateInfoPatch;
 static fs::path root;   // plugins\mxb_fpvdrone
 namespace fx {
 static std::mutex logLock;
