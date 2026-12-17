@@ -76,9 +76,13 @@ static void shutdown(){
 // (up to 300 m). Free flight flies there as a viewpoint and settles just above it,
 // acro flies over the spot level and sinks onto it (acro.h hover).
 // The ground point along the view ray (2 m steps to 300 m, then halved 6 times).
+// First person: along the drone's camera. Third person: from the chase camera through the
+// middle of the picture (the drone's own camera mostly looks up there - no ground).
 static bool aimGround(float* p){
-    float d[3]={sinf(heading)*cosf(pitch),sinf(pitch),cosf(heading)*cosf(pitch)};
-    auto below=[&](float t,float* q){for(int i=0;i<3;i++)q[i]=eye[i]+d[i]*t;float fl=ground::floorAt(q[0],q[2])-.3f;return fl>-1e8f&&q[1]<=fl;};   // (floorAt is the drone's floor, 0.3 m up)
+    float d[3]={sinf(heading)*cosf(pitch),sinf(pitch),cosf(heading)*cosf(pitch)},o[3]={eye[0],eye[1],eye[2]};
+    if(thirdPerson){float z[3]={camera[2],camera[6],camera[10]},l=sqrtf(z[0]*z[0]+z[1]*z[1]+z[2]*z[2]);
+        if(l>.5f)for(int i=0;i<3;i++){d[i]=z[i]/l;o[i]=camEye[i];}}
+    auto below=[&](float t,float* q){for(int i=0;i<3;i++)q[i]=o[i]+d[i]*t;float fl=ground::floorAt(q[0],q[2])-.3f;return fl>-1e8f&&q[1]<=fl;};   // (floorAt is the drone's floor, 0.3 m up)
     float q[3],t0=2;for(float t=3;t<300;t+=2){if(below(t,q)){float a=t0,b=t;for(int k=0;k<6;k++){float m=(a+b)/2;if(below(m,q))b=m;else a=m;}
         below(b,p);p[1]=ground::floorAt(p[0],p[2])-.3f;return true;}t0=t;}
     return false;
