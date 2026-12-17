@@ -70,3 +70,11 @@ Spectating an online session (replay UI with "Live", Race2 start sequence) and a
 Scaling glFrustum (loader, fovScale) only widens the picture. The game fits its sun shadow maps (the glOrtho passes before the 3D view: "OOOFFF") and culls / picks LOD with its own field of view, so a wider drone FOV showed cut-off shadows and grey, unrendered ground at the edges.
 - 0.6.17 searched the whole process memory for the FOV value: 4 minutes over 10 GB of private memory, 400 candidates (cap), none moved the view. Dropped.
 - 0.7.0 (loader ABI 5): the loader copies the main-pass camera object (setupView's input) into Camera::raw; the core finds the FOV field in it (deg / rad / half / tan, vertical or horizontal), confirms it with a +10 % test and has the loader write the drone FOV there in every pass that carries the game's value. Needs the new loader (`build.ps1 -Install`, game closed). With an ABI 4 loader the core keeps frustum scaling. Logged as "fov: ...", including a dump of the camera object.
+
+## Where the game camera's FOV comes from (0.8.4, reverse engineering of the unpacked exe in memory)
+
+The exe on disk is packed (no call to setupView found in it); a dump of the running module (ReadProcessMemory, 32 MB from the image base) disassembles fine.
+- Camera source array: exe+0x57C0A0, 12 cameras of 0xE4 bytes; +0x04 = FOV (4:3 horizontal degrees, kind 9), e.g. 60.
+- Setter exe+0x255FB0 (camera 1..12, xmm1 = fov) writes `array[(i-1)*0xE4+4]`; its only caller is the script VM dispatcher exe+0x120C40 (a switch over ~970 ids): camera scripts set the FOV every frame. A value written from outside is back within 100 ms.
+- The renderer exe+0x252E30 picks the active view from a table at exe+0x57CC60 (stride 0x750, +0x30 = pointer to the source camera), copies the camera (0xE4 bytes) to its stack (rsp+0x150) and the view (0x750) to rsp+0x238, then runs the passes (exe+0x24F9C0, which calls setupView exe+0x249790 with ctx = view; ctx - 0xE8 = the camera copy).
+- So the FOV written by camhook into the copy (0.7.x) is what all passes of the frame see. Writing the source array instead would need a hook on the setter (loader, game closed).
