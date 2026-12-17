@@ -135,14 +135,24 @@ static void draw(){
     glBegin(GL_QUADS);vtx(-.008f,.006f,-.0665f);vtx(.008f,.006f,-.0665f);vtx(.008f,.011f,-.0665f);vtx(-.008f,.011f,-.0665f);glEnd();
     // Spinning props: a faint smoked disc with three blurred blades.
     glEnable(GL_BLEND);glDepthMask(GL_FALSE);
-    static float spin;spin+=.9f;const float R=.063f,py=.0245f;
+    // Motors off (acro disarmed): the props run down in ~1.5 s and stand still as
+    // three solid blades; the blur disc fades with the speed.
+    static float spin,rpm=.9f;rpm+=((acro::active&&!acro::armed?0.f:.9f)-rpm)*.025f;spin+=rpm;
+    const float R=.063f,py=.0245f;float blur=std::clamp(rpm/.5f,0.f,1.f);
     for(int i=0;i<4;i++){float x=i&1?AX:-AX,z=i&2?AZ:-AZ;
-        glBegin(GL_TRIANGLE_FAN);glColor4f(.08f,.08f,.09f,.03f);vtx(x,py,z);
-        for(int k=0;k<=24;k++){float t=k*6.2831853f/24;glColor4f(.10f,.10f,.11f,.13f);vtx(x+R*cosf(t),py,z+R*sinf(t));}glEnd();
+        if(blur<.999f){float t=i*.7f+spin*(i==0||i==3?1.f:-1.f);   // blades, solid as they slow down
+            glBegin(GL_TRIANGLES);
+            for(int k=0;k<3;k++){float u=t+k*2.0944f;float a=(1-blur)*.95f;
+                glColor4f(.04f,.04f,.05f,a);vtx(x,py+.0005f,z);
+                vtx(x+R*cosf(u-.07f),py+.0005f,z+R*sinf(u-.07f));vtx(x+R*cosf(u+.09f),py+.0005f,z+R*sinf(u+.09f));}
+            glEnd();
+            if(blur<.01f)continue;}
+        glBegin(GL_TRIANGLE_FAN);glColor4f(.08f,.08f,.09f,.03f*blur);vtx(x,py,z);
+        for(int k=0;k<=24;k++){float t=k*6.2831853f/24;glColor4f(.10f,.10f,.11f,.13f*blur);vtx(x+R*cosf(t),py,z+R*sinf(t));}glEnd();
         float t=spin*(i==0||i==3?1.f:-1.f)+i;
         glBegin(GL_TRIANGLES);
-        for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(.05f,.05f,.06f,.30f);vtx(x,py+.0003f,z);
-            glColor4f(.05f,.05f,.06f,.12f);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
+        for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(.05f,.05f,.06f,.30f*blur);vtx(x,py+.0003f,z);
+            glColor4f(.05f,.05f,.06f,.12f*blur);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
         glEnd();}
     glDepthMask(GL_TRUE);glDisable(GL_DEPTH_TEST);
 }

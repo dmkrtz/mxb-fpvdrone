@@ -29,12 +29,12 @@ static void draw(){
     if(haveSun&&sun[1]>.25f){sx-=sun[0]/sun[1]*h;sz-=sun[2]/sun[1]*h;
         float g2;if(groundAt(sx,sz,g2)){gy=g2;h=e[1]-gy;if(h<0)return;}}
     {static float sg=gy;sg+=(gy-sg)*.15f;if(fabsf(gy-sg)>2)sg=gy;gy=sg;h=e[1]-gy;}   // 1 m cells: smooth the steps
-    float alpha=.35f*std::clamp(1-h/10.f,0.f,1.f);if(alpha<.02f){why="faded";return;}
+    float alpha=(.35f+.25f*std::clamp(1-h/.5f,0.f,1.f))*std::clamp(1-h/10.f,0.f,1.f);   // darker in contactif(alpha<.02f){why="faded";return;}
     why="drawn";
     // Quadcopter silhouette (X frame, body, four rotor discs) lying on the ground:
     // every vertex sits on the surface under it, so slopes don't bury it. Softer
     // and larger the higher the drone flies.
-    float soft=.04f+.03f*h;
+    float soft=.015f+.03f*h;
     float fy=sinf(drone::heading),fz=cosf(drone::heading);           // forward
     float base=gy;
     // Ground as one smoothed, tilted plane (1 m depth cells are too coarse to drape on).
@@ -44,8 +44,11 @@ static void draw(){
     // One quad with a precomputed silhouette texture (distance field of the X frame,
     // body and four rotor discs): no overlapping parts, so nothing can darken twice
     // or z-fight. Four textures with growing softness; the higher, the softer.
-    const float A=.17f,E=.64f;const int N=128;
-    static GLuint tex[4];static const float softs[4]={.04f,.10f,.20f,.34f};
+    // Sizes of the drawn model (model.h, scale 1.2): motors at ~0.1 m, props 0.076 m.
+    // Frame, body and motors throw a full shadow, the spinning prop discs a faint one
+    // (it was one dark blob 1.7x the size of the quad, very visible standing on the ground).
+    const float A=.096f,E=.46f;const int N=128;
+    static GLuint tex[4];static const float softs[4]={.015f,.06f,.16f,.30f};
     if(!tex[0]){
         // Pixel-store state is not covered by glPushAttrib: keep the game's values
         // (it loads its own textures with them) and put them back afterwards.
@@ -58,12 +61,15 @@ static void draw(){
         std::vector<unsigned char> px(N*N*4);
         for(int k=0;k<4;k++){
             for(int j=0;j<N;j++)for(int i=0;i<N;i++){
-                float x=((i+.5f)/N*2-1)*E,z=((j+.5f)/N*2-1)*E,d=hypotf(x,z)-.07f;
+                float x=((i+.5f)/N*2-1)*E,z=((j+.5f)/N*2-1)*E;
+                float d=std::max(fabsf(x)-.024f,fabsf(z)-.06f),dp=1e9f;   // body
                 for(int m=0;m<4;m++){float cx=m&1?A:-A,cz=m&2?A:-A;
-                    d=std::min(d,hypotf(x-cx,z-cz)-.11f);
+                    d=std::min(d,hypotf(x-cx,z-cz)-.02f);              // motor
+                    dp=std::min(dp,hypotf(x-cx,z-cz)-.076f);           // prop disc
                     float t=std::clamp((x*cx+z*cz)/(cx*cx+cz*cz),0.f,1.f);
-                    d=std::min(d,hypotf(x-cx*t,z-cz*t)-.025f);}
-                float al=std::clamp(.5f-d/softs[k],0.f,1.f);al=al*al*(3-2*al);
+                    d=std::min(d,hypotf(x-cx*t,z-cz*t)-.011f);}        // arm
+                auto sm=[&](float dd){float a=std::clamp(.5f-dd/softs[k],0.f,1.f);return a*a*(3-2*a);};
+                float al=std::max(sm(d),.3f*sm(dp));
                 unsigned char* q=&px[(j*N+i)*4];q[0]=q[1]=q[2]=0;q[3]=(unsigned char)(al*255);}
             glGenTextures(1,&tex[k]);glBindTexture(GL_TEXTURE_2D,tex[k]);
             glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
@@ -79,9 +85,10 @@ static void draw(){
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);
     glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(-4,-16);
     glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,tex[k]);glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
+    float lift=std::clamp(h-.06f,.01f,.12f);   // under the quad when it stands on the ground (it lay over the body before)
     auto put=[&](float lx,float lz){
         float wx=sx+lx*fz+lz*fy,wz=sz-lx*fy+lz*fz;
-        glTexCoord2f(lx/E*.5f+.5f,lz/E*.5f+.5f);glVertex3f(wx,base+sgx*(wx-sx)+sgz*(wz-sz)+.12f,wz);};
+        glTexCoord2f(lx/E*.5f+.5f,lz/E*.5f+.5f);glVertex3f(wx,base+sgx*(wx-sx)+sgz*(wz-sz)+lift,wz);};
     glColor4f(1,1,1,alpha);
     glBegin(GL_TRIANGLE_STRIP);put(-E,-E);put(E,-E);put(-E,E);put(E,E);glEnd();
     glDisable(GL_TEXTURE_2D);
