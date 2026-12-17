@@ -86,3 +86,8 @@ setupView runs more than once per frame on the main camera copy. The core took t
 ## Zoom instead of a wider FOV (0.8.6)
 
 Even with the game's own FOV field set, a FOV wider than the game's shows missing ground and shadows at the edges (the game builds some of its terrain / shadow coverage from its own view). Narrower is clean. The drone FOV is now a zoom: PgUp / PgDn (D-pad in other modes) only narrow the view, 0.35x .. 1x of the game's FOV.
+
+## Zoom range, crash of 17 Dec 03:13 (0.8.7)
+
+- Zoom now down to 0.1x of the game's view (about 10x, ~5 deg at the default FOV), faster on the keys.
+- Game crash 03:13: 0xC0000409 (stack cookie check while an exception was dispatched) in mxbikes.exe+0x2AB64B. The crashing thread's stack holds mxbmrp3.dlo (31 frames), msvcr90 and the game; our core (core-*.dll) and loader are not on it. Read with a small minidump walker (scratchpad re/md.py) over %LOCALAPPDATA%\CrashDumps.
