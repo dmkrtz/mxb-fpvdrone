@@ -19,6 +19,11 @@ namespace fs=std::filesystem;
 extern "C" __declspec(dllexport) const char MXBUI_UpdateInfo[]=FPV_UPDATE_INFO;
 static const Host* H;
 static fs::path root;
+// The game makes a new GL context when the window mode changes (fullscreen <->
+// borderless): every texture / buffer name we hold is then gone or, worse, names one of
+// the game's own. gen counts contexts; each owner drops its names when it changes.
+namespace glctx{static unsigned gen=1;static HGLRC rc;
+    static void check(){HGLRC c=wglGetCurrentContext();if(c&&c!=rc){if(rc)gen++;rc=c;}}}
 namespace fx {
 static void note(const char* format,...){
     if(!H)return;
@@ -78,12 +83,20 @@ static void overlay(HDC dc){
     glDisable(GL_STENCIL_TEST);glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDisable(GL_TEXTURE_2D);
     glDepthMask(0);glColorMask(1,1,1,0);glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
     glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    // Texture state the game may leave behind (seen after switching to borderless: text
+    // in stripes, glyphs white): other units still texturing, 3D / cube targets winning
+    // over 2D, texgen, a texture matrix. All of it is in the pushed attributes / matrix.
+    for(int u2=7;u2>=0;u2--){activeTex(0x84C0+u2);glDisable(GL_TEXTURE_1D);glDisable(GL_TEXTURE_2D);glDisable(0x806F);glDisable(0x8513);
+        glDisable(GL_TEXTURE_GEN_S);glDisable(GL_TEXTURE_GEN_T);glDisable(GL_TEXTURE_GEN_R);glDisable(GL_TEXTURE_GEN_Q);}
+    glMatrixMode(GL_TEXTURE);glPushMatrix();glLoadIdentity();glMatrixMode(GL_MODELVIEW);
+    glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     if(drone::enabled){try{shadow::draw();}catch(...){}
     try{model::draw();}catch(...){}}
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
     try{osd::designPreview(vp);}catch(...){}
     if(!drone::hideHud&&drone::enabled)try{hud::draw(vp);}catch(...){}
+    activeTex(0x84C0);glMatrixMode(GL_TEXTURE);glPopMatrix();
     glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();
     glPopAttrib();
     glBindTexture(GL_TEXTURE_2D,tex);if(bindSampler)bindSampler(0,sampler);activeTex(unit);
@@ -128,6 +141,7 @@ static void restore(){
 static void frameInner(HDC dc);
 // Frame rate and the time the drone itself takes, every 5 s (also with the drone off).
 static void frame(HDC dc){
+    {unsigned g0=glctx::gen;glctx::check();if(glctx::gen!=g0)fx::note("gl: new context (window mode changed?) - textures and buffers are made again\n");}
     LARGE_INTEGER a,b,f;QueryPerformanceCounter(&a);
     frameInner(dc);
     hwwatch::tick();

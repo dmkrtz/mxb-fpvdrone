@@ -70,6 +70,7 @@ static void draw(){
     // (it was one dark blob 1.7x the size of the quad, very visible standing on the ground).
     const float A=.096f,E=.46f;const int N=128;
     static GLuint tex[4];static const float softs[4]={.015f,.06f,.16f,.30f};
+    {static unsigned g=glctx::gen;if(g!=glctx::gen){g=glctx::gen;memset(tex,0,sizeof tex);}}
     if(!tex[0]){
         // Pixel-store state is not covered by glPushAttrib: keep the game's values
         // (it loads its own textures with them) and put them back afterwards.

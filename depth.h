@@ -73,6 +73,7 @@ static void release(){
 }
 // every = how many frames lie between two readbacks (1 = every frame)
 static void sample(const float* view,const float* proj,int w,int h,const float* eye,int every=2){
+    {static unsigned g=glctx::gen;if(g!=glctx::gen){g=glctx::gen;for(auto& s:ring)s=Slot{};active=false;}}   // old context: forget, never delete
     if(w<=0||h<=0||surf.size()>600000)return;
     static GenBuf gen=(GenBuf)wglGetProcAddress("glGenBuffers");static BindBuf bind=(BindBuf)wglGetProcAddress("glBindBuffer");
     static BufData data=(BufData)wglGetProcAddress("glBufferData");static MapBuf map=(MapBuf)wglGetProcAddress("glMapBuffer");
