@@ -1,6 +1,6 @@
 # Acro and Angle flight
 
-State: version 0.6.6. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
+State: version 0.6.7. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
 
 ## Flight modes (free flight only)
 
@@ -11,6 +11,12 @@ State: version 0.6.6. File: `acro.h`. Offline check: `tools/acro_test.ps1` (hove
 | Angle | self-level: the right stick sets the tilt (up to "Angle mode: max tilt"), release = level |
 
 Switch: hold **Select** for 0.6 s (a short press still toggles first / third person), key **T**, or F8 -> MXB FPV Drone -> Acro / Angle -> Flight mode. The choice is saved. Locking a rider (A) hands the camera to the lock; back in free flight Acro starts level again with the same heading.
+
+## Pad layout (F8)
+
+- **Game** (default since 0.6.7): left stick tilts the quad like moving in the cinematic flight (up = nose down = forward, sideways = roll), right stick left / right = yaw, RT / LT = up / down around hover (both released = hover). With Mode 2 as the only layout the user found the sticks "inverted": in the cinematic flight the right stick looks up, in Mode 2 it pitches the nose down, and the left stick suddenly was the throttle.
+- **Mode 2** (FPV radio): as in the table below.
+- **Invert pitch**: stick up = nose up (either layout).
 
 ## Controls (Mode 2)
 

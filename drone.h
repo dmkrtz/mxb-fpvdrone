@@ -146,14 +146,20 @@ static void controls(HDC dc,bool track){
     if(!wantAcro&&acro::active){acro::active=false;pitch=std::clamp(pitch,-1.43f,1.43f);bank=0;fx::note("acro: off\n");}
     if(acro::active){
         wpOn=false;
-        float yaw=acro::stick(g.sThumbLX)+(!kb?0:down(VK_RIGHT)-down(VK_LEFT));
-        float pit=acro::stick(g.sThumbRY)+(!kb?0:down('W')-down('S'));
-        float rol=acro::stick(g.sThumbRX)+(!kb?0:down('D')-down('A'));
-        float ls=acro::stick(g.sThumbLY),hv=acro::hoverThr(),thr;
-        switch(tune::thrIn){
-            case 0:thr=trigger(g.bRightTrigger);break;
-            case 1:thr=(ls+1)*.5f;break;
-            default:thr=ls<0?hv*(1+ls):hv+(1-hv)*ls;}
+        float hv=acro::hoverThr(),thr,yaw,pit,rol;
+        if(tune::layout==0){   // Game: like the cinematic flight - LS moves (tilts), RS turns, RT / LT up / down
+            pit=acro::stick(g.sThumbLY);rol=acro::stick(g.sThumbLX);yaw=acro::stick(g.sThumbRX);
+            thr=hv+(1-hv)*trigger(g.bRightTrigger)-hv*trigger(g.bLeftTrigger);
+        }else{                 // Mode 2: LS throttle / yaw, RS pitch / roll
+            yaw=acro::stick(g.sThumbLX);pit=acro::stick(g.sThumbRY);rol=acro::stick(g.sThumbRX);
+            float ls=acro::stick(g.sThumbLY);
+            switch(tune::thrIn){
+                case 0:thr=trigger(g.bRightTrigger);break;
+                case 1:thr=(ls+1)*.5f;break;
+                default:thr=ls<0?hv*(1+ls):hv+(1-hv)*ls;}
+        }
+        if(tune::invPitch)pit=-pit;
+        yaw+=!kb?0:down(VK_RIGHT)-down(VK_LEFT);pit+=!kb?0:down('W')-down('S');rol+=!kb?0:down('D')-down('A');
         if(pad<0)thr=hv;   // keyboard only: hover unless E / Q / Shift
         if(kb&&(down('E')||down('Q')||down(VK_SHIFT)))thr=down(VK_SHIFT)?1.f:down('E')?std::min(1.f,hv+.4f):0.f;
         bool lb=(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)||(kb&&down('Z')),rb=(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)||(kb&&down('X'));
