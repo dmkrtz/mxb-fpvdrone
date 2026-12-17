@@ -7,8 +7,8 @@
 // - Angle (self-level): the stick sets the tilt (up to "maxtilt"), release = level.
 // Thrust acts along the quad's own up axis only; gravity, quadratic air drag and a
 // little spool-up lag do the rest. The FPV camera is tilted up by "uptilt".
-// L1 / R1: a tap adds a steady roll ("latch", barrel rolls), holding rolls at full
-// rate, L1 + R1 together clears it and levels the quad (also turns it upright).
+// L1 / R1 tapped: previous / next flight mode; L1 + R1 together levels the quad (also
+// turns it upright). (The "roll set" latch and hold-to-roll were removed in 0.9.5.)
 namespace acro {
 static float R[3][3];          // body axes in world space: [0] right, [1] up (thrust), [2] forward (nose)
 static float rate[3];          // body rates rad/s: [0] nose down, [1] yaw right, [2] roll right
@@ -60,13 +60,14 @@ static void fly(float thr,float yaw,float pit,float rol,bool lb,bool rb,float dt
     throttle=thr;
     // L1 / R1
     static bool hl,hr,usedL,usedR;static float tl,tr;
-    float step=tune::g("latch")*.0174533f,maxR=tune::g("rate")*.0174533f;
+    float maxR=tune::g("rate")*.0174533f;
     if(lb&&!hl){tl=0;usedL=false;}if(rb&&!hr){tr=0;usedR=false;}
     if(lb)tl+=dt;if(rb)tr+=dt;
     if(lb&&rb&&!(usedL&&usedR)){latch=0;leveling=true;usedL=usedR=true;fx::note("acro: level\n");}
-    if(!lb&&hl&&!usedL&&tl<.25f){latch=std::max(latch-step,-3*step);leveling=false;}
-    if(!rb&&hr&&!usedR&&tr<.25f){latch=std::min(latch+step,3*step);leveling=false;}
-    float hold=float(rb&&!usedR&&tr>=.25f)-float(lb&&!usedL&&tl>=.25f);
+    // a short tap on L1 / R1 alone steps the flight mode (ACRO -> ANGLE -> HORIZON -> TRAINER)
+    int stepM=0;if(!lb&&hl&&!usedL&&tl<.4f)stepM=-1;if(!rb&&hr&&!usedR&&tr<.4f)stepM=1;
+    if(stepM)tune::stepMode(stepM);
+    const float hold=0;
     hl=lb;hr=rb;
     float want[3];
     const int fm=tune::fmode;   // 1 Acro, 2 Angle, 3 Horizon, 4 Acro Trainer

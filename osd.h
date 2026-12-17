@@ -51,7 +51,7 @@ static void build(){
 // loaded once with WIC; a missing file keeps the old text keycap ----
 struct Glyph{const wchar_t* key;const wchar_t* file;GLuint t;};
 static Glyph glyphs[]={{L"A",L"xbox_button_color_a"},{L"B",L"xbox_button_color_b"},{L"X",L"xbox_button_color_x"},{L"Y",L"xbox_button_color_y"},
-    {L"D-PAD",L"xbox_dpad"},{L"LS",L"xbox_stick_l"},{L"RS",L"xbox_stick_r"},{L"L3",L"xbox_stick_l_press"},{L"R3",L"xbox_stick_r_press"},
+    {L"D-PAD",L"xbox_dpad"},{L"D-PAD UD",L"xbox_dpad_vertical"},{L"D-PAD LR",L"xbox_dpad_horizontal"},{L"LS",L"xbox_stick_l"},{L"RS",L"xbox_stick_r"},{L"L3",L"xbox_stick_l_press"},{L"R3",L"xbox_stick_r_press"},
     {L"LT",L"xbox_lt"},{L"RT",L"xbox_rt"},{L"LB",L"xbox_lb"},{L"RB",L"xbox_rb"},{L"SEL",L"xbox_button_view"},
     {L"F6",L"keyboard_f6"},{L"M",L"keyboard_m"},{L"SPACE",L"keyboard_space"}};
 static bool glyphsTried;
@@ -77,7 +77,7 @@ static void loadGlyphs(){glyphsTried=true;int n=0;fs::path dir=tune::file.parent
     fx::note("osd: %d/%d gamepad glyphs from prompts\n",n,int(sizeof glyphs/sizeof*glyphs));}
 static GLuint glyph(const std::wstring& k){for(auto& g:glyphs)if(k==g.key)return g.t;return 0;}
 // The textures of one key ("LB+RB" / "LB/RB" -> two), empty when any is missing.
-static int glyphsFor(const wchar_t* key,GLuint* out){std::wstring k=key;size_t p=k.find_first_of(L"+/");
+static int glyphsFor(const wchar_t* key,GLuint* out){std::wstring k=key;if((out[0]=glyph(k)))return 1;size_t p=k.find_first_of(L"+/");
     if(p==std::wstring::npos){out[0]=glyph(k);return out[0]?1:0;}
     out[0]=glyph(k.substr(0,p));out[1]=glyph(k.substr(p+1));return out[0]&&out[1]?2:0;}
 static float width(const wchar_t* s,float px){float w=0,k=px/52.f;int n=0;for(;*s;s++,n++)w+=adv[slot(*s)]*k;return w+track*std::max(0,n-1);}
@@ -337,20 +337,36 @@ static void draw(const GLint* vp){
     auto hl=hud::hints();   // (also fills hud::whoText)
     {static const wchar_t* m[]={L"",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER"};int cur=std::clamp(tune::fmode,1,4);
      const wchar_t* st=AC?m[cur]:chase::mode==2?L"FOLLOW":chase::mode==1?L"WATCH":L"FREE";
-     float h=46*u,fs=28*u,tw=width(st,fs),w=tw+h*1.3f,px=58*u,py=P0-h-16*u;
+     // switching (LB / RB in acro, or a new state) animates: the pill eases to the new
+     // width, the old name slides out and the new one in, the outline flashes
+     static std::wstring lastSt;static const wchar_t* oldSt=L"";static int dir=1;static ULONGLONG chT;static float pw=0;
+     static int lastCur=0;ULONGLONG now=GetTickCount64();
+     if(lastSt!=st){if(!lastSt.empty()){static std::wstring keep;keep=lastSt;oldSt=keep.c_str();chT=now;
+            dir=(AC&&lastCur&&((cur-lastCur+4)%4==3))?-1:1;}lastSt=st;}
+     lastCur=AC?cur:0;
+     float an=std::clamp((now-chT)/260.f,0.f,1.f),ease=1-powf(1-an,3);
+     float h=46*u,fs=28*u,tw=width(st,fs),wT=tw+h*1.3f,px=58*u,py=P0-h-16*u;
+     {static ULONGLONG lt;float fdt=lt?std::min(.1f,(now-lt)*.001f):1.f;lt=now;pw=pw<=0?wT:pw+(wT-pw)*(1-expf(-14*fdt));}
+     float w=pw;
      float ox=px+w+20*u,os=17*u,ow=0;
      std::wstring side=AC?L"":chase::mode?hud::whoText:L"";
-     if(AC){for(int i=1;i<=4;i++)if(i!=cur)ow+=width(m[i],os)+30*u;}else if(!side.empty())ow=width(side.c_str(),os+2*u)+30*u;
+     auto other=[&](int j){return (cur-1+j)%4+1;};   // the next modes in RB order
+     if(AC){for(int j=1;j<4;j++)ow+=width(m[other(j)],os)+30*u;}else if(!side.empty())ow=width(side.c_str(),os+2*u)+30*u;
      // the strip starts at the pill's round end (its left edge follows the arc): no
      // double layer showing through the pill
      if(ow>0){col(.06f,.08f,.1f,panelA-.08f);float ccx=px+w-h/2,ccy=py+h/2,rr=h/2,y0=py+7*u,y1=py+h-7*u,xr0=ox+ow+6*u,xr1=ox+ow-4*u;
         glBegin(GL_TRIANGLE_STRIP);for(int i=0;i<=12;i++){float y=y0+(y1-y0)*i/12,dy=y-ccy,xl=ccx+sqrtf(std::max(0.f,rr*rr-dy*dy));
             glVertex2f(xl,y);glVertex2f(xr0+(xr1-xr0)*i/12,y);}glEnd();}
      col(.06f,.08f,.1f,panelA+.12f);roundRect(px,py,px+w,py+h,h/2,true);
-     col(OR,OG,OB,1);roundRect(px,py,px+w,py+h,h/2,false,2.6f*u);
+     if(an<1){col(OR,OG,OB,.35f*(1-an));roundRect(px,py,px+w,py+h,h/2,true);}
+     col(OR,OG,OB,1);roundRect(px,py,px+w,py+h,h/2,false,(2.6f+2.4f*(1-an))*u);
      thick(px-34*u,py+h-6*u,px-23*u,py+6*u,5*u);thick(px-19*u,py+h-6*u,px-8*u,py+6*u,5*u);
-     textC(st,px+w/2,py+h/2,fs,1,1,1);
-     if(AC){float xx=ox+6*u;for(int i=1;i<=4;i++)if(i!=cur){textV(m[i],xx,py+h/2,os,1,1,1,.55f,false);xx+=width(m[i],os)+30*u;}}
+     {glEnable(GL_SCISSOR_TEST);glScissor(vp[0]+int(px+h*.3f),vp[1]+int(Hh-(py+h)),std::max(1,int(w-h*.6f)),int(h));
+      float sl=36*u*dir;
+      if(an<1&&*oldSt)textC(oldSt,px+w/2-sl*ease,py+h/2,fs,1,1,1,1-ease);
+      textC(st,px+w/2+sl*(1-ease),py+h/2,fs,1,1,1,an<1?ease:1.f);
+      glDisable(GL_SCISSOR_TEST);}
+     if(AC){float xx=ox+6*u;for(int j=1;j<4;j++){int i=other(j);textV(m[i],xx,py+h/2,os,1,1,1,(j==1?.7f:.45f)*(.4f+.6f*ease),false);xx+=width(m[i],os)+30*u;}}
      else if(!side.empty()){COLORREF c=hud::whoCol;float r=c?GetRValue(c)/255.f:1,g=c?GetGValue(c)/255.f:1,b=c?GetBValue(c)/255.f:1;
         textV(side.c_str(),ox+6*u,py+h/2,os+2*u,r,g,b,.95f,false);}}
     // ---- control help: the lower row of the panel ----
@@ -366,9 +382,10 @@ static void draw(const GLint* vp){
      float x=cx-tot/2;
      for(auto& h:list){float kw=keyW(h.key,k);GLuint g[2];int n=glyphsFor(h.key,g);
         if(n){float s2=gs*k;glEnable(GL_TEXTURE_2D);glColor4f(1,1,1,1);
-            for(int i=0;i<n;i++){float gx=x+i*(s2-6*u*k);glBindTexture(GL_TEXTURE_2D,g[i]);glBegin(GL_QUADS);
-                glTexCoord2f(0,0);glVertex2f(gx,ty-s2/2);glTexCoord2f(1,0);glVertex2f(gx+s2,ty-s2/2);
-                glTexCoord2f(1,1);glVertex2f(gx+s2,ty+s2/2);glTexCoord2f(0,1);glVertex2f(gx,ty+s2/2);glEnd();}
+            float in=wcsncmp(h.key,L"D-PAD",5)==0?s2*.16f:0;   // the d-pad art fills its square: a little air
+            for(int i=0;i<n;i++){float gx=x+i*(s2-6*u*k)+in,s3=s2-2*in;glBindTexture(GL_TEXTURE_2D,g[i]);glBegin(GL_QUADS);
+                glTexCoord2f(0,0);glVertex2f(gx,ty-s3/2);glTexCoord2f(1,0);glVertex2f(gx+s3,ty-s3/2);
+                glTexCoord2f(1,1);glVertex2f(gx+s3,ty+s3/2);glTexCoord2f(0,1);glVertex2f(gx,ty+s3/2);glEnd();}
             glDisable(GL_TEXTURE_2D);}
         else{col(1,1,1,.8f);roundRect(x,ty-13*u*k,x+kw,ty+13*u*k,4*u*k,false,1.5f*u);
             textC(h.key,x+kw/2,ty,ks*k,1,1,1,1,false);}

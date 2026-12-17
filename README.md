@@ -9,15 +9,15 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 | Pad | Keyboard | Action |
 |---|---|---|
 | F6 / Options | F6 | Drone on/off (Options exits) (Esc also exits); also hides the MXB-UI interface / replay overlay |
-| | H | Hide / show the drone HUD |
+| | H / Space | Hide / show the drone OSD |
 | LS / RS | W A S D / arrows | Move / look |
 | LT / RT | Q / E | Down / up |
-| LB / RB | | Roll |
+| LB / RB (acro) | Z / X | Tap: previous / next flight mode (ACRO, ANGLE, HORIZON, TRAINER); both: hover / level out |
 | L3 | Shift | Boost |
-| A | L | Lock the rider under the crosshair / release |
-| Y | F | Follower cam (FPV chase) / aim only |
+| A | L | Follow the rider under the crosshair / release |
+| Y | F | Watch him (aim only, the drone stays) / switch follow <-> watch |
 | D-pad ← → | , . | Previous / next rider (race order); with nothing locked: right = leader, left = last rider |
-| D-pad ↑ ↓ | PageUp / PageDown | Field of view narrower / wider (loader ABI 4) |
+| D-pad ↑ ↓ | PageUp / PageDown | Zoom in / out (up to 10x, never wider than the game); in acro: camera tilt |
 | X | C | Follower: centerline guidance on/off |
 | B | R | Follower: reset offset |
 | LS, LT/RT (follower) | | Side and distance / lower and higher (also while the rider stands: orbit him by hand) |
@@ -28,11 +28,11 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 | | M | Drone sound on / off |
 | | Ctrl+D | Debug line in the HUD and `flw` lines in the log |
 
-Free flight and LOCKED IN have momentum: the drone settles with a slight overshoot when it stops or changes direction and leans gently with the sideways stick. Acro and Angle are real quad flight with Mode 2 sticks: flips, barrel rolls (LB / RB tap), LB + RB levels out - see [docs/ACRO.md](docs/ACRO.md). It cannot fly through riders (1.6 m bubble around each bike).
+Free flight and LOCKED IN have momentum: the drone settles with a slight overshoot when it stops or changes direction and leans gently with the sideways stick. Acro and Angle are real quad flight with Mode 2 sticks: flips and rolls on the sticks, LB / RB step the flight mode, LB + RB levels out - see [docs/ACRO.md](docs/ACRO.md). It cannot fly through riders (1.6 m bubble around each bike).
 
 While the drone flies, the controller is routed away from the bike. Without window focus the follower keeps tracking and input is ignored.
 
-The HUD shows the followed rider with race position, number, name and ping; the name is coloured green (60 ms) to red (250 ms).
+One pilot OSD covers every state: the pill bottom left names it (ACRO / ANGLE / HORIZON / TRAINER, FOLLOW, WATCH, FREE), the panel shows the matching values and the control strip with gamepad glyphs ([Kenney Input Prompts](https://kenney.nl/assets/input-prompts), CC0). It shows the followed rider with race position, number, name and ping; the name is coloured green (60 ms) to red (250 ms).
 
 Camera parameters and presets (Smooth / Balanced / Aggressive) are in MXB-UI's plugin settings (F8).
 
