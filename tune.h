@@ -5,7 +5,7 @@
 #include <string>
 #include <cstdio>
 namespace tune {
-struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;const char* fmt;float def[3];};
+struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;const char* fmt;float def[3];bool keep;};   // keep: not part of the presets
 // def: Smooth, Balanced, Aggressive
 static P ps[]={
  {"dist","Follow distance","follow",1,.5f,2,.05f,"%.2fx",{1.1f,1.f,.95f}},
@@ -23,28 +23,44 @@ static P ps[]={
  {"bank","Share of bike lean","look",.25f,0,1,.05f,"%.2f",{.2f,.25f,.35f}},
  {"manual","Free flight speed","free",18,5,60,1,"%.0f m/s",{12,18,25}},
  {"boost","Boost speed","free",45,10,120,5,"%.0f m/s",{35,45,60}},
+ // Acro / Angle flight (acro.h): kept as set, not part of the camera presets
+ {"rate","Roll / pitch rate","acro",670,200,1200,10,"%.0f deg/s",{670,670,670},true},
+ {"yawrate","Yaw rate","acro",450,100,1000,10,"%.0f deg/s",{450,450,450},true},
+ {"expo","Expo (soft centre)","acro",.35f,0,.9f,.05f,"%.2f",{.35f,.35f,.35f},true},
+ {"uptilt","Camera uptilt","acro",25,0,60,1,"%.0f deg",{25,25,25},true},
+ {"twr","Thrust / weight","acro",5,2,10,.5f,"%.1f",{5,5,5},true},
+ {"adrag","Air drag","acro",1,.3f,2,.05f,"%.2fx",{1,1,1},true},
+ {"latch","Roll set per L1/R1 tap","acro",120,30,360,10,"%.0f deg/s",{120,120,120},true},
+ {"maxtilt","Angle mode: max tilt","acro",55,20,80,1,"%.0f deg",{55,55,55},true},
 };
 static const char* presetNames[]={"Smooth","Balanced","Aggressive","Custom"};
 static int preset=1;
 // Drone sound (buzz.h): outside the presets, kept as set.
 static bool soundOn=true;static float soundVol=.35f;
+// Flight mode (Select held / T): 0 Cinematic (the smooth free flight), 1 Acro, 2 Angle.
+// Throttle input for Acro / Angle: 0 right trigger, 1 left stick (centre 50 %), 2 left stick (centre = hover).
+static int fmode=0,thrIn=2;
+static const char* fmodeNames[]={"Cinematic","Acro","Angle"};
 inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;return 0;}
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
-static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\n",preset,int(soundOn),soundVol);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
-static void apply(int k){preset=k;if(k<3)for(auto&p:ps)p.v=p.def[k];}
+static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\n",preset,int(soundOn),soundVol,fmode,thrIn);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);fclose(f);}}
+static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
 static void load(const fs::path& root){
     file=root/L"fpvdrone_settings8.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
-        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
+        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,2);else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
 }
 static std::string json(){
-    std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"}};
-    for(int i=0;i<4;i++){
+    std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / Angle"}};
+    for(int i=0;i<5;i++){
         s+=std::string(i?",":"")+"{\"id\":\""+pg[i][0]+"\",\"label\":\""+pg[i][1]+"\",\"items\":[";bool first=true;
+        if(i==4){s+="{\"type\":\"choice\",\"id\":\"fmode\",\"label\":\"Flight mode (Select hold / T)\",\"value\":"+std::to_string(fmode)+",\"options\":[\"Cinematic\",\"Acro\",\"Angle\"]},"
+                   "{\"type\":\"choice\",\"id\":\"thr_in\",\"label\":\"Throttle\",\"value\":"+std::to_string(thrIn)+",\"options\":[\"Right trigger\",\"Left stick (centre 50 %)\",\"Left stick (centre = hover)\"]},"
+                   "{\"type\":\"note\",\"text\":\"Mode 2: left stick throttle / yaw, right stick pitch / roll. L1 / R1 tap: add a steady roll (barrel roll), hold: roll. L1 + R1: level out.\"}";first=false;}
         if(i==0){s+="{\"type\":\"choice\",\"id\":\"preset\",\"label\":\"Preset\",\"style\":\"dropdown\",\"value\":"+std::to_string(preset)+",\"options\":[\"Smooth\",\"Balanced\",\"Aggressive\",\"Custom\"]}";first=false;}
         for(auto&p:ps)if(!strcmp(p.page,pg[i][0])){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
-            bool mod=preset<3?false:fabsf(p.v-p.def[1])>1e-4f;
+            bool mod=p.keep?fabsf(p.v-p.def[1])>1e-4f:preset<3?false:fabsf(p.v-p.def[1])>1e-4f;
             snprintf(b,512,"%s{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
                 first?"":",",p.id,p.label,p.v,p.mn,p.mx,p.st,t,mod?"true":"false");s+=b;first=false;}
         s+="]}";
@@ -68,9 +84,11 @@ static void tick(){
             if(!strcmp(id,"sound_on")){soundOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"sound_vol")){soundVol=std::clamp(num(e,"\"value\":")/100.f,0.f,1.f);changed=true;}
             if(!strcmp(id,"preset")){int k=int(num(e,"\"value\":"));if(k>=0&&k<4){apply(k);changed=true;}}
-            for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);preset=3;changed=true;}}
+            if(!strcmp(id,"fmode")){fmode=std::clamp(int(num(e,"\"value\":")),0,2);changed=true;}
+            if(!strcmp(id,"thr_in")){thrIn=std::clamp(int(num(e,"\"value\":")),0,2);changed=true;}
+            for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;changed=true;}}
         else if(strstr(e,"\"type\":\"profile\"")){int k=int(num(e,"\"index\":"));if(k>=0&&k<4){apply(k);changed=true;}}
-        else if(strstr(e,"\"type\":\"action\"")){apply(preset<3?preset:1);changed=true;}
+        else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
         else if(strstr(e,"\"type\":\"open\"")){ui->Publish(handle,json().c_str());}
     }
     if(changed){save();ui->Publish(handle,json().c_str());}
@@ -89,6 +107,8 @@ static void hideUi(bool on){
     else{if(before!=1&&ui->GetUiHidden()){ui->SetUiHidden(handle>0?handle:0,0);fx::note("MXB-UI interface shown\n");}before=-1;}
 }
 // Sound on / off from the drone's M key: saved and shown in MXB-UI at once.
+// Select held / T: next flight mode, saved and shown in MXB-UI.
+static void nextMode(){fmode=(fmode+1)%3;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s\n",fmodeNames[fmode]);}
 static void toggleSound(){soundOn=!soundOn;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("sound %s (M)\n",soundOn?"on":"off");}
 static void shutdown(){hideUi(false);if(ui&&handle>0)ui->Unregister(handle);ui=nullptr;handle=0;}
 }

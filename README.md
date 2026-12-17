@@ -22,12 +22,13 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 | B | R | Follower: reset offset |
 | LS, LT/RT (follower) | | Side and distance / lower and higher (also while the rider stands: orbit him by hand) |
 | Select | V | First person / third person (a small camera quad flies ahead of the camera) |
+| Select hold | T | Flight mode: Cinematic / Acro / Angle (see docs/ACRO.md) |
 | R3 | 0 | Viewpoints: overview above the track centre, then the saved ones |
 | | 1-4 / Ctrl+1-4 | Fly to / save a viewpoint (kept until the game closes) |
 | | M | Drone sound on / off |
 | | Ctrl+D | Debug line in the HUD and `flw` lines in the log |
 
-Free flight and LOCKED IN have momentum: the drone overshoots a little when it stops or changes direction and leans into its acceleration. It cannot fly through riders (1.6 m bubble around each bike).
+Free flight and LOCKED IN have momentum: the drone settles with a slight overshoot when it stops or changes direction and leans gently with the sideways stick. Acro and Angle are real quad flight with Mode 2 sticks: flips, barrel rolls (LB / RB tap), LB + RB levels out - see [docs/ACRO.md](docs/ACRO.md). It cannot fly through riders (1.6 m bubble around each bike).
 
 While the drone flies, the controller is routed away from the bike. Without window focus the follower keeps tracking and input is ignored.
 
@@ -47,6 +48,7 @@ The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thr
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - loader / core split, files, build, rules for contributors
 - [docs/FOLLOWER.md](docs/FOLLOWER.md) - how the follower camera works, all current values
+- [docs/ACRO.md](docs/ACRO.md) - Acro / Angle flight: controls, physics, settings
 - [docs/SOUND.md](docs/SOUND.md) - drone sound: synthesis, thrust model, fades, settings
 - [docs/FINDINGS.md](docs/FINDINGS.md) - what we learned about the game (addresses, render order, audio, pitfalls)
 - [docs/ROADMAP.md](docs/ROADMAP.md) - open work, known weaknesses, design for drones visible to other players (relay)

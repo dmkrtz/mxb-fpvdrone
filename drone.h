@@ -3,6 +3,7 @@
 #include "spatial.h"
 #include "ground.h"
 #include "chase.h"
+#include "acro.h"
 // Free flight, lock and follower. The game renders the main pass from the drone
 // through camhook; this file only moves the drone and builds its camera matrix.
 namespace drone {
@@ -10,7 +11,7 @@ static float lens[16];
 static bool enabled,init,hideHud,thirdPerson,wpOn;
 static float fovK=1;static int wpAt;static float wpPos[3],wpHead,wpPitch;
 struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
-static float drawn[6],bodyTilt,camEye[3];   // drawn: drone pose of the image on screen (model.h)
+static float drawn[6],bodyTilt,camEye[3],drawnBody[9];static bool drawnAcro;   // drawn: drone pose of the image on screen (model.h)
 static float eye[3],heading,pitch,bank,velocity[3],accel[3],camera[16];
 // camera[] is in the game's convention (row 2 = forward). OpenGL looks down -z:
 // glView = camera with row 2 negated - for unprojecting the depth buffer and for
@@ -92,7 +93,13 @@ static void controls(HDC dc,bool track){
     if(!focused)state={};
     {static bool heldSpace;bool sp=kb&&down('H');if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
     // Select / V: first person <-> third person (camera behind a small drone model).
-    {static bool held;bool b=(state.Gamepad.wButtons&XINPUT_GAMEPAD_BACK)||(kb&&down('V'));if(b&&!held){thirdPerson=!thirdPerson;fx::note("view: %s person\n",thirdPerson?"third":"first");}held=b;}
+    // Select held 0.6 s / T: next flight mode (Cinematic -> Acro -> Angle).
+    {static bool held,switched;static float t;bool b=(state.Gamepad.wButtons&XINPUT_GAMEPAD_BACK)!=0;
+     if(b){t+=dt;if(t>=.6f&&!switched){tune::nextMode();switched=true;}}
+     else{if(held&&!switched){thirdPerson=!thirdPerson;fx::note("view: %s person\n",thirdPerson?"third":"first");}t=0;switched=false;}
+     held=b;}
+    {static bool held;bool b=kb&&down('V');if(b&&!held){thirdPerson=!thirdPerson;fx::note("view: %s person\n",thirdPerson?"third":"first");}held=b;}
+    {static bool held;bool b=kb&&down('T');if(b&&!held)tune::nextMode();held=b;}
     // M: drone sound on / off (Ctrl+M is left alone - other plugins use it)
     {static bool held;bool b=kb&&down('M')&&!down(VK_CONTROL);if(b&&!held)tune::toggleSound();held=b;}
     // Ctrl+D: debug values in the HUD and the follow log.
@@ -132,32 +139,60 @@ static void controls(HDC dc,bool track){
         (g.wButtons&XINPUT_GAMEPAD_X)||(kb&&down('C')),
         (g.wButtons&XINPUT_GAMEPAD_B)||(kb&&down('R')),
         strafe,forward,climb,dt,camera,lens,eye,velocity,heading,pitch,bank)){memset(accel,0,sizeof accel);return;}   // follower flies itself
-    float tilt=axis(g.sThumbRY)+(!kb?0:down(VK_UP)-down(VK_DOWN));
-    float roll=bool(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)-bool(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER);
-    if(chase::mode)turn=tilt=0;
-    // Turning has a little inertia (rates ramp in ~0.1 s), like a real quad's yaw.
-    static float yawRate,tiltRate;
-    yawRate+=(turn*1.65f-yawRate)*(1-expf(-dt*10.f));tiltRate+=(tilt*1.25f-tiltRate)*(1-expf(-dt*12.f));
-    heading+=dt*yawRate;
-    pitch=std::clamp(pitch+dt*tiltRate,-1.43f,1.43f);
-    float blend=1-expf(-dt*5.f);
-    // The frame leans into its real acceleration (thrust tilts the quad): sideways
-    // acceleration rolls it, so stopping a strafe swings it back past level.
-    float aLat=accel[0]*cosf(heading)-accel[2]*sinf(heading);
-    bank+=blend*(.65f*roll-.09f*turn-std::clamp(atanf(aLat/9.81f)*.55f,-.38f,.38f)-bank);
-    float speed=(g.wButtons&XINPUT_GAMEPAD_LEFT_THUMB)||(kb&&down(VK_SHIFT))?tune::g("boost"):tune::g("manual");
-    float target[]={speed*(sinf(heading)*forward+cosf(heading)*strafe),speed*.66f*climb,
-                    speed*(cosf(heading)*forward-sinf(heading)*strafe)};
-    if(wpOn){float dx=wpPos[0]-eye[0],dy=wpPos[1]-eye[1],dz=wpPos[2]-eye[2],D=sqrtf(dx*dx+dy*dy+dz*dz);
-        float sp=std::min(tune::g("boost"),D*1.1f);   // slows down as it arrives
-        if(D>.05f){target[0]=dx/D*sp;target[1]=dy/D*sp;target[2]=dz/D*sp;}else target[0]=target[1]=target[2]=0;
-        if(chase::mode==0){float k=1-expf(-1.8f*dt);heading+=chase::wrap(wpHead-heading)*k;pitch+=(wpPitch-pitch)*k;}}
-    // Momentum: speed follows the sticks as a damped spring (damping 0.62), so a
-    // stop or a change of direction overshoots by ~7 % and settles, instead of
-    // the old exponential that crept to a dead stop. Viewpoint flights stay calm.
-    {const float w=wpOn?3.5f:5.5f,z=wpOn?1.f:.62f;
-     int n=std::max(1,int(ceilf(dt/.01f)));float h=dt/n;
-     for(int k=0;k<n;k++)for(int i=0;i<3;i++){accel[i]+=(w*w*(target[i]-velocity[i])-2*z*w*accel[i])*h;velocity[i]+=accel[i]*h;}}
+    // Acro / Angle: real attitude, Mode 2 sticks (acro.h). Only in free flight;
+    // locking a rider hands the camera back to the lock.
+    bool wantAcro=tune::fmode!=0&&chase::mode==0;
+    if(wantAcro&&!acro::active){acro::begin(heading);memset(accel,0,sizeof accel);wpOn=false;}
+    if(!wantAcro&&acro::active){acro::active=false;pitch=std::clamp(pitch,-1.43f,1.43f);bank=0;fx::note("acro: off\n");}
+    if(acro::active){
+        wpOn=false;
+        float yaw=acro::stick(g.sThumbLX)+(!kb?0:down(VK_RIGHT)-down(VK_LEFT));
+        float pit=acro::stick(g.sThumbRY)+(!kb?0:down('W')-down('S'));
+        float rol=acro::stick(g.sThumbRX)+(!kb?0:down('D')-down('A'));
+        float ls=acro::stick(g.sThumbLY),hv=acro::hoverThr(),thr;
+        switch(tune::thrIn){
+            case 0:thr=trigger(g.bRightTrigger);break;
+            case 1:thr=(ls+1)*.5f;break;
+            default:thr=ls<0?hv*(1+ls):hv+(1-hv)*ls;}
+        if(pad<0)thr=hv;   // keyboard only: hover unless E / Q / Shift
+        if(kb&&(down('E')||down('Q')||down(VK_SHIFT)))thr=down(VK_SHIFT)?1.f:down('E')?std::min(1.f,hv+.4f):0.f;
+        bool lb=(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)||(kb&&down('Z')),rb=(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)||(kb&&down('X'));
+        acro::fly(thr,std::clamp(yaw,-1.f,1.f),std::clamp(pit,-1.f,1.f),std::clamp(rol,-1.f,1.f),lb,rb,dt,velocity);
+        // heading / pitch / bank of the camera, for everything that still uses them
+        // (shadow, lock picking, sound, viewpoints, leaving acro)
+        float x[3],y[3],z[3];acro::camera(x,y,z);
+        heading=atan2f(z[0],z[2]);pitch=asinf(std::clamp(z[1],-1.f,1.f));
+        float c=cosf(heading),sn=sinf(heading),cp=cosf(pitch),sp=sinf(pitch);
+        float xl[3]={c,0,-sn},yl[3]={-sn*sp,cp,-c*sp};
+        bank=atan2f(acro::dot(x,yl),acro::dot(x,xl));
+    }else{
+        float tilt=axis(g.sThumbRY)+(!kb?0:down(VK_UP)-down(VK_DOWN));
+        float roll=bool(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)-bool(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER);
+        if(chase::mode)turn=tilt=0;
+        // Turning has a little inertia (rates ramp in ~0.1 s), like a real quad's yaw.
+        static float yawRate,tiltRate;
+        yawRate+=(turn*1.65f-yawRate)*(1-expf(-dt*10.f));tiltRate+=(tilt*1.25f-tiltRate)*(1-expf(-dt*12.f));
+        heading+=dt*yawRate;
+        pitch=std::clamp(pitch+dt*tiltRate,-1.43f,1.43f);
+        float blend=1-expf(-dt*5.f);
+        // A gentle lean with the sideways stick only (max ~6 deg, less when locked).
+        // Leaning by the measured acceleration rolled the picture 25-30 deg and
+        // flipped sides while orbiting a locked rider (the camera turns with him).
+        bank+=blend*(.65f*roll-.1f*strafe*(chase::mode?.6f:1.f)-.05f*turn-bank);
+        float speed=(g.wButtons&XINPUT_GAMEPAD_LEFT_THUMB)||(kb&&down(VK_SHIFT))?tune::g("boost"):tune::g("manual");
+        float target[]={speed*(sinf(heading)*forward+cosf(heading)*strafe),speed*.66f*climb,
+                        speed*(cosf(heading)*forward-sinf(heading)*strafe)};
+        if(wpOn){float dx=wpPos[0]-eye[0],dy=wpPos[1]-eye[1],dz=wpPos[2]-eye[2],D=sqrtf(dx*dx+dy*dy+dz*dz);
+            float sp=std::min(tune::g("boost"),D*1.1f);   // slows down as it arrives
+            if(D>.05f){target[0]=dx/D*sp;target[1]=dy/D*sp;target[2]=dz/D*sp;}else target[0]=target[1]=target[2]=0;
+            if(chase::mode==0){float k=1-expf(-1.8f*dt);heading+=chase::wrap(wpHead-heading)*k;pitch+=(wpPitch-pitch)*k;}}
+        // Momentum: speed follows the sticks as a damped spring (damping 0.82), so a
+        // stop or a change of direction overshoots slightly (~1.5 %) and settles, instead of
+        // the old exponential that crept to a dead stop. Viewpoint flights stay calm.
+        {const float w=wpOn?3.5f:5.5f,z=wpOn?1.f:.82f;
+         int n=std::max(1,int(ceilf(dt/.01f)));float h=dt/n;
+         for(int k=0;k<n;k++)for(int i=0;i<3;i++){accel[i]+=(w*w*(target[i]-velocity[i])-2*z*w*accel[i])*h;velocity[i]+=accel[i]*h;}}
+    }
     // Riders are solid: the drone is pushed out of a 1.6 m bubble around each bike
     // (it flew straight through riders and bikes before).
     for(int i=0;i<chase::frame.count;i++){auto& r=chase::frame.riders[i];if(!chase::valid(r))continue;
@@ -210,6 +245,8 @@ static void frame(HDC dc){
     ground::constrain(eye,velocity);
     float c=cosf(heading),s=sinf(heading),cp=cosf(pitch),sp=sinf(pitch);
     float x[]={c,0,-s},y[]={-s*sp,cp,-c*sp},z[]={s*cp,sp,c*cp};
+    if(acro::active)acro::camera(x,y,z);   // full attitude: upside down, flips
+    float cb=acro::active?1.f:cosf(bank),sb=acro::active?0.f:sinf(bank);
     memset(camera,0,sizeof camera);camera[15]=1;
     // Third person: the camera hangs 1.5 m behind and 0.5 m above the drone (blended in),
     // never under the ground; everything else (physics, audio, follow) stays at the drone.
@@ -218,8 +255,8 @@ static void frame(HDC dc){
      if(tp>.01f){float fl=ground::floorAt(camEye[0],camEye[2]);if(fl>-1e8f)camEye[1]=std::max(camEye[1],fl+.25f);}
      float hv=hypotf(velocity[0],velocity[2]);bodyTilt+=(std::clamp(hv*.018f,0.f,.6f)-bodyTilt)*(1-expf(-4.f*dtp));}
     for(int i=0;i<3;i++){
-        camera[i*4]=x[i]*cosf(bank)+y[i]*sinf(bank);
-        camera[i*4+1]=y[i]*cosf(bank)-x[i]*sinf(bank);
+        camera[i*4]=x[i]*cb+y[i]*sb;
+        camera[i*4+1]=y[i]*cb-x[i]*sb;
         camera[i*4+2]=z[i];
         for(int j=0;j<3;j++)camera[12+j]-=camera[i*4+j]*camEye[i];
     }

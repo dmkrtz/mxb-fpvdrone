@@ -44,6 +44,15 @@ static Hint soundHint(){
     return {L"M",L"Sound "+std::to_wstring(int(tune::soundVol*100+.5f))+L" %"};
 }
 static std::vector<Hint> hints(){
+    if(chase::mode==0&&acro::active){
+        std::vector<Hint> v;
+        if(tune::thrIn==0){v.push_back({L"RT",L"Throttle"});v.push_back({L"LS",L"Yaw"});}else v.push_back({L"LS",L"Throttle / Yaw"});
+        v.push_back({L"RS",tune::fmode==2?L"Tilt":L"Pitch / Roll"});
+        if(tune::fmode==1){int l=int(lroundf(acro::latch*57.3f));v.push_back({L"LB/RB",l?L"Roll set "+std::to_wstring(l)+L"\u00b0/s":L"Roll set (tap)"});}
+        v.push_back({L"LB+RB",L"Level"});
+        v.push_back({L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)});
+        v.push_back({L"SEL",L"Hold: mode"});v.push_back(soundHint());v.push_back({L"F6",L"Exit"});
+        return v;}
     if(chase::mode==0)return {{L"D-PAD",L"Pick rider"},{L"A",chase::aimId<0?L"Lock rider (aim at one)":L"Lock "+rider(chase::aimId)},{L"Y",L"Follow"},{L"LS",L"Move"},{L"RS",L"Look"},
                               {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
     std::wstring who=(chase::mode==1?L"Watching ":L"Following ");
@@ -148,6 +157,7 @@ static void build(const std::wstring& title,const std::vector<Hint>& list,const 
 static void draw(const GLint* vp){
     const wchar_t* names[]={L"Drone Mode (free)",L"LOCKED IN",L"Drone Mode (follower)"};
     std::wstring title=names[chase::mode];
+    if(chase::mode==0&&acro::active)title=tune::fmode==2?L"Drone Mode (angle)":L"Drone Mode (acro)";
     auto list=hints();
     std::wstring id=title+L"\n";for(auto& it:list){id+=it.key;id+=L'|';id+=it.label;id+=L';';}
     if(id!=shown||!tex)build(title,list,id);
