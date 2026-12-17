@@ -34,7 +34,6 @@ static P ps[]={
  {"uptilt","Camera uptilt","acro",25,-30,60,1,"%.0f deg",{25,25,25},true},
  {"twr","Thrust / weight","acro",5,2,10,.5f,"%.1f",{5,5,5},true},
  {"adrag","Air drag","acro",1,.3f,2,.05f,"%.2fx",{1,1,1},true},
- {"latch","Roll set per L1/R1 tap","acro",120,30,360,10,"%.0f deg/s",{120,120,120},true},
  {"maxtilt","Angle / Horizon: max tilt","acro",55,20,80,1,"%.0f deg",{55,55,55},true},
  {"trainer","Acro Trainer: tilt limit","acro",35,10,80,1,"%.0f deg",{35,35,35},true},
  {"range","Range beyond the track (signal lost)","acro",150,30,800,10,"%.0f m",{150,150,150},true},
@@ -197,6 +196,8 @@ static void hideUi(bool on){
 }
 // Sound on / off from the drone's M key: saved and shown in MXB-UI at once.
 // Select held / T: next flight mode, saved and shown in MXB-UI.
+// LB / RB in acro: step through the four acro flight modes (Cinematic stays on SEL hold / F8).
+static void stepMode(int d){fmode=fmode<1?1:(fmode-1+d+4)%4+1;pilot=5;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s (LB/RB)\n",fmodeNames[fmode]);}
 static void nextMode(){fmode=(fmode+1)%NMODES;pilot=5;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s\n",fmodeNames[fmode]);}
 // Set a value from a key (camera uptilt on the d-pad): saved and shown when final.
 static void set(const char* id,float v,bool final){for(auto&p:ps)if(!strcmp(p.id,id))p.v=std::clamp(v,p.mn,p.mx);if(final){save();if(ui&&handle>0)ui->Publish(handle,json().c_str());}}
