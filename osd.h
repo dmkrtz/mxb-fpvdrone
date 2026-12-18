@@ -235,7 +235,17 @@ static void draw(const GLint* vp){
         if(big){const wchar_t* s=nm[dd/45];bool n=dd==0;textC(s,x,32*u,23*u,n?OR:1,n?OG:1,n?OB:1,a);}
         else if(mid){wchar_t b[8];swprintf(b,8,L"%d",dd);textC(b,x,45*u,13*u,1,1,1,.7f*a,false);}}
      col(1,1,1,.35f);thick(cx-span*k,68*u,cx+span*k,68*u,1.2f*u);
-     col(OR,OG,OB,1);glBegin(GL_TRIANGLES);glVertex2f(cx,70*u);glVertex2f(cx+9*u,82*u);glVertex2f(cx-9*u,82*u);glEnd();}
+     col(OR,OG,OB,1);glBegin(GL_TRIANGLES);glVertex2f(cx,70*u);glVertex2f(cx+9*u,82*u);glVertex2f(cx-9*u,82*u);glEnd();
+     // alpha.5b: where the BODY points (B, blue) and where the drone MOVES (M, green) on the same tape; the orange marker is the camera
+     if(!AC){const float by=drone::body.yaw*57.29578f,sp=hypotf(drone::velocity[0],drone::velocity[2]),my=atan2f(drone::velocity[0],drone::velocity[2])*57.29578f;
+        auto mark=[&](float ang,const wchar_t* l,float r,float g,float b){float off=ang-hd;off=fmodf(off+540.f,360.f)-180.f;
+            const bool in=fabsf(off)<=span;float x=cx+std::clamp(off,-span,span)*k;
+            col(r,g,b,in?1.f:.45f);glBegin(GL_TRIANGLES);glVertex2f(x,65*u);glVertex2f(x+5*u,58*u);glVertex2f(x-5*u,58*u);glEnd();   // (at the edge: the direction is off the tape)
+            textC(l,x,70*u,12*u,r,g,b,in?1.f:.55f,false);};
+        mark(by,L"B",.35f,.7f,1.f);if(sp>1.f)mark(my,L"M",.4f,.95f,.45f);
+        wchar_t t[64];float cd=hd,bd=fmodf(by+360.f,360.f),md=fmodf(my+360.f,360.f);
+        if(sp>1.f)swprintf(t,64,L"CAM %03.0f   BODY %03.0f   MOVE %03.0f",cd,bd,md);else swprintf(t,64,L"CAM %03.0f   BODY %03.0f",cd,bd);
+        textC(t,cx,98*u,13*u,1,1,1,.62f,false);}}
     // ---- top right: video signal (fades outside the track area, see drone.h) ----
     {float sg=drone::signal,x0=W-262*u;col(.06f,.08f,.1f,panelA+.05f);quad(x0+14*u,26*u,W-62*u,26*u,W-78*u,84*u,x0,84*u);
      int bars=sg>.75f?4:sg>.5f?3:sg>.25f?2:sg>0?1:0;bool warn=sg<.5f,bad=sg<.25f;

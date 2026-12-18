@@ -32,13 +32,14 @@ static float eye[3],pitch,bank,velocity[3],accel[3],camera[16];
 // pitch of the camera (Stabilized), unchanged.
 // alpha.4: cam = the FPV camera (gimbal, look pitch, assist, framing), act = the optional independent Action camera gimbal.
 static rig::Ref ref;static rig::Body body;static rig::CamState cam,act;static rig::Gimbal& gim=cam.g;
+static rig::Subj subj;static float tlDx,tlDz,tlSpeed,tlPx,tlPz;static bool tlPOk;   // Subject Relative: drone-to-rider (horizontal), the rider's smoothed speed
 static rig::Tracker trk;static int tlId=-1;static float tlLost;static bool tlHave;   // Target Lock in manual flight: the tracked rider, the time he has been gone, tracker valid
 static rig::Body fbase;static float watchHome;static int modePrev;   // Follow: preferred body heading (movement direction); Watch: the heading it started with
 static float drawnAct[2];static bool drawnActOn;   // the Action camera part on the drawn model: gimbal pan / tilt (deg), gimbal on
 static float turnIdle=1e9f;   // seconds since the last explicit turn (Movement Direction rests HOLD_AFTER after it)
 static bool mdActive;         // Movement Direction steers the body this frame (Stabilized, manual, Free Look)
 static float camYaw(){return acro::active?body.yaw:rig::wrap(body.yaw+gim.pan);}   // world yaw of the FPV camera
-static void resetCams(float yaw){cam=rig::CamState{};act=rig::CamState{};rig::resetGimbal(cam.g,yaw);rig::resetGimbal(act.g,yaw);rig::resetTracker(trk);tlId=-1;tlLost=0;tlHave=false;rig::resetBody(fbase,yaw);watchHome=yaw;modePrev=0;drawnAct[0]=drawnAct[1]=0;}
+static void resetCams(float yaw){cam=rig::CamState{};act=rig::CamState{};rig::resetGimbal(cam.g,yaw);rig::resetGimbal(act.g,yaw);rig::resetTracker(trk);rig::resetSubj(subj);tlPOk=false;tlSpeed=0;tlId=-1;tlLost=0;tlHave=false;rig::resetBody(fbase,yaw);watchHome=yaw;modePrev=0;drawnAct[0]=drawnAct[1]=0;}
 static void resetRig(float yaw){rig::resetRef(ref,yaw);rig::resetBody(body,yaw);resetCams(yaw);turnIdle=1e9f;mdActive=false;}
 static float agl=-1;static bool aglEst;
 // Video link: full inside the track area, fading over "range" metres outside it;
@@ -221,6 +222,8 @@ static void controls(HDC dc,bool track){
     if(f.cinemaKey||f.cinemaPad){const int before=int(tune::g("cc_manual")+.5f);int c=tune::stepCc(chase::mode!=0);if(chase::mode==0&&c==2)ccBeforeTL=before==2?1:before;fx::note("camera control %s%s\n",tune::ccNames[c],chase::mode?" (Follow / Watch)":"");}
     const rig::CC cc=ccNow();
     const bool manualTL=chase::mode==0&&!acro::active&&cc==rig::CC::TargetLock;
+    // Subject Relative movement (alpha.5b): Modern, manual Target Lock with a tracked rider, unless the alpha.4 reference (tl_move) is chosen
+    const bool subjActive=modern&&manualTL&&tlHave&&tune::g("tl_move")<.5f;
     // rider selection (not while flying acro: a stray touch must not start Follow); in manual Target Lock it picks the tracked rider
     // Modern: in manual flight the d-pad only SELECTS a rider (manualTarget below); it never starts Follow or Watch and never falls back to the leader.
     if(modern?chase::mode!=0:(!(acro::active&&chase::mode==0)&&!manualTL)){if(f.riderPrev)chase::cycle=-1;if(f.riderNext)chase::cycle=1;}
@@ -254,6 +257,8 @@ static void controls(HDC dc,bool track){
         in.tiltRate=ap?tune::g("tilt_speed")*rig::DEG:1.25f;
         in.fxLim=atanf(.7f/std::max(lens[0],.1f));in.fyLim=atanf(.7f/std::max(lens[5],.1f));   // the framing stays inside the picture
         in.centre=!ap&&!mdActive;
+        in.trackVert=ap?tune::g("tl_track_auto")<.5f:(modern?tune::g("tl_track_manual")<.5f:true);   // Target Lock: Full Tracking / Horizontal Only (Classic keeps the alpha.4 behaviour)
+        in.recenter=f.recenter&&!acro::active&&!toAct;
         const float tin=acro::active?0.f:std::clamp(f.tilt+((modern&&!camKeys)?f.camTilt:0.f),-1.f,1.f);   // (Modern: D-pad up / down is a camera tilt nudge where it has no other job)
         rig::CamOut o;
         if(f.recenter&&!acro::active){   // Modern R3: recentre the camera that is being steered / reset its framing
@@ -269,7 +274,7 @@ static void controls(HDC dc,bool track){
         if(aOn){
             if(!actWas){act=rig::CamState{};act.pitch=pitch;rig::resetGimbal(act.g,body.yaw);actWas=true;}
             rig::CamIn a=in;a.assist=false;a.base=body.yaw;a.limFree=a.limLock=90.f*rig::DEG;
-            a.panIn=toAct?panIn:0.f;a.tiltIn=toAct?tin:0.f;
+            a.panIn=toAct?panIn:0.f;a.tiltIn=toAct?tin:0.f;a.recenter=f.recenter&&toAct&&!acro::active;
             rig::CamOut oa;rig::cameraStep(act,a,dt,oa);
         }else actWas=false;
         tune::set("pan",(toAct?act.g.pan:cam.g.pan)/rig::DEG,false);
@@ -279,7 +284,10 @@ static void controls(HDC dc,bool track){
     // 4 s = no rider, the crosshair picks again). The tracker is the follower's look spring without the follower.
     auto manualTarget=[&]{
         auto find=[&](int id)->const race::Rider*{for(int i=0;i<chase::frame.count;i++){auto& r=chase::frame.riders[i];if(r.id==id&&chase::valid(r))return &r;}return nullptr;};
-        auto reset=[&]{tlId=-1;tlHave=false;tlLost=0;rig::resetTracker(trk);};
+        auto reset=[&]{tlId=-1;tlHave=false;tlLost=0;rig::resetTracker(trk);rig::resetSubj(subj);tlPOk=false;tlSpeed=0;};
+        auto rel=[&](auto q){tlDx=q.x-eye[0];tlDz=q.z-eye[2];   // (the rider's own speed from his position: for the distance hold of a standing rider only)
+            if(tlPOk&&dt>1e-4f){float sp=hypotf(q.x-tlPx,q.z-tlPz)/dt;if(sp>150.f)sp=0;tlSpeed+=(sp-tlSpeed)*(1-expf(-dt*4.f));}else tlSpeed=0;
+            tlPx=q.x;tlPz=q.z;tlPOk=true;};
         auto order=[&]{std::vector<int> ord;for(int i=0;i<chase::frame.count;i++)if(chase::valid(chase::frame.riders[i]))ord.push_back(i);
             std::sort(ord.begin(),ord.end(),[](int a,int b){return chase::raceDist(chase::frame.riders[a])>chase::raceDist(chase::frame.riders[b]);});return ord;};
         if(chase::mode!=0){chase::preferId=-1;if(tlHave||tlId>=0)reset();return;}
@@ -293,7 +301,7 @@ static void controls(HDC dc,bool track){
                     if(cur>=0)to=((cur+dir)%n+n)%n;
                     else{for(int k=0;k<n;k++)if(chase::frame.riders[ord[k]].id==chase::aimId)to=k;
                         if(to<0){float best=1e30f;for(int k=0;k<n;k++){auto q=chase::point(chase::frame.riders[ord[k]]);float dx=q.x-eye[0],dy=q.y-eye[1],dz=q.z-eye[2],d=dx*dx+dy*dy+dz*dz;if(d<best){best=d;to=k;}}}}
-                    tlId=chase::frame.riders[ord[to]].id;tlLost=0;cam.fx=cam.fy=act.fx=act.fy=0;fx::note("rider selected %d\n",tlId);}
+                    tlId=chase::frame.riders[ord[to]].id;tlLost=0;tlPOk=false;cam.fx=cam.fy=act.fx=act.fy=0;fx::note("rider selected %d\n",tlId);}
             }
             if(f.cancelManual){   // B: let the target go and return to the manual camera control from before Target Lock
                 if(manualTL){const int back=std::clamp(ccBeforeTL,0,1);tune::set("cc_manual",float(back),false);tune::set("cinema",back>0?1.f:0.f,true);fx::note("target lock released\n");}
@@ -301,10 +309,10 @@ static void controls(HDC dc,bool track){
             if(tlId>=0&&!find(tlId)){if((tlLost+=dt)>4.f){fx::note("rider selection: gone\n");reset();}}else tlLost=0;
             chase::preferId=find(tlId)?tlId:-1;
             if(!manualTL){tlHave=false;return;}
-            if(tlId<0&&chase::aimId>=0&&find(chase::aimId)){tlId=chase::aimId;tlLost=0;rig::resetTracker(trk);cam.fx=cam.fy=act.fx=act.fy=0;fx::note("target lock: rider %d\n",tlId);}
+            if(tlId<0&&chase::aimId>=0&&find(chase::aimId)){tlId=chase::aimId;tlLost=0;tlPOk=false;rig::resetTracker(trk);cam.fx=cam.fy=act.fx=act.fy=0;fx::note("target lock: rider %d\n",tlId);}
             if(tlId<0){tlHave=false;return;}
             if(auto r=find(tlId)){auto q=chase::point(*r);
-                rig::trackerStep(trk,q.x-eye[0],q.y-eye[1],q.z-eye[2],std::max(.04f,tune::g("locksmooth")),dt);tlHave=true;}
+                rig::trackerStep(trk,q.x-eye[0],q.y-eye[1],q.z-eye[2],std::max(.04f,tune::g("locksmooth")),dt);tlHave=true;rel(q);}
             return;
         }
         chase::preferId=-1;
@@ -313,10 +321,10 @@ static void controls(HDC dc,bool track){
         if(dir){
             auto ord=order();
             if(!ord.empty()){int cur=-1,n=int(ord.size());for(int k=0;k<n;k++)if(chase::frame.riders[ord[k]].id==tlId)cur=k;
-                const int to=cur<0?(dir>0?0:n-1):((cur+dir)%n+n)%n;tlId=chase::frame.riders[ord[to]].id;tlLost=0;cam.fx=cam.fy=act.fx=act.fy=0;
+                const int to=cur<0?(dir>0?0:n-1):((cur+dir)%n+n)%n;tlId=chase::frame.riders[ord[to]].id;tlLost=0;tlPOk=false;cam.fx=cam.fy=act.fx=act.fy=0;
                 fx::note("target lock: rider %d\n",tlId);}
         }
-        if(tlId<0&&chase::aimId>=0&&find(chase::aimId)){tlId=chase::aimId;tlLost=0;rig::resetTracker(trk);cam.fx=cam.fy=act.fx=act.fy=0;fx::note("target lock: rider %d\n",tlId);}
+        if(tlId<0&&chase::aimId>=0&&find(chase::aimId)){tlId=chase::aimId;tlLost=0;tlPOk=false;rig::resetTracker(trk);cam.fx=cam.fy=act.fx=act.fy=0;fx::note("target lock: rider %d\n",tlId);}
         if(tlId<0){tlHave=false;return;}
         if(auto r=find(tlId)){tlLost=0;auto q=chase::point(*r);
             rig::trackerStep(trk,q.x-eye[0],q.y-eye[1],q.z-eye[2],std::max(.04f,tune::g("locksmooth")),dt);tlHave=true;}
@@ -420,7 +428,7 @@ static void controls(HDC dc,bool track){
         turnIdle=(fabsf(turn)>.05f||fabsf(yawRate)>.02f)?0.f:std::min(turnIdle+dt,1e9f);
         // Movement Direction (concept 6.1) only in Stabilized manual flight with Free Look (cinema); Fixed and Heading Lock keep
         // body = reference. Leaving it: the reference takes the body (the camera does not jump, concept 4.3).
-        {const bool md=chase::mode==0&&cine&&tune::g("body_heading")<.5f;
+        {const bool md=chase::mode==0&&cine&&tune::g("body_heading")<.5f&&!subjActive;
          if(mdActive&&!md)rig::resetRef(ref,body.yaw);
          if(md!=mdActive)fx::note("body heading: movement direction %s\n",md?"on":"off");
          mdActive=md;}
@@ -437,7 +445,10 @@ static void controls(HDC dc,bool track){
         // flipped sides while orbiting a locked rider (the camera turns with him).
         bank+=blend*(.65f*roll-.1f*strafe*(chase::mode?.6f:1.f)-.05f*turn-bank);
         float speed=f.boost?tune::g("boost"):tune::g("manual");
-        float target[3];{float h[2];rig::intent(ref.yaw,forward,strafe,speed,h);target[0]=h[0];target[1]=speed*.66f*climb;target[2]=h[1];}
+        float target[3];{float h[2];
+            if(subjActive)rig::subjectIntent(subj,tlDx,tlDz,velocity[0],velocity[2],tlSpeed,forward,strafe,speed,dt,h);   // Subject Relative (5B)
+            else{rig::intent(ref.yaw,forward,strafe,speed,h);if(manualTL&&modern)rig::resetSubj(subj);}
+            target[0]=h[0];target[1]=speed*.66f*climb;target[2]=h[1];}
         if(wpOn){float dx=wpPos[0]-eye[0],dy=wpPos[1]-eye[1],dz=wpPos[2]-eye[2],D=sqrtf(dx*dx+dy*dy+dz*dz);
             float sp=std::min(tune::g("boost"),D*1.1f);   // slows down as it arrives
             if(D>.05f){target[0]=dx/D*sp;target[1]=dy/D*sp;target[2]=dz/D*sp;}else target[0]=target[1]=target[2]=0;
