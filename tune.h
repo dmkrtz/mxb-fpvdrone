@@ -9,6 +9,8 @@
 #include <cstdlib>
 #include <cmath>
 #include <algorithm>
+#include "rtmodel.h"   // global namespace rtmodel (must come before namespace tune)
+#include <algorithm>
 namespace tune {
 struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;const char* fmt;float def[3];bool keep;};   // keep: not part of the presets
 // def: Smooth, Balanced, Aggressive
@@ -122,7 +124,6 @@ static void load(const fs::path& root){
             else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
     if(pilot==5&&!haveCustom&&fmode>0){snapCustom();customOn=true;}   // an existing own set-up becomes CUSTOM
 }
-#include "rtmodel.h"
 #include "share.h"
 // Export / import of a page: the code goes to the clipboard and to fpvdrone_export_<page>.txt
 // (next to the settings); import reads the clipboard, else fpvdrone_import.txt.
