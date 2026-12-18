@@ -132,7 +132,8 @@ static void save(){
     {int i=0;for(auto&p:ps){if(!strcmp(p.page,"acro")&&i<64)P("c_%s=%g\n",p.id,cVal[i]);i++;}}
     P("cfg_ver=%d\n",cfg::VERSION);
     for(auto& l:extraLines)o+=l+"\n";
-    if(!cfg::writeAtomic(file,o))fx::note("settings: could not write %ls\n",file.c_str());
+    if(!cfg::writeAtomic(file,o)){static ULONGLONG nextNote;auto now=GetTickCount64();   // (read-only file, folder not writable, disk full: say so every 30 s at most; the old file stays)
+        if(now>=nextNote){nextNote=now+30000;fx::note("settings: could not write %ls (file read-only or folder not writable?) - the existing file is left as it is\n",file.c_str());}}
 }
 static void snapCustom(){haveCustom=true;if(fmode>0)cMode=fmode;cAlt=altHold;cAir=airMode;int i=0;for(auto&p:ps){if(i<64)cVal[i]=p.v;i++;}}
 static void loadCustom(){fmode=cMode;altHold=cAlt;airMode=cAir;int i=0;for(auto&p:ps){if(!strcmp(p.page,"acro")&&i<64)p.v=std::clamp(cVal[i],p.mn,p.mx);i++;}}
