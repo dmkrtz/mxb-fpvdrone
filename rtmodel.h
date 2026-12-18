@@ -90,7 +90,7 @@ static Result parse(const std::string& text,Model& out){
         if(!nums(p.get("c"),3,3,q.col,0,1))return{false,"Colour is missing or out of range"+at+"."};
         auto mt=p.get("m");material(mt&&mt->t=='s'?mt->s:std::string(),q.spec,q.shin);
         if(auto t=p.get("r");t&&t->t=='a'){float tt[3];if(!nums(t,3,3,tt,-500,500)||std::fabs(tt[2])>180)return{false,"A tilt is out of range"+at+"."};q.tilt=true;if(auto pn=p.get("pn");pn&&pn->t=='n'&&pn->n!=0)q.pan=true;
-            if(auto pk=p.get("pk");pk&&pk->t=='n'&&(pk->n==1||pk->n==2)){q.pk=int(pk->n);q.pan=q.pk==1;}q.ty=tt[0];q.tz=tt[1];q.deg=tt[2];}
+            if(auto pk=p.get("pk");pk&&pk->t=='n'&&(pk->n==1||pk->n==2)){q.pk=int(pk->n);q.pan=true;}q.ty=tt[0];q.tz=tt[1];q.deg=tt[2];}
         m.parts.push_back(q);}
     if(cost>40000)return{false,"The model is too detailed to draw."};
     out=std::move(m);return{true,std::to_string(out.parts.size())+" parts, "+std::to_string(out.hubs.size())+" motors"};
