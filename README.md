@@ -116,6 +116,14 @@ The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thr
 - [MXBUI-UPDATES.md](MXBUI-UPDATES.md) - releasing through MXB-UI's updater
 - [docs/RELEASE-CI.md](docs/RELEASE-CI.md) - releasing from GitHub Actions (signing key as a repository secret)
 
+## Updates
+
+MXB FPV Drone updates through its own channel, independent of MXB-UI and of every other plugin: the release [`updates`](https://github.com/dmkrtz/mxb-fpvdrone/releases/tag/updates) of this repository (Stable only).
+
+- Stable: <https://github.com/dmkrtz/mxb-fpvdrone/releases/download/updates/fpvdrone-update.json>
+
+The description is signed (`.sig`) with the plugin's own key; the public key and the address are compiled in (`FPV_UPDATE_INFO`, `version.h`). MXB-UI's update window reads it. The current version is the `version` in the file (2026-12-18: 1.3.1). Publishing: `release.ps1` / the GitHub workflow *Release*, see [MXBUI-UPDATES.md](MXBUI-UPDATES.md).
+
 ## Build
 
 Releases: the GitHub workflow *Release* (Actions -> Release -> Run workflow) builds, signs and publishes an update to the `updates` channel; `./release.ps1` does the same locally.
