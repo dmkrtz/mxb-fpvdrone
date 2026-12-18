@@ -14,6 +14,7 @@ const BASE = process.env.FPV_BASE || "/relay";            // path prefix as seen
 const MAX_CONNS = 400, MAX_PER_IP = 6, MAX_ROOM = 32, MAX_MSG = 4096;
 const POSE_RATE = 40, CTRL_RATE = 10;                      // messages per second and sender
 const MAX_MODEL_BYTES = 65536, MAX_PARTS = 700, MAX_STORE_FILES = 5000, UPLOADS_PER_HOUR = 20;
+const CLAIM_MS = 600000, KEEP_MS = 7 * 86400e3;   // uploader keeps access to his own upload for 10 min; models nobody reported or fetched for 7 days are deleted
 const IDLE_MS = 15000, TOKEN_GRACE_MS = 60000;
 // Room tokens come from servers.mxb-mods.com (POST /api/voice/join with "scope":"fpv"): base64url(json{room:"fpv:<addr>",guid,num,exp}) + "." +
 // base64url(HMAC-SHA256(KEY, "room|guid|num|exp")), KEY = HMAC-SHA256(VOICE_TOKEN_SECRET, "mxb-fpv-relay-v1") (FPV_RELAY_KEY, hex, from the env file).
@@ -68,6 +69,23 @@ function cleanModel(o) {
 const hashOf = (m) => crypto.createHash("sha256").update(JSON.stringify(m)).digest("hex").slice(0, 32);
 const HASH = /^[0-9a-f]{32}$/;
 const modelFile = (h) => path.join(STORE, h + ".json");
+const touch = (h) => { const t = new Date(); fs.utimes(modelFile(h), t, t, () => {}); };   // "last used" = file time
+const claims = new Map();   // room|hash|guid -> until: the uploader may fetch his own model right after the upload, before he reported it
+function inUse(room, hash, guid) {
+  const r = rooms.get(room); if (r) for (const c of r.values()) if (c.model === hash) return true;
+  const k = room + "|" + hash + "|" + guid, u = claims.get(k);
+  return !!u && u > Date.now();
+}
+function cleanup() {
+  const now = Date.now();
+  for (const [k, u] of claims) if (u <= now) claims.delete(k);
+  let n = 0;
+  for (const f of fs.readdirSync(STORE)) {
+    if (!/^[0-9a-f]{32}\.json$/.test(f)) continue;
+    try { if (now - fs.statSync(path.join(STORE, f)).mtimeMs > KEEP_MS) { fs.unlinkSync(path.join(STORE, f)); n++; } } catch (e) {}
+  }
+  return n;
+}
 
 // ---------------------------------------------------------------- minimal WebSocket
 function frame(op, d) {
@@ -102,6 +120,7 @@ function onText(c, s) {
     if (m.v !== 1 || room === "open:") return c.err("hello");
     if (tk.guid) for (const o of conns) if (o !== c && o.guid === tk.guid && o.room) { o.err("replaced"); o.close(); }   // one connection per Steam ID
     const model = HASH.test(m.model || "") ? m.model : "";
+    if (model) touch(model);
     let r = rooms.get(room); if (!r) rooms.set(room, r = new Map());
     if (r.size >= MAX_ROOM) return c.err("full");
     c.guid = tk.guid; c.exp = tk.exp;
@@ -112,6 +131,7 @@ function onText(c, s) {
   } else if (m.t === "model") {
     if (!c.room) return c.err("state");
     c.model = HASH.test(m.model || "") ? m.model : "";
+    if (c.model) touch(c.model);
     roomSend(c.room, c.id, textFrame({ t: "model", id: c.id, model: c.model }));
   } else if (m.t === "refresh") {   // a newer token of the same room and rider keeps the connection valid
     const tk = verifyToken(m.token, Date.now());
@@ -138,10 +158,17 @@ const server = http.createServer((req, res) => {
   if (p === null) { res.writeHead(404); return res.end(); }
   if (p === "/health" || p === "/") return json(res, 200, { ok: true, rooms: rooms.size, peers: conns.size });
   const mm = /^\/model\/([0-9a-f]{32})$/.exec(p);
+  if (mm || p === "/model") {   // the model store needs a room token (Authorization: Bearer <token>), like the WebSocket
+    const b = /^Bearer (\S+)$/.exec(String(req.headers.authorization || ""));
+    var tk = b ? verifyToken(b[1], Date.now()) : { error: "token" };
+    if (tk.error) return json(res, 401, { error: tk.error }, { "WWW-Authenticate": "Bearer" });
+  }
   if (mm && req.method === "GET") {
+    if (!inUse(tk.room, mm[1], tk.guid)) return json(res, 404, { error: "unknown model" });   // only models somebody in your room is using
     fs.readFile(modelFile(mm[1]), (e, b) => {
       if (e) return json(res, 404, { error: "unknown model" });
-      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*" }); res.end(b);
+      touch(mm[1]);
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "private, max-age=86400" }); res.end(b);
     });
     return;
   }
@@ -155,7 +182,8 @@ const server = http.createServer((req, res) => {
       let m; try { m = cleanModel(JSON.parse(Buffer.concat(chunks).toString("utf8"))); } catch (e) { return json(res, 400, { error: "invalid model", detail: e.message }); }
       const h = hashOf(m);
       list.push(now); uploads.set(ip, list);
-      if (fs.existsSync(modelFile(h))) return json(res, 200, { hash: h, known: true });
+      claims.set(tk.room + "|" + h + "|" + tk.guid, now + CLAIM_MS);
+      if (fs.existsSync(modelFile(h))) { touch(h); return json(res, 200, { hash: h, known: true }); }
       if (fs.readdirSync(STORE).length >= MAX_STORE_FILES) return json(res, 507, { error: "store full" });
       fs.writeFileSync(modelFile(h) + ".tmp", JSON.stringify(m)); fs.renameSync(modelFile(h) + ".tmp", modelFile(h));
       json(res, 201, { hash: h });
@@ -202,6 +230,7 @@ server.on("upgrade", (req, sock) => {
   sock.on("end", () => sock.destroy()); sock.on("close", done); sock.on("error", done);
   conns.add(c);
 });
+setInterval(cleanup, 86400e3).unref();
 setInterval(() => { const now = Date.now(); for (const c of conns) { if (now - c.last > IDLE_MS || (c.room && now > c.exp + TOKEN_GRACE_MS)) c.close(); else c.raw(frame(0x9, Buffer.alloc(0))); } for (const [ip, l] of uploads) if (!l.some((t) => now - t < 3600e3)) uploads.delete(ip); }, 5000).unref();
 if (require.main === module) server.listen(PORT, HOST, () => console.log("fpv relay on " + HOST + ":" + PORT + BASE));
-module.exports = { cleanModel, hashOf };
+module.exports = { cleanModel, hashOf, cleanup };

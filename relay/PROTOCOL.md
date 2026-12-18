@@ -6,11 +6,15 @@ One format, two transports: a drone is an `mxbfpv1` JSON file (Studio -> "Drone 
 
 ## Model store (HTTPS)
 
+Every request needs a room token (`Authorization: Bearer <token>`, same token and check as the WebSocket; without it `401`).
+
 | Request | Result |
 |---|---|
-| `PUT /relay/model` body = mxbfpv1 JSON (max 64 KB) | `201 {"hash":"<32 hex>"}` (`200 ... known` if already stored), `400` invalid, `413` too large, `429` more than 20 uploads / hour / IP |
-| `GET /relay/model/<hash>` | the stored, validated JSON (immutable, cacheable) |
-| `GET /relay/health` | `{ok, rooms, peers}` |
+| `PUT /relay/model` body = mxbfpv1 JSON (max 64 KB) | `201 {"hash":"<32 hex>"}` (`200 ... known` if already stored), `400` invalid, `413` too large, `429` more than 20 uploads / hour / IP. The uploader may fetch his own model for 10 minutes (so he can report it in `hello` / `model`). |
+| `GET /relay/model/<hash>` | the stored, validated JSON, but only if a connected player **in the same room** (room from the token) currently reports this hash, or you uploaded it in the last 10 minutes; otherwise `404`. |
+| `GET /relay/health` | `{ok, rooms, peers}` (no token) |
+
+So a drone can only be fetched by players who are in the same room as its owner; hash IDs cannot be probed from outside. A model is deleted when nobody reported or fetched it for 7 days (daily cleanup, "last used" = file time). Downloaded drones are for showing only: the plugin keeps them in its own cache and never offers them as "my drone".
 
 The server re-validates and re-serialises every model (known shapes `box cyl arm barrel`, known materials, numbers bounded, max 700 parts); the hash is the SHA-256 (first 32 hex) of that canonical JSON. Equal drones share one file. Models contain only geometry and colours, no code.
 
