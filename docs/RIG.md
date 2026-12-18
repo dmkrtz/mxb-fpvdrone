@@ -67,4 +67,4 @@ Je Zustand ein Wert (`ret_*`): Hold / Spring / Smooth Return. Standard: Stabiliz
 - Follow, stehender Fahrer: Der Orbit mit dem linken Stick war seit 1.3.x seitenverkehrt (Stick rechts flog nach links ums Bild). Vorzeichen in `chase.h` (`orbitAng`) korrigiert; die Auto-Umkreisung bleibt wie sie war.
 - Streckenwechsel (Spieltest 18.12.): Der von der Tiefenkarte gelernte Boden (`zbuf::surf` / `top`, niedrigster Wert je Zelle) wurde nie geleert; nach einem Wechsel auf eine andere Strecke oder einen anderen Server blieben alte tiefe Zellen und man flog unter das neue Terrain. Jetzt wird er geleert, wenn sich der Strecken-Feed ändert (`chase::sample`) oder Strecke/Server der Event-Info wechseln (`drone::frame`); Log-Zeilen `new track: learned ground cleared` / `event changed`.
 - Ansichtenfolge per Select: FPV → Action → 3rd person → Top Down (vorher FPV → 3rd → Action → Top Down).
-
+- Top Down in Follow / Watch: die Kamera sitzt jetzt immer senkrecht über der Drohne (1.3.1: zentriert über dem Fahrer). Die Ausrichtung bleibt "Rider Up" (Bewegungsrichtung des Fahrers).

@@ -584,7 +584,7 @@ static void frame(HDC dc){
         float X[]={cy2,0,-sy2},Y[]={-sy2*st,ct,-cy2*st},Z[]={sy2*ct,st,cy2*ct};
         memcpy(x,X,12);memcpy(y,Y,12);memcpy(z,Z,12);cb=1;sb=0;
         float hgt=tune::g("tdh");
-        for(int i=0;i<3;i++)camEye[i]=(rider?(i==0?chase::aim.x:i==1?chase::aim.y:chase::aim.z):eye[i])-z[i]*hgt;   // in follow centred on the rider
+        for(int i=0;i<3;i++)camEye[i]=eye[i]-z[i]*hgt;   // always straight above the DRONE (alpha.4 playtest; 1.3.1 centred it on the rider in follow / watch); the heading stays Rider Up
         }
     else tdHad=false;
     for(int i=0;i<3;i++){
