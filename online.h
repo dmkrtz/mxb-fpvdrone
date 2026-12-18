@@ -48,6 +48,7 @@ static std::string token;static long long tokenExp=0;static std::string joinedKe
 static std::string ownModelId;static unsigned ownModelVer=0;
 static std::vector<std::string> fetchQueue;
 static std::wstring cacheDir;
+// The status is an English text of lang\<code>.json (the page translates it, tune.h statusText()); "text\x1f<argument>" fills its {0}.
 static void setStatus(const std::string& s){std::lock_guard<std::mutex> g(mx);status=s;}
 
 static std::string jesc(const std::string& s){std::string o="\"";for(unsigned char c:s){if(c=='"'||c=='\\'){o+='\\';o+=char(c);}else if(c<0x20){char t[8];snprintf(t,sizeof t,"\\u%04x",c);o+=t;}else o+=char(c);}return o+"\"";}
@@ -89,7 +90,7 @@ static bool join(const Want& w){
     setStatus(st==404?"Waiting: this server is not in the server list yet (it shows up within a few minutes).":
               st==409?"Waiting: the server name is not unique or your race number is taken (retrying).":
               st==503?"The online service is paused right now (retrying later).":
-              st==0?"No connection to servers.mxb-mods.com (retrying).":"Could not join the room ("+std::to_string(st)+(e.empty()?"":" "+e.substr(0,40))+").");
+              st==0?"No connection to servers.mxb-mods.com (retrying).":"Could not join the room ({0}).\x1f"+std::to_string(st)+(e.empty()?"":" "+e.substr(0,40)));
     return false;
 }
 static void leave(){
@@ -156,7 +157,7 @@ static void onText(const std::string& msg){
     else if(t=="model"){int id=int(jnum(v,"id",-1));std::string m=jstr(v,"model");
         {std::lock_guard<std::mutex> g(mx);auto it=peers.find(id);if(it!=peers.end())it->second.model=validId(m)?m:"";}
         if(validId(m))haveModel(m);}
-    else if(t=="error"){std::string e=jstr(v,"error");setStatus("The relay closed the connection ("+e.substr(0,20)+").");}
+    else if(t=="error"){std::string e=jstr(v,"error");setStatus("The relay closed the connection ({0}).\x1f"+e.substr(0,20));}
 }
 static void onBinary(const unsigned char* b,DWORD n){
     int id;Sample s;if(!rig::decodePose(b,n,id,s.p,s.cam,s.hasCam))return;s.t=GetTickCount64();   // (rig.h, tested in tools/rig_test.cpp)
@@ -304,7 +305,7 @@ static unsigned modelVer=1;static bool lastActive=false;static unsigned lastStam
 // Per frame: hand the room data and the own pose over, keep the threads running while Online is on.
 static void tick(){
     bool on=tune::onlineOn&&H->abi>=7&&H->event;
-    if(!on){if(running)stop();std::lock_guard<std::mutex> g(mx);want.on=false;status=H->abi>=7?"Off.":"Needs a game restart after the update (new loader).";srvAddr.clear();srvLan=0;}
+    if(!on){if(running)stop();std::lock_guard<std::mutex> g(mx);want.on=false;status=H->abi>=7?TRK("Off."):TRK("Needs a game restart after the update (new loader).");srvAddr.clear();srvLan=0;}
     else{if(!running)start();if(H->abi>=8&&H->netStart&&H->net&&!H->net->state&&!GetModuleHandleW(L"mxb_tracktalk.dlo"))H->netStart();}
     // own Studio drone: a new version number when it changes
     if(rtmodel::active!=lastActive||rtmodel::curStamp!=lastStamp){lastActive=rtmodel::active;lastStamp=rtmodel::curStamp;modelVer++;}

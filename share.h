@@ -34,14 +34,14 @@ static std::string shareExport(const char* page){
 // Returns ok + a message for the page ("12 values loaded, 1 clamped, 2 unknown skipped").
 static ShareResult shareImport(const char* page,const std::string& text){
     auto start=text.find("FPVD1");
-    if(start==std::string::npos)return{false,"No settings code found (it starts with FPVD1)."};
+    if(start==std::string::npos)return{false,i18n::tr("No settings code found (it starts with FPVD1).")};
     std::vector<std::string> tok;std::string cur;
     for(size_t i=start;i<text.size();i++){char c=text[i];
         if(c==';'||c==' '||c=='\r'||c=='\n'||c=='\t'||c==','){if(!cur.empty())tok.push_back(cur);cur.clear();}else cur+=c;}
     if(!cur.empty())tok.push_back(cur);
-    if(tok.size()<2||tok[0]!="FPVD1")return{false,"No settings code found (it starts with FPVD1)."};
-    if(!sharePage(tok[1].c_str()))return{false,"The code is for an unknown page: "+tok[1]};
-    if(tok[1]!=page)return{false,"This code is for the page \""+tok[1]+"\" - open that page and import there."};
+    if(tok.size()<2||tok[0]!="FPVD1")return{false,i18n::tr("No settings code found (it starts with FPVD1).")};
+    if(!sharePage(tok[1].c_str()))return{false,i18n::tr("The code is for an unknown page: {0}",{tok[1]})};
+    if(tok[1]!=page)return{false,i18n::tr("This code is for the page \"{0}\" - open that page and import there.",{tok[1]})};
     struct Set{P* p;ShareX* x;float v;};std::vector<Set> sets;int clamped=0,skipped=0;
     for(size_t i=2;i<tok.size();i++){
         auto eq=tok[i].find('=');if(eq==std::string::npos||eq==0){skipped++;continue;}
@@ -55,13 +55,13 @@ static ShareResult shareImport(const char* page,const std::string& text){
         if(st.x&&st.x->kind!=2)st.v=std::round(st.v);
         if(st.v<lo||st.v>hi){st.v=std::clamp(st.v,lo,hi);clamped++;}
         sets.push_back(st);}
-    if(sets.empty())return{false,"The code holds no usable values for this page."};
+    if(sets.empty())return{false,i18n::tr("The code holds no usable values for this page.")};
     for(auto&s:sets){
         if(s.p)s.p->v=s.v;
         else if(s.x->kind==0)*(int*)s.x->p=int(s.v);
         else if(s.x->kind==1)*(bool*)s.x->p=s.v!=0;
         else *(float*)s.x->p=s.v/100.f;}
-    std::string m=std::to_string(sets.size())+" values loaded";
-    if(clamped)m+=", "+std::to_string(clamped)+" outside the allowed range (limited)";
-    if(skipped)m+=", "+std::to_string(skipped)+" not understood (skipped)";
+    std::string m=i18n::tr("{0} values loaded",{std::to_string(sets.size())});
+    if(clamped)m+=", "+i18n::tr("{0} outside the allowed range (limited)",{std::to_string(clamped)});
+    if(skipped)m+=", "+i18n::tr("{0} not understood (skipped)",{std::to_string(skipped)});
     return{true,m+"."};}
