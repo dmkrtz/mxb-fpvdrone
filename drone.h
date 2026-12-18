@@ -11,6 +11,12 @@
 namespace drone {
 static float lens[16];
 static bool enabled,init,hideHud,thirdPerson,wpOn;
+// Views: 0 FPV, 1 3rd (chase camera behind the quad), 2 Action (a bit higher, own tilt, no OSD),
+// 3 Top Down (from above, for landing: Angle self-level + altitude hold). thirdPerson = the quad is drawn (views 1 and 3).
+static int view;static bool tdHad;
+static const wchar_t* viewShort(int v){static const wchar_t* n[]={L"1ST",L"3RD",L"ACT",L"TOP"};return n[v&3];}
+static const wchar_t* viewName(int v){static const wchar_t* n[]={L"FPV",L"3rd person",L"Action cam",L"Top down"};return n[v&3];}
+static void nextView(){view=(view+1)&3;thirdPerson=view==1||view==3;fx::note("view: %ls\n",viewName(view));}
 static bool landing;static int landPh;static float landPos[3];   // "land here" (Select hold / T) in acro
 static float fovK=1;static int wpAt;static float wpPos[3],wpHead,wpPitch;
 struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
@@ -134,9 +140,9 @@ static void controls(HDC dc,bool track){
     // Select held 0.6 s / T: land where the camera looks.
     {static bool held,switched;static float t;bool b=(state.Gamepad.wButtons&XINPUT_GAMEPAD_BACK)!=0;selHeld=b&&t>.15f&&!switched;
      if(b){t+=dt;if(t>=.6f&&!switched){landHere();switched=true;}}
-     else{if(held&&!switched){thirdPerson=!thirdPerson;fx::note("view: %s person\n",thirdPerson?"third":"first");}t=0;switched=false;}
+     else{if(held&&!switched)nextView();t=0;switched=false;}
      held=b;}
-    {static bool held;bool b=kb&&down('V');if(b&&!held){thirdPerson=!thirdPerson;fx::note("view: %s person\n",thirdPerson?"third":"first");}held=b;}
+    {static bool held;bool b=kb&&down('V');if(b&&!held)nextView();held=b;}
     {static bool held;bool b=kb&&down('T');if(b&&!held)landHere();held=b;}
     // LB / RB (Z / X) tapped: previous / next flight mode in free flight (LB + RB together
     // is hover in acro and never switches).
@@ -159,10 +165,12 @@ static void controls(HDC dc,bool track){
     // D-pad up/down (PageUp/PageDown): field of view, narrower <-> wider (needs loader ABI 4).
     // Acro family: D-pad up / down (Home / End) tilts the FPV camera instead (uptilt,
     // 0-60 deg, saved when released); the FOV then stays on PageUp / PageDown.
-    bool camKeys=tune::fmode!=0&&chase::mode==0;
+    bool camKeys=chase::mode==0&&(view==3||tune::fmode!=0);
+    const char* camId=view==2?"atilt":view==3?"tdh":"uptilt";const float camSpd=view==3?6.f:25.f;
     {static bool was;float c=camKeys?float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_UP))-float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_DOWN))+(!kb?0:down(VK_HOME)-down(VK_END)):0.f;
-     if(c!=0){tune::set("uptilt",tune::g("uptilt")+c*25.f*dt,false);was=true;}
-     else if(was){was=false;tune::set("uptilt",roundf(tune::g("uptilt")),true);fx::note("camera uptilt %.0f deg\n",tune::g("uptilt"));}}
+     static const char* wasId;
+     if(c!=0){if(wasId&&strcmp(wasId,camId)){tune::set(wasId,roundf(tune::g(wasId)),true);}tune::set(camId,tune::g(camId)+c*camSpd*dt,false);was=true;wasId=camId;}
+     else if(was){was=false;tune::set(wasId,roundf(tune::g(wasId)),true);fx::note("%s %.0f\n",wasId,tune::g(wasId));}}
     if(H->abi>=4){float z=(camKeys?0.f:float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_DOWN))-float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_UP)))+(!kb?0:down(VK_NEXT)-down(VK_PRIOR));
         if(z!=0)fovK=std::clamp(fovK*expf(z*.9f*dt),.1f,1.f);
         // Prefer the game's own FOV value (shadows, culling and LOD then fit the
@@ -228,6 +236,9 @@ static void controls(HDC dc,bool track){
                 case 1:thr=(ls+1)*.5f;break;
                 default:thr=ls<0?hv*(1+ls):hv+(1-hv)*ls;}
         }
+        if(view==3&&tune::layout==1){   // Top Down: centre = hold the height, up / down climb / sink
+            float ls=acro::stick(g.sThumbLY);thr=ls<0?hv*(1+ls):hv+(1-hv)*ls;thr=std::clamp(thr+(1-hv)*trigger(g.bRightTrigger)-hv*trigger(g.bLeftTrigger),0.f,1.f);}
+        acro::forceAngle=acro::holdAlt=view==3;
         if(tune::invPitch)pit=-pit;
         // land here: fly over the spot, then sink onto it, level; any stick takes over
         if(landing){bool any=fabsf(acro::stk[0])>.35f||fabsf(acro::stk[2])>.35f||fabsf(acro::stk[3])>.35f||(tune::layout==0&&fabsf(acro::stk[1])>.35f)||trigger(g.bRightTrigger)>.3f||trigger(g.bLeftTrigger)>.3f;
@@ -360,12 +371,12 @@ static void frame(HDC dc){
     ground::constrain(eye,velocity);
     float c=cosf(heading),s=sinf(heading),cp=cosf(pitch),sp=sinf(pitch);
     float x[]={c,0,-s},y[]={-s*sp,cp,-c*sp},z[]={s*cp,sp,c*cp};
-    if(acro::active)acro::camera(x,y,z);   // full attitude: upside down, flips
+    if(acro::active)acro::camera(x,y,z,view==2?tune::g("atilt"):-1000.f);   // full attitude: upside down, flips
     float cb=acro::active?1.f:cosf(bank),sb=acro::active?0.f:sinf(bank);
     memset(camera,0,sizeof camera);camera[15]=1;
     // Third person: the camera hangs 1.5 m behind and 0.5 m above the drone (blended in),
     // never under the ground; everything else (physics, audio, follow) stays at the drone.
-    {static float tp;float dtp=ground::stepDt;tp+=((thirdPerson?1.f:0.f)-tp)*(1-expf(-6.f*dtp));
+    {static float tp;float dtp=ground::stepDt;tp+=((view==1?1.f:0.f)-tp)*(1-expf(-6.f*dtp));
      for(int i=0;i<3;i++)camEye[i]=eye[i]-z[i]*2.3f*tp+y[i]*.55f*tp;
      // Acro in third person: not rigidly on the tilted quad (that showed sky while
      // hovering with the uptilt, spun the whole picture in flips and looked straight
@@ -411,6 +422,20 @@ static void frame(HDC dc){
      }
      if(tp>.01f){float fl=ground::floorAt(camEye[0],camEye[2]);if(fl>-1e8f)camEye[1]=std::max(camEye[1],fl+.25f);}
      float hv=hypotf(velocity[0],velocity[2]);bodyTilt+=(std::clamp(hv*.018f,0.f,.6f)-bodyTilt)*(1-expf(-4.f*dtp));}
+    if(view==2){   // Action cam: a little higher and further forward than the FPV camera
+        const float *up=acro::active?acro::R[1]:y,*fw=acro::active?acro::R[2]:z;
+        for(int i=0;i<3;i++)camEye[i]=eye[i]+up[i]*.06f+fw[i]*.03f;}
+    if(view==3){   // Top Down: straight above (86 deg down), the quad's nose up on the screen
+        float want=heading;
+        if(acro::active){float hx=acro::R[2][0],hz=acro::R[2][2];if(hx*hx+hz*hz<.09f){hx=-acro::R[1][0];hz=-acro::R[1][2];}want=atan2f(hx,hz);}
+        static float ty;if(!tdHad){ty=want;tdHad=true;}
+        ty+=chase::wrap(want-ty)*(1-expf(-ground::stepDt*8.f));
+        const float pt=-1.5f,ct=cosf(pt),st=sinf(pt),cy2=cosf(ty),sy2=sinf(ty);
+        float X[]={cy2,0,-sy2},Y[]={-sy2*st,ct,-cy2*st},Z[]={sy2*ct,st,cy2*ct};
+        memcpy(x,X,12);memcpy(y,Y,12);memcpy(z,Z,12);cb=1;sb=0;
+        float hgt=tune::g("tdh");for(int i=0;i<3;i++)camEye[i]=eye[i]-z[i]*hgt;
+        }
+    else tdHad=false;
     for(int i=0;i<3;i++){
         camera[i*4]=x[i]*cb+y[i]*sb;
         camera[i*4+1]=y[i]*cb-x[i]*sb;
