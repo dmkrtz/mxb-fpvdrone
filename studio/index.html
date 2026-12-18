@@ -46,7 +46,7 @@ function setup(){
  ['Front motor spacing · ½','Rear motor spacing · ½','Wheelbase · ½','Propeller radius','Arm width · ½'].forEach((l,i)=>slider(i,l));
  html+='<h3>Equipment</h3>';
  function select(i,l,opts){html+='<label for=select'+i+'>'+l+'</label><select id=select'+i+' onchange="update('+i+',this.value)">'+opts.map((x,j)=>'<option value='+j+(d[i]===j?' selected':'')+'>'+x+'</option>').join('')+'</select>'}
- select(6,'Action camera',['None','Full','Naked']);slider(12,'Action camera angle');slider(5,'FPV camera tilt');html+='<label>Camera pan (preview) <output id=vpan>'+(panSim>0?'+':'')+panSim+'°</output></label><input aria-label="Camera pan preview" type=range min=-25 max=25 value='+panSim+' oninput="panSim=+this.value;vpan.textContent=(panSim>0?\'+\':\'\')+panSim+\'°\';build()">';select(7,'Antenna',['None','Single','V pair','Long whip']);
+ select(6,'Action camera',['None','Full','Naked']);slider(12,'Action camera angle (preview)');slider(5,'FPV camera tilt (preview)');html+='<label>Camera pan (preview) <output id=vpan>'+(panSim>0?'+':'')+panSim+'°</output></label><input aria-label="Camera pan preview" type=range min=-25 max=25 value='+panSim+' oninput="panSim=+this.value;vpan.textContent=(panSim>0?\'+\':\'\')+panSim+\'°\';build()">';select(7,'Antenna',['None','Single','V pair','Long whip']);
  html+='<h3>Accessories</h3>';
  select(13,'Landing gear',['None','Short feet','Tall skids']);
  select(14,'GPS module',['None','Top mounted']);
@@ -63,7 +63,7 @@ function download(n,s){let a=document.createElement('a');a.href=URL.createObject
 // Game exchange format "mxbfpv1": parts list in mm, body axes x=right, y=up, z=forward.
 // r=[y,z,deg]: part is rotated about the x axis around (0,y,z).
 function exportJson(){
- let o={fmt:'mxbfpv1',name:names[index],type:types[index],S:1.2,props:{R:d[3],y:25.5,hubs:motors.map(([x,z],i)=>[x,z,i===0||i===3?1:-1]),color:palette[d[10]],blades:3,profile},parts:parts.map(p=>({s:p.s,m:p.m,c:p.c,a:p.a,r:p.r||undefined,pn:p.pn})),studio:{v:2,design:index,model:models[index].slice()}};
+ let o={fmt:'mxbfpv1',name:names[index],type:types[index],S:1.2,props:{R:d[3],y:25.5,hubs:motors.map(([x,z],i)=>[x,z,i===0||i===3?1:-1]),color:palette[d[10]],blades:3,profile},parts:parts.map(p=>({s:p.s,m:p.m,c:p.c,a:p.a,r:p.r||undefined,pk:p.pk})),studio:{v:2,design:index,model:models[index].slice()}};
  download('fpv-'+names[index].toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json',JSON.stringify(o))}
 function save(){download('MXB-FPV.json',JSON.stringify({version:2,models,index}))}
 function validateProject(p){
@@ -87,7 +87,7 @@ const fixed={glass:[.03,.15,.38],light:[1,.06,.025],pcb:[.025,.18,.14],metal:[.2
 function face(...p){if(visible)faces.push([material,...p.map(tf)])}
 let parts=[],xf=null,panSim=0;   // panSim: camera pan preview in degrees (not part of the design)
 function emit(k,fn,...a){
- if(visible)parts.push({s:fn,m:k,c:fixed[k]||palette[d[8+['carbon','anod','prop','tpu'].indexOf(k)]],a:a.map(v=>Math.round(v*1000)/1000),r:xf,pn:xf&&xf.pan?1:undefined});
+ if(visible)parts.push({s:fn,m:k,c:fixed[k]||palette[d[8+['carbon','anod','prop','tpu'].indexOf(k)]],a:a.map(v=>Math.round(v*1000)/1000),r:xf&&xf.pk?[xf[0],xf[1],xf.off]:xf,pk:xf&&xf.pk?xf.pk:undefined});
  material=fixed[k]||palette[d[8+['carbon','anod','prop','tpu'].indexOf(k)]];
  code+='    '+(['glass','light','pcb','silver'].includes(k)?'mat('+fixed[k].map(x=>x.toFixed(3)+'f').join(',')+',.7f,60)':k+'()')+'; '+fn+'('+a.map((v,i)=>i===6&&fn==='cyl'?v:(v/1000).toFixed(6)+'f').join(',')+');\n'
 }
@@ -96,7 +96,8 @@ function arm(k,x,z,X,Z,w,W,y,h){
 }
 function box(k,x,y,z,w,h,l){emit(k,'box',x,y,z,w,h,l);for(let i=0;i<3;i++)for(let s of [-1,1])face(...[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{let v=[s,a,b];return [x,y,z].map((p,j)=>p+[w,h,l][j]*v[(j-i+3)%3])}))}
 function cyl(k,x,y,z,r,R,h,n=16){emit(k,'cyl',x,y,z,r,R,h,n);let p=(i,t)=>[x+cos(i*tau/n)*(t?R:r),y+t*h,z+sin(i*tau/n)*(t?R:r)];for(let i=0;i<n;i++){face(p(i,0),p(i,1),p(i+1,1),p(i+1,0));for(let t of [0,1])face([x,y+t*h,z],p(i,t),p(i+1,t))}}
-function tilt(y,z,deg,expr,pan){xf=[y,z,deg];xf.pan=!!pan;
+function tilt(y,z,deg,expr,pan,off){xf=[y,z,deg];xf.pan=!!pan;xf.pk=pan;xf.off=off||0;   // pan: 1 FPV camera, 2 action camera (live tilt / pan in the game; r then holds the offset)
+ 
  let t=deg*PI/180,P=pan?panSim*PI/180:0,ct=cos(t),st=sin(t),cs=cos(P),sn=sin(P);   // pan about the up axis first, then tilt (as in the plugin)
  tf=([x,a,b])=>[x*cs-a*st*sn+b*ct*sn,y+a*ct+b*st,z-x*sn-a*st*cs+b*ct*cs];
  code+=pan?'{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=('+expr+')*.017453293f,pn=tune::g("pan")*.017453293f,cq=cosf(pn),sq=sinf(pn);for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*'+(y/1000).toFixed(6)+'f+B[2][j]*'+(z/1000).toFixed(6)+'f);float r=B[0][j]*cq-B[2][j]*sq,f=B[2][j]*cq+B[0][j]*sq;U[0][j]=r;U[1][j]=B[1][j]*cosf(t)-f*sinf(t);U[2][j]=f*cosf(t)+B[1][j]*sinf(t);}\n':'{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=('+expr+')*.017453293f;for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*'+(y/1000).toFixed(6)+'f+B[2][j]*'+(z/1000).toFixed(6)+'f);U[1][j]=B[1][j]*cosf(t)-B[2][j]*sinf(t);U[2][j]=B[2][j]*cosf(t)+B[1][j]*sinf(t);}\n'
@@ -128,12 +129,12 @@ function build(){
  for(let y of [5,10,15]){box('pcb',0,y,0,11,1,14);box(P,0,y+2,0,6,1,7)}
  box(M,0,10,-L*.56,10,6,10);box(P,0,12,-L,12,5,3);box('light',0,12,-L-3,9,2,1);
  for(let z=-L+13;z<0;z+=6)box(M,0,H+1.35,z,9,.35,1.25);
- let Y=H/2+1;tilt(Y,L,angle,'tune::g("uptilt")',true);box(P,0,0,0,9,8,7);end();
- tilt(Y,L,angle-90,'tune::g("uptilt")-90',true);cyl(M,0,6,0,7,7,6);cyl(A,0,12,0,7,6.6,1);cyl('glass',0,13,0,5.7,4.7,1.7);end();
+ let Y=H/2+1;tilt(Y,L,angle,'tune::g("uptilt")',1,0);box(P,0,0,0,9,8,7);end();
+ tilt(Y,L,angle-90,'tune::g("uptilt")-90',1,-90);cyl(M,0,6,0,7,7,6);cyl(A,0,12,0,7,6.6,1);cyl('glass',0,13,0,5.7,4.7,1.7);end();
  for(let i of [1,2]){
  visible=cam===i;code+='if(tune::dCam=='+i+'){\n';let f=i===1?1:.7;
- box(T,0,H+4,L-20,13,3,11);tilt(H+6,L-20,d[12],d[12],true);box(T,0,2,0,14,3,10);box(P,0,4+15*f,0,21*f,15*f,10*f);box(M,10*f,4+16*f,10*f,7*f,6*f,.5);box('light',15*f,4+27*f,10*f,1,1,1);end();
- tilt(H+6,L-20,d[12]-90,d[12]+'-90',true);cyl(M,-9*f,10*f,-4-18*f,9*f,9*f,4);cyl('glass',-9*f,10*f+4,-4-18*f,7*f,6*f,1);end();code+='}\n'}
+ box(T,0,H+4,L-20,13,3,11);tilt(H+6,L-20,d[12],'tune::g("atilt")',2,0);box(T,0,2,0,14,3,10);box(P,0,4+15*f,0,21*f,15*f,10*f);box(M,10*f,4+16*f,10*f,7*f,6*f,.5);box('light',15*f,4+27*f,10*f,1,1,1);end();
+ tilt(H+6,L-20,d[12]-90,'tune::g("atilt")-90',2,-90);cyl(M,-9*f,10*f,-4-18*f,9*f,9*f,4);cyl('glass',-9*f,10*f+4,-4-18*f,7*f,6*f,1);end();code+='}\n'}
  for(let i of [1,2,3]){visible=ant===i;code+='if(tune::dAnt=='+i+'){\n';tilt(H,-L+5,30,'30');for(let q of i===1?[0]:[-1,1]){let h=i===3?73:39;cyl(G,q*10,-2,0,1.6,1.4,h+2,8);cyl(T,q*10,h,0,4,3.8,9,10);cyl(P,q*10,h+9,0,3.8,2,2,10)}end();code+='}\n'}
  visible=true;
  // Accessories use the same primitives for both preview and exported geometry.
