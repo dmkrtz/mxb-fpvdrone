@@ -148,6 +148,7 @@ static float offSide,offUp,offFar=1;
 struct Laps{int n;float last;bool seen;};
 static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
+static bool autoStart;static float autoWait;static long seenSpec;   // autoStart: F6 starts in follow
 static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash,dbgBrake,debug;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng,idleSide,manualT,idleUp;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
@@ -214,6 +215,29 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         cycle=0;
     }
     cycle=0;
+    {   // The game's spectate selection (click in its standings / MXB-MRP3) and the F6 start in follow.
+        const bool spec=H->abi>=6&&H->spectate;
+        long sp=spec?H->spectate->stamp:0;bool clicked=spec&&sp!=seenSpec;seenSpec=sp;
+        int want=-1;
+        if(clicked&&mode&&H->spectate->num>=0)want=H->spectate->num;
+        if(!mode&&autoStart){
+            autoWait+=dt;
+            if(autoWait>2.f)autoStart=false;   // nobody to follow: free flight as before
+            else if(frame.count>0){
+                autoStart=false;
+                if(spec&&H->spectate->num>=0)want=H->spectate->num;    // the one the game spectates
+                if(want<0||[&]{for(int i=0;i<frame.count;i++)if(frame.riders[i].id==want&&valid(frame.riders[i]))return false;return true;}()){
+                    float best=1e9f;want=-1;   // else the one nearest to the drone (= the player's own bike)
+                    for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];if(!valid(r))continue;
+                        V d=point(r)-V{eye[0],eye[1],eye[2]};float l=d.len();if(l<best){best=l;want=r.id;}}}
+            }
+        }
+        if(want>=0)for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];if(r.id!=want||!valid(r))continue;
+            bool starting=!mode;
+            id=r.id;prev=point(r);aim=prev;lookY=aim.y;speed={};accel=0;switchT=30.f;
+            if(starting){stamp=frame.stamp;bearing=heading;mode=2;baseY=aim.y;}
+            fx::note("chase %s id=%d\n",starting?"auto-follow":"selected in the game's list",id);break;}
+    }
     if(lock&&mode){mode=0;fx::note("chase released\n");return false;}
     // Free flight: A follows the rider under the crosshair, Y only watches him (aims,
     // the drone stays put). Locked: A lets go, Y switches between follow and watch.

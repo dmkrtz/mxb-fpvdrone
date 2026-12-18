@@ -1,6 +1,6 @@
 #pragma once
 // Raise for every release (release.ps1 reads it).
-#define FPV_VERSION "1.1.6"
+#define FPV_VERSION "1.2.1"
 // MXB-UI plugin updates (MXBUI_UPDATE_INFO, mxbui_plugin_api.h section "Updates through MXB-UI").
 // Exported by the loader and by the core: MXB-UI takes the highest version per id, so a
 // core-only update (hot-reloaded) reports its new version without a restart.
