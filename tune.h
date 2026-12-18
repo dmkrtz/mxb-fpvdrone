@@ -169,7 +169,9 @@ static void applyModelText(const std::string& t,const std::string& src){
         if(r.ok){if(auto h=_wfopen(modelPath().c_str(),L"wb")){fwrite(t.data(),1,t.size(),h);fclose(h);}
             r.msg=(rtmodel::cur.name.empty()?std::string("Drone"):rtmodel::cur.name)+": "+r.msg+" ("+src+").";}}
     ioPage="design";setMsg((r.ok?"Drone loaded - ":"Not loaded: ")+r.msg);}
+static void forgetSrc();static void rememberSrc(const std::wstring& p);
 static void importModel(bool fromFile){
+    forgetSrc();
     if(!fromFile){auto t=clipGet(rtmodel::MAX_BYTES);
         if(t.empty()){ioPage="design";setMsg("Not loaded: the clipboard holds no drone file (use Load drone, or copy the file text from MXB FPV Studio).");return;}
         applyModelText(t,"from the clipboard");return;}
@@ -199,14 +201,50 @@ static bool takePick(){   // true when a result arrived and the page should be r
     if(pickState!=2)return false;InterlockedExchange(&pickState,0);
     ioPage=pickKind==0?"design":pickPage;
     if(pickPath.empty()){setMsg("No file chosen.");return true;}
-    if(pickKind==0){applyModelText(readFile(pickPath,rtmodel::MAX_BYTES+1),"from the chosen file");return true;}
+    if(pickKind==0){applyModelText(readFile(pickPath,rtmodel::MAX_BYTES+1),"from the chosen file");if(rtmodel::active&&rtmodel::curText==readFile(pickPath,rtmodel::MAX_BYTES+1))rememberSrc(pickPath);return true;}
     if(pickKind==1){auto r=shareImport(pickPage,readFile(pickPath));setMsg((r.ok?"Imported: ":"Not imported: ")+r.msg);
         if(r.ok){const char* cam[]={"follow","jumps","look","free"};for(auto c:cam)if(!strcmp(c,pickPage))preset=3;
             if(!strcmp(pickPage,"acro"))pilot=5;if(pilot==5&&fmode>0)snapCustom();pendingChanged=true;}
         return true;}
     bool wrote=false;if(auto h=_wfopen(pickPath.c_str(),L"w")){fputs(shareExport(pickPage).c_str(),h);fputc('\n',h);fclose(h);wrote=true;}
     setMsg(wrote?"Saved the settings page to the chosen file.":"The file could not be written.");return true;}
-static void clearModel(){rtmodel::clear();_wremove(modelPath().c_str());ioPage="design";setMsg("Built-in quad restored.");}
+// Live update: the file chosen with Load drone is remembered (fpvdrone_model.src). Every 2 s the plugin looks at it
+// and at newer downloads of the same name next to it ("fpv-viper-5 (1).json" - a browser does not overwrite);
+// a newer file with a valid, changed drone replaces the active one. Online then uploads it and the others see it.
+static fs::path srcPath(){return file.parent_path()/L"fpvdrone_model.src";}
+static bool modelReloaded=false;   // tick() refreshes the page
+static std::wstring modelSrc;static FILETIME modelSrcTime{};static bool modelSrcLoaded=false;
+static void rememberSrc(const std::wstring& p){
+    modelSrc=p;WIN32_FILE_ATTRIBUTE_DATA a{};modelSrcTime=GetFileAttributesExW(p.c_str(),GetFileExInfoStandard,&a)?a.ftLastWriteTime:FILETIME{};
+    if(auto h=_wfopen(srcPath().c_str(),L"wb")){fwrite(p.data(),sizeof(wchar_t),p.size(),h);fclose(h);}}
+static void forgetSrc(){modelSrc.clear();_wremove(srcPath().c_str());}
+static void watchModel(){
+    static ULONGLONG next;auto now=GetTickCount64();if(now<next)return;next=now+2000;
+    if(!modelSrcLoaded){modelSrcLoaded=true;
+        if(auto h=_wfopen(srcPath().c_str(),L"rb")){wchar_t b[MAX_PATH]{};size_t n=fread(b,sizeof(wchar_t),MAX_PATH-1,h);fclose(h);b[n]=0;
+            modelSrc=b;WIN32_FILE_ATTRIBUTE_DATA a{};if(GetFileAttributesExW(b,GetFileExInfoStandard,&a))modelSrcTime=a.ftLastWriteTime;}}
+    if(modelSrc.empty()||!rtmodel::active)return;
+    fs::path p(modelSrc);std::wstring stem=p.stem().wstring();
+    {auto k=stem.rfind(L" (");if(k!=std::wstring::npos&&!stem.empty()&&stem.back()==L')')stem.resize(k);}   // the original name
+    std::wstring best;FILETIME bt=modelSrcTime;
+    auto consider=[&](const std::wstring& f,const FILETIME& t){if(CompareFileTime(&t,&bt)>0){bt=t;best=f;}};
+    WIN32_FIND_DATAW d;HANDLE h=FindFirstFileW((p.parent_path()/(stem+L"*.json")).c_str(),&d);
+    if(h!=INVALID_HANDLE_VALUE){do{if(d.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)continue;
+        std::wstring n=d.cFileName,s2=fs::path(n).stem().wstring();
+        bool same=s2==stem||(s2.size()>stem.size()+3&&!s2.compare(0,stem.size(),stem)&&s2.compare(stem.size(),2,L" (")==0&&s2.back()==L')');
+        if(same)consider((p.parent_path()/n).wstring(),d.ftLastWriteTime);}while(FindNextFileW(h,&d));FindClose(h);}
+    if(best.empty())return;
+    // (written just now: wait a moment so a download in progress is complete)
+    {FILETIME ft;GetSystemTimeAsFileTime(&ft);ULARGE_INTEGER a,b;a.LowPart=ft.dwLowDateTime;a.HighPart=ft.dwHighDateTime;b.LowPart=bt.dwLowDateTime;b.HighPart=bt.dwHighDateTime;
+     if(a.QuadPart>b.QuadPart&&a.QuadPart-b.QuadPart<10000000ULL)return;}
+    modelSrcTime=bt;auto t=readFile(best,rtmodel::MAX_BYTES+1);
+    if(t.empty()||t==rtmodel::curText)return;
+    rtmodel::Model m;auto r=rtmodel::parse(t,m);if(!r.ok)return;   // (not a valid drone: the active one stays)
+    {std::wstring fn=fs::path(best).filename().wstring();char u[400]{};WideCharToMultiByte(CP_UTF8,0,fn.c_str(),-1,u,sizeof u-1,nullptr,nullptr);
+     applyModelText(t,std::string("updated from ")+u);}rememberSrc(best);
+    modelReloaded=true;
+    fx::note("design: drone file changed, reloaded\n");}
+static void clearModel(){forgetSrc();rtmodel::clear();_wremove(modelPath().c_str());ioPage="design";setMsg("Built-in quad restored.");}
 static void openModelFolder(){
     std::wstring cmd=L"explorer.exe \""+file.parent_path().wstring()+L"\"";
     STARTUPINFOW si{sizeof si};PROCESS_INFORMATION pi{};
@@ -216,6 +254,7 @@ static std::string modelItems(){
     std::string s=",{\"type\":\"heading\",\"label\":\"Studio drone\"}";
     std::string st=rtmodel::active?"Active: "+(rtmodel::cur.name.empty()?std::string("Studio drone"):rtmodel::cur.name)+" ("+std::to_string(rtmodel::cur.parts.size())+" parts). Its colours are set in Studio; the choices above only apply to the built-in quad.":"Built-in quad. Build a drone at fpv.mxb-mods.com, press Drone .json, then press Load drone here and choose the file. It replaces the built-in quad.";
     s+=",{\"type\":\"note\",\"text\":\""+st+"\"}";
+    if(rtmodel::active&&!modelSrc.empty())s+=",{\"type\":\"note\",\"text\":\"Live: export the drone again from Studio (same name, same folder) and it is reloaded here within seconds.\"}";
     s+=",{\"type\":\"button\",\"id\":\"mdl_pick\",\"label\":\"Load drone (choose file)\"}";
     s+=",{\"type\":\"button\",\"id\":\"mdl_imp\",\"label\":\"Load drone (from clipboard)\"}";
     s+=",{\"type\":\"button\",\"id\":\"mdl_open\",\"label\":\"Open drone folder\"}";
@@ -286,10 +325,10 @@ static std::string json(){
         soundOn?"true":"false",double(roundf(soundVol*100)),double(soundVol*100));s+=b;s+=shareItems("sound",true);s+="]}";}
     {std::string st=onlineMsg;for(auto& c:st)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';
      s+=",{\"id\":\"online\",\"label\":\"Online\",\"items\":["
-        "{\"type\":\"note\",\"text\":\"See the drones of other players on the same server, and let them see yours. Off until you switch it on.\"},"
+        "{\"type\":\"note\",\"text\":\"See the drones of other players on the same server (also while you ride), and let them see yours. Off until you switch it on. When you change your Studio drone, the others get the new one right away.\"},"
         "{\"type\":\"toggle\",\"id\":\"online\",\"label\":\"Yes: other players see my drone and I see theirs\",\"value\":"+std::string(onlineOn?"true":"false")+"},"
         "{\"type\":\"note\",\"text\":\"Status: "+st+"\"},"
-        "{\"type\":\"note\",\"text\":\"What is sent while it is on: to servers.mxb-mods.com your rider name, Steam ID, race number, server and track (for a room ticket, like TrackTalk); to fpv.mxb-mods.com the ticket, your rider name, your drone's position about 20 times a second while it flies, and your Studio drone (if you loaded one). Only players on the same server get it. Nothing is stored except the drone files (deleted after 7 days without use); no IP addresses are passed on. Other players' drones are kept in the drone folder (cache) and only ever shown at that player - you cannot use them yourself.\"}"
+        "{\"type\":\"note\",\"text\":\"What is sent while it is on: to servers.mxb-mods.com your rider name, Steam ID, race number, server, its address and track (for a room ticket, like TrackTalk); to fpv.mxb-mods.com the ticket, your rider name, your drone's position about 20 times a second while it flies, and your Studio drone (if you loaded one). Only players on the same server get it. Nothing is stored except the drone files (deleted after 7 days without use); no IP addresses are passed on. Other players' drones are kept in the drone folder (cache) and only ever shown at that player - you cannot use them yourself.\"}"
         "]}";}
     s+="],\"profiles\":{\"label\":\"Preset\",\"list\":[\"Smooth\",\"Balanced\",\"Aggressive\",\"Custom\"],\"active\":"+std::to_string(preset)+"},";
     s+="\"actions\":[{\"id\":\"reset\",\"label\":\"Reset to preset\"}],\"status\":\"Preset: "+std::string(presetNames[preset])+"\"}";
@@ -297,9 +336,11 @@ static std::string json(){
 }
 static float num(const char* e,const char* key){auto p=strstr(e,key);return p?float(atof(p+strlen(key))):0;}
 static void tick(){
+    watchModel();   // (also without MXB-UI)
     if(!ui){static ULONGLONG next;auto now=GetTickCount64();if(now<next)return;next=now+2000;
         if((ui=MXBUI_Load())){handle=ui->Register("fpvdrone","MXB FPV Drone",FPV_VERSION,"");if(handle<=0){ui=nullptr;return;}ui->Publish(handle,json().c_str());}else return;}
     char e[512];bool changed=false;
+    if(modelReloaded){modelReloaded=false;ui->Publish(handle,json().c_str());}
     if(takePick()){if(pendingChanged){pendingChanged=false;changed=true;}else ui->Publish(handle,json().c_str());}
     while(ui->Poll(handle,e,sizeof e)>0){
         if(strstr(e,"\"type\":\"set\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);

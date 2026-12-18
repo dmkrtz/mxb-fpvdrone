@@ -95,8 +95,8 @@ static void overlay(HDC dc){
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     if(drone::enabled){try{shadow::draw();}catch(...){}
     try{model::draw();}catch(...){}
-    try{online::draw();}catch(...){}
     try{model::aimCross();}catch(...){}}
+    try{online::draw();}catch(...){}   // other players' drones: also while riding / spectating (game camera)
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
     try{osd::designPreview(vp);}catch(...){}
@@ -193,17 +193,18 @@ static void frameInner(HDC dc){
     memcpy(drone::drawnView,drone::glView,sizeof drone::drawnView);   // what is on screen now
     memcpy(drone::drawn,drone::eye,12);drone::drawn[3]=drone::heading;drone::drawn[4]=drone::bank;drone::drawn[5]=drone::bodyTilt;
     memcpy(drone::drawnBody,acro::R,sizeof drone::drawnBody);drone::drawnAcro=acro::active;
+    online::sceneSeen=H->camera->gameValid||drone::enabled;   // (drone::frame clears gameValid while the drone is off)
     drone::frame(dc);
     buzz::update();
     // (also for 0.7 s after the video signal was lost: the break-up fades out)
-    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage)overlay(dc);
+    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage||online::wantsOverlay())overlay(dc);
 }
 static void shutdown(){online::stop();fovmem::restore();drone::shutdown();buzz::stop();}
 static bool enabled(){return drone::enabled;}
 static Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
-    if(!host||(host->abi!=CORE_ABI&&host->abi!=6&&host->abi!=5&&host->abi!=4&&host->abi!=3))return nullptr;
-    core.abi=host->abi;   // an older loader keeps working: 6 without online (no event data), 5 without the spectate selection, 4 without the game FOV (frustum scaling), 3 without FOV control
+    if(!host||(host->abi!=CORE_ABI&&host->abi!=7&&host->abi!=6&&host->abi!=5&&host->abi!=4&&host->abi!=3))return nullptr;
+    core.abi=host->abi;   // an older loader keeps working: 7 online without the server address (room by name), 6 without online (no event data), 5 without the spectate selection, 4 without the game FOV (frustum scaling), 3 without FOV control
     H=host;root=host->root;tune::load(root);tune::loadModelFile();restorePending=true;ground::lineHeight=chase::lineHeight;
     fx::note("core %s build %s %s\n",FPV_VERSION,__DATE__,__TIME__);
     return &core;
