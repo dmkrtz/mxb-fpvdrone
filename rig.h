@@ -11,6 +11,7 @@
 // Angles in radians, yaw clockwise from +z (f = (sin, 0, cos), right = (cos, 0, -sin)), positive pan = right.
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <algorithm>
 namespace rig {
 constexpr float PI=3.14159265358979f,TAU=6.28318530717959f,DEG=PI/180.f;
@@ -27,10 +28,10 @@ struct Ref{float yaw=0;bool engaged=false;float neutralT=1e9f;bool latched=false
 inline void resetRef(Ref& r,float yaw){r.yaw=wrap(yaw);r.engaged=false;r.neutralT=1e9f;r.latched=false;}
 // stick: magnitude of the movement stick (0..1+). turn: explicit yaw this frame (rad). latch: Movement Direction in Free Look /
 // Target Lock (else the reference is the body and only `turn` moves it). camYaw: world yaw of the camera on screen.
-inline void updateRef(Ref& r,float stick,float turn,bool latch,float camYaw,float dt){
+inline void updateRef(Ref& r,float stick,float turn,bool latch,float camYaw,float dt,float neutralMin=NEUTRAL_MIN){
     r.latched=false;
-    if(r.engaged){if(stick<LS_OFF){r.engaged=false;r.neutralT=0;}}
-    else if(stick>LS_ON){r.engaged=true;if(latch&&r.neutralT>=NEUTRAL_MIN){r.yaw=wrap(camYaw);r.latched=true;}}
+    if(r.engaged){if(stick<LS_OFF){r.engaged=false;r.neutralT=dt;}}   // (this frame is neutral already)
+    else if(stick>LS_ON){r.engaged=true;if(latch&&r.neutralT>=neutralMin-1e-4f){r.yaw=wrap(camYaw);r.latched=true;}}
     else r.neutralT=std::min(r.neutralT+dt,1e9f);
     r.yaw=wrap(r.yaw+turn);
 }
@@ -134,4 +135,15 @@ inline void packCam(float panDeg,float tiltDeg,uint8_t* b25){
     b25[0]=uint8_t(q(panDeg));b25[1]=uint8_t(q(tiltDeg));}
 inline bool unpackCam(const uint8_t* b25,uint8_t flags,float& panDeg,float& tiltDeg){
     if(!(flags&FLAG_CAM))return false;panDeg=float(int8_t(b25[0]));tiltDeg=float(int8_t(b25[1]));return true;}
+// The whole pose as online.h sends it (28 bytes, size unchanged) and as it arrives from the relay (30 bytes: 0x01, sender id
+// u16, then bytes 1..27 of the pose). p: x y z, body yaw, bank, nose-down tilt (f32, little endian as on x86).
+constexpr int POSE_LEN=28,FWD_LEN=30;
+inline void encodePose(const float* p6,const float* cam2,uint8_t flags,uint8_t* out28){
+    out28[0]=1;std::memcpy(out28+1,p6,24);packCam(cam2[0],cam2[1],out28+25);out28[27]=uint8_t(flags|FLAG_CAM);}
+// false: not a pose, or a value that is not finite / out of the world (the packet is dropped, as in 1.3.2).
+inline bool decodePose(const uint8_t* b,size_t n,int& id,float* p6,float* cam2,bool& hasCam){
+    if(n!=FWD_LEN||b[0]!=1)return false;
+    id=b[1]|(b[2]<<8);std::memcpy(p6,b+3,24);
+    for(int i=0;i<6;i++)if(!std::isfinite(p6[i])||std::fabs(p6[i])>1e6f)return false;
+    hasCam=unpackCam(b+27,b[29],cam2[0],cam2[1]);if(!hasCam)cam2[0]=cam2[1]=0;return true;}
 }
