@@ -56,7 +56,7 @@ static void draw(){
     // every vertex sits on the surface under it, so slopes don't bury it. Softer
     // and larger the higher the drone flies.
     float soft=.015f+.03f*h;
-    float fy=sinf(drone::heading),fz=cosf(drone::heading);           // forward
+    float fy=sinf(drone::body.yaw),fz=cosf(drone::body.yaw);           // forward
     float base=gy;
     // Ground as one smoothed, tilted plane (1 m depth cells are too coarse to drape on).
     static float sgx,sgz;{float a,b,c,d;

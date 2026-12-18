@@ -119,7 +119,7 @@ static void detach(){
     hwwatch::arm(false);if(hwwatch::veh){RemoveVectoredExceptionHandler(hwwatch::veh);hwwatch::veh=nullptr;}
     auto& p=*H->persist;
     p.valid=true;p.enabled=drone::enabled;p.hideHud=drone::hideHud;
-    memcpy(p.eye,drone::eye,sizeof p.eye);p.heading=drone::heading;p.pitch=drone::pitch;p.bank=drone::bank;
+    memcpy(p.eye,drone::eye,sizeof p.eye);p.heading=drone::body.yaw;p.pitch=drone::pitch;p.bank=drone::bank;
     memcpy(p.velocity,drone::velocity,sizeof p.velocity);
     p.chaseMode=chase::mode;p.chaseId=chase::id;p.useLine=chase::useLine;
     p.offSide=chase::offSide;p.offUp=chase::offUp;p.offFar=chase::offFar;
@@ -132,14 +132,14 @@ static void restore(){
     drone::hideHud=p.hideHud;
     if(!p.enabled||!H->camera->installed)return;
     drone::enabled=drone::init=true;
-    memcpy(drone::eye,p.eye,sizeof p.eye);drone::heading=p.heading;drone::pitch=p.pitch;drone::bank=p.bank;
+    memcpy(drone::eye,p.eye,sizeof p.eye);drone::resetRig(p.heading);drone::pitch=p.pitch;drone::bank=p.bank;
     memcpy(drone::velocity,p.velocity,sizeof p.velocity);
     chase::useLine=p.useLine;chase::offSide=p.offSide;chase::offUp=p.offUp;chase::offFar=p.offFar;
     if(p.chaseMode){
         for(int i=0;i<chase::frame.count;i++)if(chase::frame.riders[i].id==p.chaseId){
             auto& r=chase::frame.riders[i];
             chase::id=r.id;chase::mode=p.chaseMode;chase::prev=chase::aim=chase::point(r);
-            chase::baseY=chase::lookY=chase::aim.y;chase::bearing=drone::heading;chase::stamp=chase::frame.stamp;
+            chase::baseY=chase::lookY=chase::aim.y;chase::bearing=drone::body.yaw;chase::stamp=chase::frame.stamp;
         }
     }
     fx::note("core: drone state restored (chase mode %d)\n",chase::mode);
@@ -191,7 +191,8 @@ static void frameInner(HDC dc){
     }
     if(!drone::enabled)zbuf::release();   // drone off: no depth readback, every pixel buffer and fence freed
     memcpy(drone::drawnView,drone::glView,sizeof drone::drawnView);   // what is on screen now
-    memcpy(drone::drawn,drone::eye,12);drone::drawn[3]=drone::heading;drone::drawn[4]=drone::bank;drone::drawn[5]=drone::bodyTilt;
+    memcpy(drone::drawn,drone::eye,12);drone::drawn[3]=drone::body.yaw;drone::drawn[4]=drone::bank;drone::drawn[5]=drone::bodyTilt;
+    drone::drawnCam[0]=drone::gim.pan/rig::DEG;drone::drawnCam[1]=rig::modelTilt(acro::active,tune::g("uptilt"),drone::pitch,drone::bodyTilt);
     memcpy(drone::drawnBody,acro::R,sizeof drone::drawnBody);drone::drawnAcro=acro::active;
     online::sceneSeen=H->camera->gameValid||drone::enabled;   // (drone::frame clears gameValid while the drone is off)
     drone::frame(dc);

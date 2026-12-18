@@ -3,6 +3,7 @@
 #include <vector>
 #pragma once
 #include "race_feed.h"
+#include "rig.h"
 namespace chase {
 static race::Segment line[8192];
 static race::Frame frame;
@@ -174,7 +175,7 @@ static int pick(const float* camera,const float* proj){
     return result;
 }
 static bool update(bool a,bool y,bool x,bool b,float side,float closer,float climb,float dt,const float* camera,const float* proj,
-                   float* eye,float* velocity,float& heading,float& pitch,float& bank){
+                   float* eye,float* velocity,float& heading,float& pitch,float& bank){   // heading: the body yaw (drone::body.yaw)
     bool lock=a&&!heldA,follow=y&&!heldY,line=x&&!heldX,zero=b&&!heldB;heldA=a;heldY=y;heldX=x;heldB=b;
     if(mode==2){
         if(line){useLine=!useLine;fx::note("chase centerline=%d\n",int(useLine));}
@@ -584,7 +585,9 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     V d=look-V{eye[0],eye[1],eye[2]};
     // No delay, no cap: the camera points straight at the bike every frame
     // (the aim point itself is already smoothed); never steeper than -25 deg.
-    float wantYaw=atan2f(d.x,d.z),rawPitch=atan2f(d.y,hypotf(d.x,d.z)),wantPitch=std::max(rawPitch,-.436f);
+    // (rig::solve with the world as reference frame: the closed form of concept 2; near-vertical keeps the last yaw)
+    static float lastWant;const rig::Aim A=rig::solve(d.x,d.y,d.z,0.f,lastWant);lastWant=A.pan;
+    float wantYaw=A.pan,rawPitch=A.elev,wantPitch=std::max(rawPitch,-.436f);
     // ...but the rider always stays in the picture: when the drone hangs high above
     // him (landing, downhill), the limit gives way so that he is never lower than
     // 55 % of the way from the centre to the bottom edge.
@@ -600,10 +603,9 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
      if(pan>0)pan=std::max(0.f,pan-dt*.8f);
      float base=mode==1?tune::g("locksmooth"):std::max(.04f,tune::g("lookresp"));
      float tau=base+(std::max(base,.9f)-base)*pan*pan*(3-2*pan);
-     float w=2/tau,k=std::min(dt,.05f);
-     float eh=wrap(wantYaw-hS),ep=wantPitch-pS;
-     hV+=(w*w*eh-2*w*hV)*k;pV+=(w*w*ep-2*w*pV)*k;
-     hS=wrap(hS+hV*k);pS+=pV*k;
+     // in steps of at most 10 ms (A13: one step of up to 50 ms was near the stability limit for short look times)
+     float w=2/tau;
+     rig::spring(hS,hV,wantYaw,w,dt,true);rig::spring(pS,pV,wantPitch,w,dt,false);
      // the rider must never leave the picture: hard limits as before
      // (not during a rider switch: the limit snapped the view onto the new, far
      // rider in one frame - the "immediate switch" - instead of the spring turning)

@@ -34,7 +34,8 @@ Text frames (JSON, max 10 / s):
 
 Binary pose (max 40 / s, send about 20 / s), little endian:
 
-- client -> server, 28 bytes: `0x01`, `x y z` (f32, world), `heading pitch bank` (f32, rad), `followed` (i16 race id or -1), `flags` (u8, bit0 = armed)
+- client -> server, 28 bytes: `0x01`, `x y z` (f32, world), `heading pitch bank` (f32, rad; the plugin sends body yaw, bank, nose-down tilt), bytes 25-26, `flags` (u8, bit0 = armed, bit1 = camera)
+- bytes 25-26: up to plugin 1.3.2 `followed` (i16, always -1, read by nobody). From 1.4 (alpha.3, decision O14) the FPV camera part relative to the body when flag bit1 is set: `pan` (i8, whole degrees, + = right), `tilt` (i8, whole degrees, + = up). Without bit1 the receiver draws the camera as before. The relay forwards the bytes unchanged.
 - server -> others, 30 bytes: `0x01`, `id` (u16), then the same 27 bytes. The sender's address is never forwarded.
 
 The room is the game server address from the token. Silent connections are closed after 15 s; the server pings every 5 s. Players without the plugin are unaffected.

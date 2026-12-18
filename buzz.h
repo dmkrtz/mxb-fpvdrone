@@ -220,14 +220,14 @@ static void update(){
         for(int i=0;i<3;i++)raw[i]=(drone::eye[i]-prev[i])/dt;
         if(raw[0]*raw[0]+raw[1]*raw[1]+raw[2]*raw[2]>150*150)jump=true;
     }else jump=true;
-    if(jump||!drone::enabled){memset(vel,0,12);memset(acc,0,12);head=drone::heading;bank=drone::bank;}
+    if(jump||!drone::enabled){memset(vel,0,12);memset(acc,0,12);head=drone::body.yaw;bank=drone::bank;}
     else{
         float kv=1-expf(-dt/.06f),ka=1-expf(-dt/.09f);
         for(int i=0;i<3;i++){float nv=vel[i]+(raw[i]-vel[i])*kv;acc[i]+=((nv-vel[i])/dt-acc[i])*ka;vel[i]=nv;}
     }
     memcpy(prev,drone::eye,12);have=true;
-    float yawRate=dt>1e-4f?chase::wrap(drone::heading-head)/dt:0,rollRate=dt>1e-4f?(drone::bank-bank)/dt:0;
-    head=drone::heading;bank=drone::bank;
+    float yawRate=dt>1e-4f?chase::wrap(drone::body.yaw-head)/dt:0,rollRate=dt>1e-4f?(drone::bank-bank)/dt:0;
+    head=drone::body.yaw;bank=drone::bank;
     // Thrust in g: what the props must deliver for this acceleration against
     // gravity and drag (a 5-inch quad tops out near 45 m/s at full throttle).
     float sp=sqrtf(vel[0]*vel[0]+vel[1]*vel[1]+vel[2]*vel[2]);

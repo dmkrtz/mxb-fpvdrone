@@ -8,6 +8,9 @@ namespace model {
 static float O[3],U[3][3],S=1;      // origin; unit right / up / forward (world); scale
 static float Ld[3],Vd[3],Hd[3];     // to the sun, to the camera, half vector (world)
 static float base[3],specK,shin,alpha=1;
+// FPV camera part relative to the body, of the drone being drawn (deg): the own drone from its camera rig (drone::drawnCam),
+// another player's from the relay when it sends it (O14), else the 1.3.2 look (own uptilt, no pan).
+static float camPan=0,camTilt=25;
 static void mat(float r,float g,float b,float spec,float shininess){base[0]=r;base[1]=g;base[2]=b;specK=spec;shin=shininess;}
 static void vtx(float x,float y,float z){
     glVertex3f(O[0]+(U[0][0]*x+U[1][0]*y+U[2][0]*z)*S,O[1]+(U[0][1]*x+U[1][1]*y+U[2][1]*z)*S,O[2]+(U[0][2]*x+U[1][2]*y+U[2][2]*z)*S);}
@@ -74,6 +77,7 @@ static void draw(){
     for(int i=0;i<3;i++){float u0=i==1?1.f:0.f;fw[i]=f0[i]*cosf(a)-u0*sinf(a);up[i]=u0*cosf(a)+f0[i]*sinf(a);}
     for(int i=0;i<3;i++){U[0][i]=r0[i]*cosf(b)+up[i]*sinf(b);U[1][i]=up[i]*cosf(b)-r0[i]*sinf(b);U[2][i]=fw[i];O[i]=d[i];}
     if(drone::drawnAcro)for(int a=0;a<3;a++)for(int i=0;i<3;i++)U[a][i]=drone::drawnBody[a*3+i];   // acro: the real attitude
+    camPan=drone::drawnCam[0];camTilt=drone::drawnCam[1];
     S=1.2f;   // a 5-inch quad, slightly enlarged to read on screen
     // Light: the game's sun if known, else a high sun from the front left.
     {float L[3]={.35f,.85f,.4f};if(shadow::sunOk)for(int i=0;i<3;i++)L[i]=shadow::sunW[i];
@@ -101,7 +105,7 @@ static void aimCross(){
     float dist=sqrtf((p[0]-drone::camEye[0])*(p[0]-drone::camEye[0])+(p[1]-drone::camEye[1])*(p[1]-drone::camEye[1])+(p[2]-drone::camEye[2])*(p[2]-drone::camEye[2]));
     float puls=(drone::landing||drone::freeLand)?1+.25f*sinf(GetTickCount64()*.012f):1.f;
     float L=std::clamp(.25f+dist*.018f,.3f,3.5f)*puls,W=L*.22f,y=p[1]+.04f;
-    float h=drone::heading,c=cosf(h),s=sinf(h),ax[2]={c,-s},az[2]={s,c};   // arms along and across the view
+    float h=drone::camYaw(),c=cosf(h),s=sinf(h),ax[2]={c,-s},az[2]={s,c};   // arms along and across the view
     glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glDisable(GL_CULL_FACE);
     glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(-2,-2);
@@ -123,9 +127,9 @@ static void rtDraw(const rtmodel::Model& m){
         float keepU[3][3],keepO[3];
         if(p.tilt){   // tilt about the x axis through (0,y,z): camera / antenna mounts
             memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
-            const float live=p.pk==1?tune::g("uptilt"):p.pk==2?tune::g("atilt"):0.f;
+            const float live=p.pk==1?camTilt:p.pk==2?tune::g("atilt"):0.f;
             const float t=(p.deg+live)*.017453293f,ct=cosf(t),st=sinf(t);
-            const float pn=p.pan?tune::g("pan")*.017453293f:0.f,cpn=cosf(pn),spn=sinf(pn);
+            const float pn=p.pan?camPan*.017453293f:0.f,cpn=cosf(pn),spn=sinf(pn);
             for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*p.ty+keepU[2][i]*p.tz)*mm*S;
                 float r=keepU[0][i]*cpn-keepU[2][i]*spn,f=keepU[2][i]*cpn+keepU[0][i]*spn;
                 U[0][i]=r;U[1][i]=keepU[1][i]*ct-f*st;U[2][i]=f*ct+keepU[1][i]*st;}}
@@ -186,8 +190,8 @@ static void parts(){
     tpu();box(0,-.012f,-.004f,.0155f,.0095f,.004f);   // strap
     // FPV camera between the plates at the nose, tilted up by the camera uptilt.
     {float keepU[3][3],keepO[3];memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
-     const float t=tune::g("uptilt")*.0174533f,ct=cosf(t),st=sinf(t);
-     const float pn=tune::g("pan")*.0174533f,cpn=cosf(pn),spn=sinf(pn);
+     const float t=camTilt*.0174533f,ct=cosf(t),st=sinf(t);
+     const float pn=camPan*.0174533f,cpn=cosf(pn),spn=sinf(pn);
      for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*.012f+keepU[2][i]*.060f)*S;
         float r=keepU[0][i]*cpn-keepU[2][i]*spn,f=keepU[2][i]*cpn+keepU[0][i]*spn;   // panned about the up axis, then tilted
         U[0][i]=r;U[1][i]=keepU[1][i]*ct-f*st;U[2][i]=f*ct+keepU[1][i]*st;}
@@ -260,6 +264,7 @@ static void preview(int x,int y,int w,int h,int Hh){
     float B[3][3]={{cosf(t),0,-sinf(t)},{0,1,0},{sinf(t),0,cosf(t)}};
     for(int k=0;k<3;k++){U[k][0]=B[k][0];U[k][1]=B[k][1]*cp-B[k][2]*sp;U[k][2]=B[k][1]*sp+B[k][2]*cp;}
     O[0]=0;O[1]=-.005f;O[2]=-.62f;S=1.2f;
+    camPan=0;camTilt=tune::g("uptilt");   // the design preview shows the mount angle
     float L[3]={-.4f,.8f,.45f},l=sqrtf(L[0]*L[0]+L[1]*L[1]+L[2]*L[2]);for(int i=0;i<3;i++)Ld[i]=L[i]/l;
     Vd[0]=0;Vd[1]=0;Vd[2]=1;float hh[3]={Ld[0],Ld[1],Ld[2]+1};l=sqrtf(hh[0]*hh[0]+hh[1]*hh[1]+hh[2]*hh[2]);for(int i=0;i<3;i++)Hd[i]=hh[i]/l;
     parts();
@@ -268,8 +273,9 @@ static void preview(int x,int y,int w,int h,int Hh){
 // Another player's drone (online.h): pose d = xyz, heading, bank, nose-down tilt like drone::drawn; m = their
 // Studio drone or nullptr (built-in quad). view / eye: the camera of the image on screen (the own drone's, or the
 // game's own camera while riding or spectating).
-static void drawRemote(const float* d,const rtmodel::Model* m,const float* view,const float* eye){
+static void drawRemote(const float* d,const rtmodel::Model* m,const float* view,const float* eye,const float* cam=nullptr){
     auto& f=*H->frame3d;if(!f.haveProj)return;
+    camPan=cam?cam[0]:0.f;camTilt=cam?cam[1]:tune::g("uptilt");   // cam: pan / tilt from the relay (O14), when the sender has it
     {float dx=d[0]-eye[0],dy=d[1]-eye[1],dz=d[2]-eye[2];if(dx*dx+dy*dy+dz*dz<.25f)return;}   // right in the lens: skip
     float s=sinf(d[3]),c=cosf(d[3]),a=d[5],b=d[4]*1.6f;
     float f0[3]={s,0,c},r0[3]={c,0,-s};
