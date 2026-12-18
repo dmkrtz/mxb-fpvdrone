@@ -16,3 +16,12 @@ Raw (ein Abtastzeitpunkt: Fokus, Pad, Tasten)
 - **Vorgesehen (noch nicht aktiv):** Kontext-/Prioritätstabelle (Konzept 9.2), Eingabesperre von MXB-UI (`GetInputCapture`, API 4), F6 halten (500 ms) für das Quick Menu. Die Schicht ist dafür vorbereitet: ein Detektor je Taste mit eigenem Latch, Aktionen statt Tasten.
 
 Test: `sh tools/input_test.sh` (nur g++). Vergleicht die Schicht mit der Auswertung von 1.3.2 an gleichen Eingabesequenzen (30/60/144 fps, Ruckler, Fokusverlust, zufällige Kontexte).
+
+
+## Alpha 5A: Modern und Classic
+
+Ein Eingabeweg: `Layer::frame()` wertet je nach `Scheme` entweder `classic()` (die Auswertung von 1.3.2 / alpha.4, unverändert, gegen 1.3.2 geprüft) oder `modern()` aus. Beide liefern dasselbe `Frame`; `drone.h` kennt keinen zweiten Controller.
+
+- **Modern:** kein R3-Modifikator. Start Ausgang, Select-Tippen = Ansicht, Select-Halten (0,6 s) für das Quick Menu reserviert (`Frame::quick`, tut nichts), Select als Akkord-Ebene (A Land Here, X Mittellinie, B Offset zurück, Y nächster Viewpoint, ←/→ Flugmodus, ↑ OSD, ↓ Sound, RB Action-Gimbal). A/Y/B wirken nach Flugzustand (`Ctx.chase`): Manuell A Follow / Y Watch / B Ziel lösen, Follow A,B lösen / Y Watch, Watch A Follow / Y,B lösen. LB/RB = Zoom aus/ein (`ZoomPad`): nur im manuellen Acro 120 ms Verzögerung, zweite Schulter = sofort Hover und bricht den Zoom ab, Loslassen des Paars löst nichts aus (alles bleibt gesperrt, bis beide oben sind). R3 = `recenter`.
+- **Abbruch ohne künstliche Loslass-Ereignisse:** `cancel()` bei Fokusverlust, Pad-Trennung, Schemawechsel und Wechsel des Besitzers (Acro/Follow/Watch/Kameramodus, nur Modern). Danach zählen gehaltene Knöpfe/Tasten erst nach dem Loslassen (`blockBtn/blockKey`), die rechte Stick-Achse erst wieder, wenn sie neutral ist (|Rohwert| < 7000), Schultern/L3 laufen bei Kontextwechsel weiter. Auch das erste Bild nach dem Start nimmt, was gehalten wird (der F6-/Options-Druck).
+- **Tests:** `sh tools/input_test.sh` (Classic gegen 1.3.2, 1,6 Mio. Bilder; gleiche Eingaben werden in beiden mit derselben, unabhängig geschriebenen Neutral-Sperre versehen) und `sh tools/input_modern_test.sh` (jede Modern-Belegung, Select-Grenzen 0,15/0,6 s bei 30/60/144 fps, Schultern, Abbruch, Zufall).

@@ -143,13 +143,14 @@ static rig::Ret retNow(rig::CC c){
 static float hzPct(){return tune::g(view==2?"hz_action":acro::active?"hz_acro":chase::mode==2?"hz_follow":chase::mode==1?"hz_watch":"hz_stab");}
 // Manual Target Lock without a rider: the OSD says so (osd.h).
 static bool noTarget(){return enabled&&chase::mode==0&&!acro::active&&ccNow()==rig::CC::TargetLock&&!tlHave;}
+static int ccBeforeTL;   // the manual camera control before Target Lock was switched on (Modern B goes back to it)
 static bool panLimitOn;   // the picture shows PAN LIMIT (the rider needs more than the limit; the body turns in Follow / Watch)
 static void controls(HDC dc,bool track){
     static ULONGLONG scan;
     const float dt=input::tick();   // QPC frame time (input.h), clamped like 1.3.2
     input::Raw raw;raw.focused=GetForegroundWindow()==WindowFromDC(dc);
     input::sampleKeys(raw,false);   // F6 and Esc only until the drone flies
-    const auto gl=inp.global(raw);
+    const auto gl=inp.global(raw,dt);
     if(gl.toggle&&track)toggle(!enabled);
     if(!enabled)return;
     if(!track||gl.esc){toggle(false);return;}
@@ -166,14 +167,22 @@ static void controls(HDC dc,bool track){
     }
     if(!init)return;
     // Without focus keep flying (follower keeps tracking), but ignore pad and keyboard (the layer zeroes both).
-    input::sampleKeys(raw,true);input::samplePad(raw,state.Gamepad);
-    const input::Frame f=inp.frame(raw,dt);
-    const bool r3Held=f.r3;   // R3 + RB / LB = zoom in / out
+    input::sampleKeys(raw,true);input::samplePad(raw,state.Gamepad);raw.padOk=pad>=0;
+    // Control scheme (alpha.5a): Modern (default) or Classic (the 1.3.2 / alpha.4 controls). A change cancels the detectors (setScheme).
+    inp.setScheme(tune::g("ctrl_scheme")>.5f?input::Scheme::Classic:input::Scheme::Modern);
+    const bool modern=inp.scheme==input::Scheme::Modern;
+    // The flight state or the camera control changed owner: what is held must be let go before it counts again (no accidental press carries over)
+    {static input::Ctx last;static int lastCc=-1;const input::Ctx now{chase::mode,acro::active};const int ccK=int(ccNow());
+     if(modern&&lastCc>=0&&(!(now==last)||ccK!=lastCc))inp.contextChanged(true);   // (Classic keeps the alpha.4 behaviour: nothing is cancelled here)
+     last=now;lastCc=ccK;}
+    const input::Frame f=inp.frame(raw,dt,input::Ctx{chase::mode,acro::active});
+    const bool r3Held=f.r3;   // Classic: R3 + RB / LB = zoom in / out
     if(f.hideHud&&view!=2)hideHud=!hideHud;
     // Select / V: first person <-> third person (camera behind a small drone model).
     // Select held 0.6 s / T: land where the camera looks.
     selHeld=f.selAim;
-    if(f.selHold)landHere();
+    if(f.selHold)landHere();   // (Classic; Modern: Select hold is reserved for the Quick Menu, Land Here = Select + A or T)
+    if(f.gimbal){const bool on=tune::g("action_gimbal")<=.5f;tune::set("action_gimbal",on?1.f:0.f,true);fx::note("action camera gimbal %s\n",on?"on":"off");}
     if(f.selTap)nextView();
     if(f.viewKey)nextView();
     if(f.landKey)landHere();
@@ -189,7 +198,7 @@ static void controls(HDC dc,bool track){
     // D-pad up/down (PageUp/PageDown): field of view, narrower <-> wider (needs loader ABI 4).
     // Acro family: D-pad up / down (Home / End) tilts the FPV camera instead (uptilt,
     // 0-60 deg, saved when released); the FOV then stays on PageUp / PageDown.
-    bool camKeys=chase::mode==0&&(view==3||tune::fmode!=0);   // D-pad up / down: camera tilt (acro)
+    bool camKeys=chase::mode==0&&(view==3||tune::fmode!=0);   // D-pad up / down: camera tilt (acro); Modern: elsewhere it tilts the camera like RS Y (camStep)
     const char* camId=view==2?"atilt":view==3?"tdh":"uptilt";const float camSpd=view==3?6.f:25.f;
     {static bool was;float c=camKeys?f.camTilt:0.f;
      static const char* wasId;
@@ -209,11 +218,12 @@ static void controls(HDC dc,bool track){
          lp=F.proj[5];lk=fovK;frames++;
          if(GetTickCount64()>next){if(next)fx::note("fov check: %d jumps in %d frames, proj5 %.3f, zoom %.2f\n",flips,frames,lp,fovK);flips=frames=0;next=GetTickCount64()+5000;}}}
     // Camera control (G / R3 + Y): Fixed / Free Look / Target Lock; the live value is cc_manual (free flight) or cc_auto (Follow / Watch)
-    if(f.cinemaKey||f.cinemaPad){int c=tune::stepCc(chase::mode!=0);fx::note("camera control %s%s\n",tune::ccNames[c],chase::mode?" (Follow / Watch)":"");}
+    if(f.cinemaKey||f.cinemaPad){const int before=int(tune::g("cc_manual")+.5f);int c=tune::stepCc(chase::mode!=0);if(chase::mode==0&&c==2)ccBeforeTL=before==2?1:before;fx::note("camera control %s%s\n",tune::ccNames[c],chase::mode?" (Follow / Watch)":"");}
     const rig::CC cc=ccNow();
     const bool manualTL=chase::mode==0&&!acro::active&&cc==rig::CC::TargetLock;
     // rider selection (not while flying acro: a stray touch must not start Follow); in manual Target Lock it picks the tracked rider
-    if(!(acro::active&&chase::mode==0)&&!manualTL){if(f.riderPrev)chase::cycle=-1;if(f.riderNext)chase::cycle=1;}
+    // Modern: in manual flight the d-pad only SELECTS a rider (manualTarget below); it never starts Follow or Watch and never falls back to the leader.
+    if(modern?chase::mode!=0:(!(acro::active&&chase::mode==0)&&!manualTL)){if(f.riderPrev)chase::cycle=-1;if(f.riderNext)chase::cycle=1;}
     // Camera control (concept 5): Fixed = the camera is rigid on the body; Free Look = it pans up to "pan_limit" off the body (free flight:
     // R3 held + right stick X as a rate, J / K; follow / watch: right stick X); Target Lock = it tracks a rider, the stick only moves the
     // framing. Never in acro (a racing drone's camera is fixed). The pan is kept when the view changes; only the FPV view shows it
@@ -222,12 +232,16 @@ static void controls(HDC dc,bool track){
     // (Free Look), so the picture does not turn when the body turns by itself (Movement Direction). camStep runs after the body.
     const bool cine=cc!=rig::CC::Fixed;float panIn=0;
     {float rx=f.padRX,kk=f.cineKeys;
+     if(modern){   // Modern: no R3 modifier. Free Look / Target Lock: RS X is the camera (pan / framing) and never turns the drone; Fixed: RS X turns the body
+        if(cine){panIn=std::clamp(rx+kk,-1.f,1.f);if(fabsf(panIn)<.05f&&chase::mode==0)panIn=0;turn=float(f.keyYaw);}   // (the arrow keys still turn)
+        panUsed=false;
+     }else{
      if(cine){
         if(chase::mode)panIn=std::clamp(rx+kk,-1.f,1.f);
         else{float in=std::clamp((r3Held?rx:0.f)+kk,-1.f,1.f);panIn=fabsf(in)>.05f?in:0.f;
             static bool lat;if(r3Held)lat=true;else if(lat&&fabsf(rx)<.1f)lat=false;
             if(lat)turn-=rx;}}   // R3 + RS X pans; after R3 is released the stick must return to centre before it turns the drone
-     {static bool rsMoved;if(!r3Held)rsMoved=false;else if(fabsf(rx)>.05f)rsMoved=true;panUsed=rsMoved;}}   // (R3 + RS X: no viewpoint on release)
+     {static bool rsMoved;if(!r3Held)rsMoved=false;else if(fabsf(rx)>.05f)rsMoved=true;panUsed=rsMoved;}}}   // (R3 + RS X: no viewpoint on release)
     float lookYaw=camYaw(),lookPitch=pitch;   // the tracked world direction (Follow / Watch: from chase.h, set by chase::update below)
     // One camera step for the frame (after the body of the frame): the FPV camera, then the optional Action gimbal. base = the
     // preferred body heading (free flight: the body itself; Follow: its movement direction; Watch: the heading it started with).
@@ -240,8 +254,12 @@ static void controls(HDC dc,bool track){
         in.tiltRate=ap?tune::g("tilt_speed")*rig::DEG:1.25f;
         in.fxLim=atanf(.7f/std::max(lens[0],.1f));in.fyLim=atanf(.7f/std::max(lens[5],.1f));   // the framing stays inside the picture
         in.centre=!ap&&!mdActive;
-        const float tin=acro::active?0.f:f.tilt;
+        const float tin=acro::active?0.f:std::clamp(f.tilt+((modern&&!camKeys)?f.camTilt:0.f),-1.f,1.f);   // (Modern: D-pad up / down is a camera tilt nudge where it has no other job)
         rig::CamOut o;
+        if(f.recenter&&!acro::active){   // Modern R3: recentre the camera that is being steered / reset its framing
+            auto& C=toAct?act:cam;C.fx=C.fy=0;C.axFx=C.axFy=rig::Axis{};
+            if(cc!=rig::CC::TargetLock){rig::setPan(C.g,body.yaw,0.f);(toAct?act.pitch:pitch)=0.f;}
+            fx::note("camera recentred\n");}
         // FPV camera
         in.panIn=toAct?0.f:panIn;in.tiltIn=toAct?0.f:tin;cam.pitch=pitch;
         rig::cameraStep(cam,in,dt,o);
@@ -260,12 +278,40 @@ static void controls(HDC dc,bool track){
     // Manual Target Lock: the tracked rider (the one under the crosshair when it is switched on; the d-pad picks another; lost for more than
     // 4 s = no rider, the crosshair picks again). The tracker is the follower's look spring without the follower.
     auto manualTarget=[&]{
-        if(!manualTL||chase::mode!=0){if(tlHave||tlId>=0){tlId=-1;tlHave=false;tlLost=0;rig::resetTracker(trk);}return;}
         auto find=[&](int id)->const race::Rider*{for(int i=0;i<chase::frame.count;i++){auto& r=chase::frame.riders[i];if(r.id==id&&chase::valid(r))return &r;}return nullptr;};
+        auto reset=[&]{tlId=-1;tlHave=false;tlLost=0;rig::resetTracker(trk);};
+        auto order=[&]{std::vector<int> ord;for(int i=0;i<chase::frame.count;i++)if(chase::valid(chase::frame.riders[i]))ord.push_back(i);
+            std::sort(ord.begin(),ord.end(),[](int a,int b){return chase::raceDist(chase::frame.riders[a])>chase::raceDist(chase::frame.riders[b]);});return ord;};
+        if(chase::mode!=0){chase::preferId=-1;if(tlHave||tlId>=0)reset();return;}
+        if(modern){
+            // Selecting a rider (d-pad) is independent from Follow / Watch / Target Lock and never takes the drone over. Nothing selected: the rider
+            // under the crosshair, else the nearest one - never the leader.
+            const int dir=f.riderNext?1:f.riderPrev?-1:0;
+            if(dir){
+                auto ord=order();
+                if(!ord.empty()){int n=int(ord.size()),cur=-1;for(int k=0;k<n;k++)if(chase::frame.riders[ord[k]].id==tlId)cur=k;int to=-1;
+                    if(cur>=0)to=((cur+dir)%n+n)%n;
+                    else{for(int k=0;k<n;k++)if(chase::frame.riders[ord[k]].id==chase::aimId)to=k;
+                        if(to<0){float best=1e30f;for(int k=0;k<n;k++){auto q=chase::point(chase::frame.riders[ord[k]]);float dx=q.x-eye[0],dy=q.y-eye[1],dz=q.z-eye[2],d=dx*dx+dy*dy+dz*dz;if(d<best){best=d;to=k;}}}}
+                    tlId=chase::frame.riders[ord[to]].id;tlLost=0;cam.fx=cam.fy=act.fx=act.fy=0;fx::note("rider selected %d\n",tlId);}
+            }
+            if(f.cancelManual){   // B: let the target go and return to the manual camera control from before Target Lock
+                if(manualTL){const int back=std::clamp(ccBeforeTL,0,1);tune::set("cc_manual",float(back),false);tune::set("cinema",back>0?1.f:0.f,true);fx::note("target lock released\n");}
+                reset();cam.fx=cam.fy=act.fx=act.fy=0;}
+            if(tlId>=0&&!find(tlId)){if((tlLost+=dt)>4.f){fx::note("rider selection: gone\n");reset();}}else tlLost=0;
+            chase::preferId=find(tlId)?tlId:-1;
+            if(!manualTL){tlHave=false;return;}
+            if(tlId<0&&chase::aimId>=0&&find(chase::aimId)){tlId=chase::aimId;tlLost=0;rig::resetTracker(trk);cam.fx=cam.fy=act.fx=act.fy=0;fx::note("target lock: rider %d\n",tlId);}
+            if(tlId<0){tlHave=false;return;}
+            if(auto r=find(tlId)){auto q=chase::point(*r);
+                rig::trackerStep(trk,q.x-eye[0],q.y-eye[1],q.z-eye[2],std::max(.04f,tune::g("locksmooth")),dt);tlHave=true;}
+            return;
+        }
+        chase::preferId=-1;
+        if(!manualTL){if(tlHave||tlId>=0)reset();return;}
         const int dir=f.riderNext?1:f.riderPrev?-1:0;
         if(dir){
-            std::vector<int> ord;for(int i=0;i<chase::frame.count;i++)if(chase::valid(chase::frame.riders[i]))ord.push_back(i);
-            std::sort(ord.begin(),ord.end(),[](int a,int b){return chase::raceDist(chase::frame.riders[a])>chase::raceDist(chase::frame.riders[b]);});
+            auto ord=order();
             if(!ord.empty()){int cur=-1,n=int(ord.size());for(int k=0;k<n;k++)if(chase::frame.riders[ord[k]].id==tlId)cur=k;
                 const int to=cur<0?(dir>0?0:n-1):((cur+dir)%n+n)%n;tlId=chase::frame.riders[ord[to]].id;tlLost=0;cam.fx=cam.fy=act.fx=act.fy=0;
                 fx::note("target lock: rider %d\n",tlId);}
@@ -274,7 +320,7 @@ static void controls(HDC dc,bool track){
         if(tlId<0){tlHave=false;return;}
         if(auto r=find(tlId)){tlLost=0;auto q=chase::point(*r);
             rig::trackerStep(trk,q.x-eye[0],q.y-eye[1],q.z-eye[2],std::max(.04f,tune::g("locksmooth")),dt);tlHave=true;}
-        else if((tlLost+=dt)>4.f){tlId=-1;tlHave=false;tlLost=0;rig::resetTracker(trk);fx::note("target lock: rider gone\n");}   // (until then the camera stays where it was)
+        else if((tlLost+=dt)>4.f){reset();fx::note("target lock: rider gone\n");}   // (until then the camera stays where it was)
     };
 
     // Viewpoints: R3 steps through them (overview over the middle of the track, then
@@ -287,7 +333,7 @@ static void controls(HDC dc,bool track){
         else{if(!saved[i].set)return;memcpy(wpPos,saved[i].p,12);wpHead=saved[i].h;wpPitch=saved[i].pt;}
         wpOn=true;wpAt=i;if(chase::mode==2)chase::mode=1;   // keep watching the rider from there
         fx::note("viewpoint %d: fly to %.0f %.0f %.0f\n",i,wpPos[0],wpPos[1],wpPos[2]);};
-     if(inp.r3Tap(panUsed)&&!acro::active){int n=wpOn?wpAt:-1;for(int k=0;k<5;k++){n=(n+1)%5;if(n==0||saved[n].set)break;}go(n);}   // R3 tap (on release) = next viewpoint
+     if((modern?f.vpNext:inp.r3Tap(panUsed))&&!acro::active){int n=wpOn?wpAt:-1;for(int k=0;k<5;k++){n=(n+1)%5;if(n==0||saved[n].set)break;}go(n);}   // R3 tap (on release) = next viewpoint
      for(int i=0;i<5;i++){
         if(f.vp[i]){if(i>0&&f.ctrl){saved[i].set=true;memcpy(saved[i].p,eye,12);saved[i].h=camYaw();saved[i].pt=pitch;fx::note("viewpoint %d saved\n",i);}
                       else go(i);}}

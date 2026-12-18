@@ -27,10 +27,10 @@ int main(){
         auto r=cfg::migrate(d,true);CHECK(r.migrated&&r.from==0&&!r.fresh);
         auto after=kv(d);
         for(auto& e:before)CHECK(after[e.first]==e.second);                       // nothing changed or lost
-        CHECK(after["cfg_ver"]=="2");CHECK(after["cc_manual"]==(cin?"1":"0"));CHECK(after["cc_auto"]=="2");CHECK(after["body_heading"]=="0");
+        CHECK(after["cfg_ver"]=="3");CHECK(after["ctrl_scheme"]=="0"&&after["tl_track_manual"]=="1"&&after["tl_track_auto"]=="0"&&after["tl_move"]=="0"&&after["follow_style"]=="0");CHECK(after["cc_manual"]==(cin?"1":"0"));CHECK(after["cc_auto"]=="2");CHECK(after["body_heading"]=="0");
         CHECK(after["return_manual"]=="0"&&after["return_auto"]=="1"&&after["action_gimbal"]=="0"&&after["key_menu"]=="0");
         // repeat: a second migration (second start) changes nothing
-        std::string once=ser(d);auto r2=cfg::migrate(d,true);CHECK(!r2.migrated&&r2.from==2);CHECK(ser(d)==once);
+        std::string once=ser(d);auto r2=cfg::migrate(d,true);CHECK(!r2.migrated&&r2.from==3);CHECK(ser(d)==once);
         // and parsing the written text again gives the same document
         auto d2=cfg::parse(once);CHECK(ser(d2)==once);auto r3=cfg::migrate(d2,true);CHECK(!r3.migrated&&ser(d2)==once);}
     // --- values the file already has are never overwritten by the migration
@@ -39,15 +39,15 @@ int main(){
     // --- missing / empty / incomplete / invalid files
     {cfg::Doc d;auto r=cfg::migrate(d,false);CHECK(r.fresh&&!r.migrated&&d.lines.empty());}                // no file
     {auto d=cfg::parse("");auto r=cfg::migrate(d,true);CHECK(r.fresh&&!r.migrated);}                         // empty file
-    {auto d=cfg::parse("fmode=1\n");auto r=cfg::migrate(d,true);CHECK(r.migrated);auto m=kv(d);CHECK(m["fmode"]=="1"&&m["cfg_ver"]=="2"&&m["cc_manual"]=="0");}   // incomplete
+    {auto d=cfg::parse("fmode=1\n");auto r=cfg::migrate(d,true);CHECK(r.migrated);auto m=kv(d);CHECK(m["fmode"]=="1"&&m["cfg_ver"]=="3"&&m["cc_manual"]=="0");}   // incomplete
     {std::string junk;for(int i=0;i<3000;i++)junk+=char(i*7+13);auto d=cfg::parse(junk);auto r=cfg::migrate(d,true);
      CHECK(r.fresh||r.migrated);for(auto& l:d.lines)CHECK(l.key.size()<=63);}                                // binary garbage: no crash, no huge keys
     {auto d=cfg::parse("fmode=abc\nlayout=\nsound_vol=nan\nrate=inf\n=5\nnoequals\n# comment\n;x=1\r\ncfg_ver=zzz\nosd=1\r\n");
      auto m=kv(d);CHECK(m.count("osd")&&!m.count("noequals")&&!m.count("")&&!m.count("# comment"));
      float f;CHECK(!cfg::number(m["fmode"],f));CHECK(!cfg::number(m["layout"],f));CHECK(!cfg::number(m["sound_vol"],f));CHECK(!cfg::number(m["rate"],f));
      CHECK(cfg::version(d)==0);CHECK(cfg::number("1.5abc",f)&&f==1.5f);}                                       // (numeric prefix as with sscanf in 1.3.2)
-    {auto d=cfg::parse("cfg_ver=2\nfmode=1\n");auto before=ser(d);auto r=cfg::migrate(d,true);CHECK(!r.migrated&&ser(d)==before);}   // already v2
-    {auto d=cfg::parse("cfg_ver=5\nfmode=1\n");auto before=ser(d);auto r=cfg::migrate(d,true);CHECK(!r.migrated&&ser(d)==before);}   // newer format: untouched
+    {auto d=cfg::parse("cfg_ver=3\nfmode=1\n");auto before=ser(d);auto r=cfg::migrate(d,true);CHECK(!r.migrated&&ser(d)==before);}   // already v3
+    {auto d=cfg::parse("cfg_ver=5\nfmode=1\n");auto before=ser(d);auto r=cfg::migrate(d,true);CHECK(!r.migrated&&r.future&&ser(d)==before);}   // newer format: untouched, flagged so nothing is written back
     {auto d=cfg::parse("cfg_ver=-1\nfmode=1\n");CHECK(cfg::version(d)==0);}
     // --- unknown keys survive (downgrade / upgrade round trip), duplicates collapse
     {auto d=cfg::parse(v132(0,1,0)+"future_key=3\nfuture_key=4\nquick_menu_theme=dark\n");cfg::migrate(d,true);
@@ -72,9 +72,32 @@ int main(){
      CHECK(!cfg::backupOnce(f,".bak_1_3_2"));CHECK(readAll(f)==orig);fs::remove_all(dir);}
     // --- downgrade to 1.3.2 and upgrade again: 1.3.2 rewrites the file with its own keys only (no cfg_ver, no 1.4 keys, unknown keys gone)
     {auto d=cfg::parse(v132(1,2,1));cfg::migrate(d,true);cfg::set(d,"cc_manual","2");cfg::set(d,"return_speed","200");
-     std::string v2=ser(d);CHECK(cfg::version(cfg::parse(v2))==2);
+     std::string v2=ser(d);CHECK(cfg::version(cfg::parse(v2))==3);
      auto back=cfg::parse(v132(0,2,1));   // 1.3.2 saved the file again: cinema switched off meanwhile
-     auto r=cfg::migrate(back,true);CHECK(r.migrated);auto m=kv(back);CHECK(m["cc_manual"]=="0"&&m["return_speed"]=="60"&&m["cinema"]=="0"&&m["cfg_ver"]=="2");}
+     auto r=cfg::migrate(back,true);CHECK(r.migrated);auto m=kv(back);CHECK(m["cc_manual"]=="0"&&m["return_speed"]=="60"&&m["cinema"]=="0"&&m["cfg_ver"]=="3");}
+    // --- alpha.5: a file of alpha.2 to alpha.4 (cfg_ver 2) gets the new keys with the defaults, everything else stays; explicit choices are never reset
+    {std::string a4=v132(1,2,1)+"cfg_ver=2\ncc_manual=2\nreturn_manual=2\nreturn_speed=120\nhz_stab=70\nunknown_future=9\n";
+     auto d=cfg::parse(a4);auto before=kv(d);auto r=cfg::migrate(d,true);CHECK(r.migrated&&r.from==2&&!r.future);auto m=kv(d);
+     for(auto& e:before)if(e.first!="cfg_ver")CHECK(m[e.first]==e.second);                                  // nothing changed
+     CHECK(m["cfg_ver"]=="3"&&m["ctrl_scheme"]=="0"&&m["tl_track_manual"]=="1"&&m["follow_style"]=="0"&&m["unknown_future"]=="9");
+     std::string once=ser(d);auto r2=cfg::migrate(d,true);CHECK(!r2.migrated&&ser(d)==once);}                // idempotent
+    {auto d=cfg::parse("cfg_ver=2\nfmode=1\nctrl_scheme=1\ntl_track_manual=0\nfollow_style=1\n");cfg::migrate(d,true);auto m=kv(d);
+     CHECK(m["ctrl_scheme"]=="1"&&m["tl_track_manual"]=="0"&&m["follow_style"]=="1"&&m["tl_move"]=="0");}  // the explicit scheme (Classic) survives the migration
+    {auto d=cfg::parse("cfg_ver=3\nctrl_scheme=1\n");auto before=ser(d);cfg::migrate(d,true);CHECK(ser(d)==before);}   // a v3 file is never touched again
+    {auto d=cfg::parse(v132(0,1,0));cfg::set(d,"ctrl_scheme","1");cfg::migrate(d,true);CHECK(kv(d)["ctrl_scheme"]=="1");}   // (a hand-set scheme in an old file)
+    // --- reading the file: every outcome on its own, nothing is read as "empty" by mistake
+    {fs::path dir=fs::temp_directory_path()/"cfgtest3";fs::remove_all(dir);fs::create_directories(dir);std::string t;
+     CHECK(cfg::readFile(dir/"none.ini",t)==cfg::ReadStatus::Missing);
+     writeAll(dir/"ok.ini",v132(1,1,1));CHECK(cfg::readFile(dir/"ok.ini",t)==cfg::ReadStatus::Ok&&t==v132(1,1,1));
+     writeAll(dir/"empty.ini","");CHECK(cfg::readFile(dir/"empty.ini",t)==cfg::ReadStatus::Ok&&t.empty());   // an empty file is readable (and then "fresh", see migrate)
+     fs::create_directories(dir/"folder.ini");CHECK(cfg::readFile(dir/"folder.ini",t)==cfg::ReadStatus::OpenFailed);   // a folder in the way
+     writeAll(dir/"big.ini",std::string(5000,'x'));CHECK(cfg::readFile(dir/"big.ini",t,4096)==cfg::ReadStatus::TooLarge&&t.empty());
+     CHECK(cfg::readFile(dir/"big.ini",t,8192)==cfg::ReadStatus::Ok&&t.size()==5000);
+     fs::remove_all(dir);}
+    // --- a file that cannot be backed up is never rewritten (tune.h checks backupOnce first): the alpha.4 backup keeps the first copy
+    {fs::path dir=fs::temp_directory_path()/"cfgtest4";fs::remove_all(dir);fs::create_directories(dir);auto f=dir/"fpvdrone_settings8.ini";
+     writeAll(f,"cfg_ver=2\nfmode=2\n");std::string orig=readAll(f);CHECK(cfg::backupOnce(f,".bak_alpha4"));writeAll(f,"cfg_ver=3\nfmode=3\n");
+     CHECK(cfg::backupOnce(f,".bak_alpha4")&&readAll(dir/"fpvdrone_settings8.ini.bak_alpha4")==orig);fs::remove_all(dir);}
     // --- state model: every combination derives, and the table of concept 3.2 holds
     {int n=0,invalid=0;
      for(int cm=0;cm<3;cm++)for(int landing=0;landing<2;landing++)for(int fl=0;fl<2;fl++)for(int ac=0;ac<2;ac++)for(int fm=0;fm<5;fm++)for(int view=0;view<4;view++)for(int cin=0;cin<2;cin++)for(int lay=0;lay<2;lay++){

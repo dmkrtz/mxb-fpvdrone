@@ -14,6 +14,38 @@ Settings (flight mode, pilot level, follower tuning, drone design, sound) are in
 
 ## Controls
 
+Two control schemes (F8 > Free flight > Control scheme; independent of the Game / Mode 2 stick layout). **Modern** is the default, **Classic** is the 1.3.2 / alpha.4 set below. Changing it cancels what is held; buttons must be let go first.
+
+### Modern (default)
+
+| Pad | Keyboard | Action |
+|---|---|---|
+| Start / F6 | F6 | Exit / drone on-off (Esc also exits) |
+| LS / RS | W A S D / arrows | Move / look (Fixed: RS X turns, Free Look: RS X pans the camera, Target Lock: RS = framing) |
+| LT / RT | Q / E | Down / up |
+| LB / RB | PgDn / PgUp | Zoom out / in (manual Acro: after 120 ms; the second shoulder at once = emergency **Hover**, letting go of the pair does nothing) |
+| L3 | Shift | Boost |
+| R3 | | Recenter / reset the camera framing (no viewpoint flight) |
+| A | L | Manual: start Follow. Follow: release. Watch: Follow |
+| Y | F | Manual: start Watch. Follow: Watch. Watch: release |
+| B | Backspace | Manual Target Lock: release the target (back to the previous camera control). Follow / Watch: release |
+| X | G | Camera control: Fixed -> Free Look -> Target Lock |
+| D-pad ← → | , . | Select previous / next rider (starts nothing, never takes the drone over, never falls back to the leader) |
+| D-pad ↑ ↓ | Home / End | Camera tilt (Action cam: its own tilt, Top Down: height) |
+| Select tap | V | View: FPV -> Action -> Third person -> Top Down |
+| Select + A | T | Land Here |
+| Select + X / B | C / R | Follower centerline / reset offset |
+| Select + Y | 0 | Next viewpoint (keys 1-4 / Ctrl+1-4: fly to / save) |
+| Select + ← → | Z / X | Flight mode - / + |
+| Select + ↑ / ↓ | H / M | OSD / sound |
+| Select + RB | N | Action camera gimbal on / off |
+| Select hold (0.6 s) | | reserved for the Quick Menu (alpha.6, does nothing yet) |
+| | Ctrl+D | Debug line in the HUD and `flw` lines in the log |
+
+The Select combinations are the accessible alternatives until the Quick Menu of alpha.6.
+
+### Classic
+
 | Pad | Keyboard | Action |
 |---|---|---|
 | F6 / Options | F6 | Drone on/off (Options exits) (Esc also exits); also hides the MXB-UI interface / replay overlay |

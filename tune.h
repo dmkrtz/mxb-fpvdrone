@@ -52,6 +52,11 @@ static P ps[]={
  {"range","Range beyond the track (signal lost)","acro",150,30,800,10,"%.0f m",{150,150,150},true},
  {"landh","Landing height (fine tune)","acro",0,-10,15,1,"%+.0f cm",{0,0,0},true},
  // 1.4 (cfg_ver 2): stored now, used by later milestones (no effect yet). cc_manual mirrors "cinema" (1.3.2 stays the live switch).
+ {"ctrl_scheme","Control scheme","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // alpha.5: 0 Modern (default), 1 Classic
+ {"tl_track_manual","Target Lock tracking, manual flight","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // 1 Horizontal Only (default), 0 Full Tracking
+ {"tl_track_auto","Target Lock tracking, Follow / Watch","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // 0 Full Tracking (default), 1 Horizontal Only
+ {"tl_move","Movement, manual Target Lock","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // 0 Subject Relative (Modern default), 1 alpha.4 reference
+ {"follow_style","Follow style","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // 0 Consistent (default), 1 Dynamic
  {"cc_manual","Camera control, manual flight","hidden",0,0,2,1,"%.0f",{0,0,0},true},
  {"cc_auto","Camera control, Watch / Follow","hidden",2,0,2,1,"%.0f",{2,2,2},true},
  {"body_heading","Body heading","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // 0 Movement Direction, 1 Heading Lock (alpha.3: in use, choice on the Free page)
@@ -170,12 +175,17 @@ static bool knownKey(const char* k){
 }
 static void load(const fs::path& root){
     file=root/L"fpvdrone_settings8.ini";apply(1);extraLines.clear();cfgWriteBlocked=false;
-    std::string text;bool existed=false;
-    if(auto f=_wfopen(file.c_str(),L"rb")){existed=true;char b[1024];size_t n;while(text.size()<(1u<<20)&&(n=fread(b,1,sizeof b,f))>0)text.append(b,n);fclose(f);}
+    std::string text;
+    // The file is only ever written over when it was read completely: a missing file is a new user; a file that exists but cannot be opened /
+    // read completely, is too large, or comes from a NEWER plugin is left exactly as it is (defaults for this session, no save).
+    const auto rs=cfg::readFile(file,text);bool existed=rs!=cfg::ReadStatus::Missing;
+    if(rs!=cfg::ReadStatus::Ok&&rs!=cfg::ReadStatus::Missing){cfgWriteBlocked=true;
+        fx::note("settings: %ls exists but could not be read (%s) - defaults for this session, the file is NOT touched\n",file.c_str(),rs==cfg::ReadStatus::TooLarge?"too large":rs==cfg::ReadStatus::ReadFailed?"read error":"cannot open");}
     auto doc=cfg::parse(text);
     auto mig=cfg::migrate(doc,existed);
-    if(mig.migrated){   // a file of 1.3.x (no cfg_ver): copy it once before the first write of the new format, then bring it up to date
-        bool ok=cfg::backupOnce(file,".bak_1_3_2");
+    if(mig.future){cfgWriteBlocked=true;fx::note("settings: %ls has format %d, newer than %d - read only, not rewritten\n",file.c_str(),mig.from,cfg::VERSION);}
+    if(mig.migrated){   // a file of an older format: copy it once before the first write of the new format (1.3.x: .bak_1_3_2, alpha.2-4: .bak_alpha4), then bring it up to date
+        bool ok=cfg::backupOnce(file,mig.from<2?".bak_1_3_2":".bak_alpha4");
         fx::note("settings: migrating %ls from format %d to %d (backup %s)\n",file.c_str(),mig.from,cfg::VERSION,ok?"ok":"FAILED, file left as it is");
         if(!ok)cfgWriteBlocked=true;}
     for(auto& ln:doc.lines){
@@ -384,6 +394,10 @@ static std::string json(){
             snprintf(b,512,"%s{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
                 first?"":",",p.id,p.label,p.v,p.mn,p.mx,p.st,t,mod?"true":"false");s+=b;first=false;}
         if(!strcmp(pg[i][0],"free")){   // Cinema drone mode (not in acro): a toggle + a note; the pan angle itself is read only (shown on the OSD)
+            {   // alpha.5a: Modern or Classic controls (independent of the flight layout); a note lists the temporary Select chords until the Quick Menu (alpha.6)
+             s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"ctrl_scheme\",\"label\":\"Control scheme\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("ctrl_scheme")+.5f))+",\"options\":[\"Modern\",\"Classic\"]},";
+             s+="{\"type\":\"note\",\"text\":\"Modern: A Follow, Y Watch, X camera control, B cancel / release, R3 recentre camera, LB / RB zoom out / in (in acro: 0.12 s delay, both = hover), D-pad left / right rider, up / down camera tilt. Select tap = view; while Select is held: A land here, X centerline, B reset offset, Y next viewpoint, D-pad left / right flight mode, up = OSD, down = sound, RB = Action gimbal. Classic: the controls of 1.3.2 / alpha 4 (R3 combinations, LB / RB flight mode, Select hold = land). Keyboard: N = Action gimbal, Backspace = cancel.\"},";
+             first=false;}
             s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"cc_manual\",\"label\":\"Camera control, free flight (G / R3 + Y)\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("cc_manual")))+",\"options\":[\"Fixed\",\"Free Look\",\"Target Lock\"]},";
             s+=std::string("{\"type\":\"note\",\"text\":\"")+("Fixed: the camera is fixed to the drone, the right stick turns the drone and tilts the camera. Free Look: the FPV camera pans on its gimbal (hold R3 and move the right stick left / right, or J / K) while the drone flies straight on. Target Lock: the camera follows the rider under your crosshair by itself; the right stick (with R3) only shifts the framing; D-pad left / right picks another rider. Not in the acro modes. All settings (limits, return behaviour, horizon) are on the page Camera control.")+"\"}";
             s+=",{\"type\":\"choice\",\"id\":\"body_heading\",\"label\":\"Body heading (Free Look / Target Lock)\",\"value\":"+std::to_string(int(g("body_heading")))+",\"options\":[\"Movement direction\",\"Heading lock\"]},";

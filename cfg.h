@@ -11,7 +11,7 @@
 #include <filesystem>
 #include <system_error>
 namespace cfg {
-static constexpr int VERSION=2;            // 1 (no cfg_ver) = plugin 1.3.x and older
+static constexpr int VERSION=3;            // 1 (no cfg_ver) = plugin 1.3.x and older, 2 = alpha.2 to alpha.4, 3 = alpha.5
 struct Line{std::string key,val,raw;};
 struct Doc{std::vector<Line> lines;};
 // Every line "key=value"; blank lines, comments and lines without '=' are ignored, the rest is kept in file order
@@ -44,17 +44,26 @@ static const Def NEW_KEYS[]={{"body_heading","0"},{"cc_auto","2"},{"return_manua
 // Horizon stabilization (alpha.4): the suggested percentages are for a NEW profile only. A settings file that exists but has no such key
 // (every file written before alpha.4, also the inactive `horizon_lock=1` of alpha.2 / alpha.3) keeps the look it had: 0 %.
 inline float horizonDefault(bool fileExisted,bool hasKey,float freshDefault){return(fileExisted&&!hasKey)?0.f:freshDefault;}
-struct Result{int from=0;bool migrated=false;bool fresh=false;};
+// alpha.5 (cfg_ver 3): control scheme, manual Target Lock options, Follow style. Added only where missing: an explicit choice of the player stays.
+//   ctrl_scheme 0 Modern (default) / 1 Classic; tl_track_manual 1 = Horizontal Only (default for manual Target Lock) / 0 Full Tracking;
+//   tl_track_auto 0 = Full Tracking (Follow / Watch default) / 1 Horizontal Only; tl_move 0 Subject Relative / 1 alpha.4 reference;
+//   follow_style 0 Consistent / 1 Dynamic.
+static const Def NEW_KEYS_3[]={{"ctrl_scheme","0"},{"tl_track_manual","1"},{"tl_track_auto","0"},{"tl_move","0"},{"follow_style","0"}};
+struct Result{int from=0;bool migrated=false;bool fresh=false;bool future=false;};
 // Brings a parsed settings file to VERSION. Repeatable: a file that is already at VERSION is not touched. Only adds keys that are
 // missing (a value the file has stays); cc_manual is derived from the 1.3.2 cinema switch (on = Free Look, off = Fixed). `fresh`: the
 // file did not exist / had no lines, nothing to migrate.
 inline Result migrate(Doc& d,bool existed){
     Result r;r.from=version(d);
     if(!existed||d.lines.empty()){r.fresh=true;return r;}
+    if(r.from>VERSION){r.future=true;return r;}   // written by a NEWER plugin: read what we know, never write it back in an older format
     if(r.from>=VERSION)return r;
-    float cin=0;if(auto l=find(d,"cinema"))number(l->val,cin);
-    if(!find(d,"cc_manual"))set(d,"cc_manual",cin>.5f?"1":"0");
-    for(auto& k:NEW_KEYS)if(!find(d,k.key))set(d,k.key,k.val);
+    if(r.from<2){
+        float cin=0;if(auto l=find(d,"cinema"))number(l->val,cin);
+        if(!find(d,"cc_manual"))set(d,"cc_manual",cin>.5f?"1":"0");
+        for(auto& k:NEW_KEYS)if(!find(d,k.key))set(d,k.key,k.val);
+    }
+    for(auto& k:NEW_KEYS_3)if(!find(d,k.key))set(d,k.key,k.val);
     set(d,"cfg_ver",std::to_string(VERSION));
     r.migrated=true;return r;
 }
@@ -65,6 +74,27 @@ template<class Known>inline std::vector<std::string> unknown(const Doc& d,Known 
     for(auto& l:d.lines){if(known(l.key.c_str())||l.key=="cfg_ver")continue;
         bool dup=false;for(auto& k:keep)if(k.key==l.key){k=l;dup=true;break;}if(!dup&&keep.size()<200&&l.raw.size()<=120)keep.push_back(l);}
     std::vector<std::string> out;for(auto& k:keep)out.push_back(k.raw);return out;}
+// Reading the file: the five outcomes are different (a missing file is a new user; the others must never lead to a rewrite with defaults).
+enum class ReadStatus{Ok,Missing,OpenFailed,ReadFailed,TooLarge};
+inline ReadStatus readFile(const std::filesystem::path& p,std::string& out,size_t cap=(1u<<20)){
+    out.clear();std::error_code ec;
+    bool ex=std::filesystem::exists(p,ec);if(ec)return ReadStatus::OpenFailed;
+    if(!ex)return ReadStatus::Missing;
+    if(!std::filesystem::is_regular_file(p,ec)||ec)return ReadStatus::OpenFailed;
+    auto size=std::filesystem::file_size(p,ec);if(ec)return ReadStatus::OpenFailed;
+    if(size>cap)return ReadStatus::TooLarge;
+    FILE* f=
+#ifdef _WIN32
+        _wfopen(p.c_str(),L"rb")
+#else
+        fopen(p.c_str(),"rb")
+#endif
+        ;if(!f)return ReadStatus::OpenFailed;
+    char b[4096];size_t n;while((n=fread(b,1,sizeof b,f))>0)out.append(b,n);
+    bool bad=ferror(f)!=0;fclose(f);
+    if(bad||out.size()!=size_t(size)){out.clear();return ReadStatus::ReadFailed;}   // (a partial read is no file)
+    return ReadStatus::Ok;
+}
 // Copy of the file before the first write of a new format: never overwrites an existing backup. Returns true when a backup exists afterwards.
 inline bool backupOnce(const std::filesystem::path& src,const char* suffix){
     std::error_code ec;auto dst=src;dst+=suffix;
