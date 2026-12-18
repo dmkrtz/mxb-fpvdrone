@@ -54,7 +54,7 @@ static P ps[]={
  // 1.4 (cfg_ver 2): stored now, used by later milestones (no effect yet). cc_manual mirrors "cinema" (1.3.2 stays the live switch).
  {"cc_manual","Camera control, manual flight","hidden",0,0,2,1,"%.0f",{0,0,0},true},
  {"cc_auto","Camera control, Watch / Follow","hidden",2,0,2,1,"%.0f",{2,2,2},true},
- {"body_heading","Body heading","hidden",0,0,1,1,"%.0f",{0,0,0},true},
+ {"body_heading","Body heading","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // 0 Movement Direction, 1 Heading Lock (alpha.3: in use, choice on the Free page)
  {"return_manual","Return behavior, manual","hidden",0,0,2,1,"%.0f",{0,0,0},true},
  {"return_auto","Return behavior, autopilot","hidden",1,0,2,1,"%.0f",{1,1,1},true},
  {"return_delay","Return delay","hidden",1,0,5,.1f,"%.1f s",{1,1,1},true},
@@ -369,6 +369,8 @@ static std::string json(){
         if(!strcmp(pg[i][0],"free")){   // Cinema drone mode (not in acro): a toggle + a note; the pan angle itself is read only (shown on the OSD)
             s+=std::string(first?"":",")+"{\"type\":\"toggle\",\"id\":\"cinema\",\"label\":\"Cinema drone mode (G / R3 + Y)\",\"value\":"+std::string(g("cinema")>.5f?"true":"false")+"},";
             s+=std::string("{\"type\":\"note\",\"text\":\"")+("Cinema: the FPV camera pans up to 45 deg off the flight direction while the drone flies straight on. Free flight: hold R3 and move the right stick left / right (or J / K). Follow / watch / locked on: right stick left / right (or J / K). Not in the acro modes. The action camera stays locked. The pan angle is shown on the OSD.")+"\"}";
+            s+=",{\"type\":\"choice\",\"id\":\"body_heading\",\"label\":\"Body heading (cinema, free flight)\",\"value\":"+std::to_string(int(g("body_heading")))+",\"options\":[\"Movement direction\",\"Heading lock\"]},";
+            s+=std::string("{\"type\":\"note\",\"text\":\"")+("Movement direction: the drone turns its body towards where it flies, the camera keeps looking where you pointed it, and the left stick moves relative to the camera direction it had when you pushed the stick. Heading lock: the body only turns when you turn it (as before). Without cinema mode the body always points where you steer.")+"\"}";
             first=false;}
         s+=shareItems(pg[i][0],!first);
         s+="]}";

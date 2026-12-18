@@ -31,11 +31,11 @@ static const wchar_t* RELAY_HOST=L"fpv.mxb-mods.com";
 // ---- shared between the game thread and the network threads (all under mx) ----
 struct Want{bool on=false;std::string rider,server,track,trackId,guid,addr;int num=-1,lanPort=0;bool ready=false;std::string modelText;unsigned modelVer=0;
     std::string key()const{return server+"|"+track+"|"+std::to_string(num)+"|"+guid+"|"+addr;}};
-struct Sample{float p[6];ULONGLONG t;};
+struct Sample{float p[6];ULONGLONG t;float cam[2];bool hasCam;};   // cam: FPV part pan / tilt (deg) when the sender has it (O14)
 struct Peer{std::string name,model;Sample s[8];int n=0;ULONGLONG seen=0;};
 static std::mutex mx;
 static Want want;                       // game thread -> network
-static bool poseFresh=false;static float pose[6];static unsigned char poseFlags=0;   // game thread -> sender
+static bool poseFresh=false;static float pose[6],poseCam[2];static unsigned char poseFlags=0;   // game thread -> sender
 static std::map<int,Peer> peers;        // network -> game thread
 static std::map<std::string,std::shared_ptr<rtmodel::Model>> models;   // id -> checked model (cache)
 static std::string status="Off.";       // network -> page
@@ -162,6 +162,7 @@ static void onBinary(const unsigned char* b,DWORD n){
     if(n!=30||b[0]!=1)return;
     int id=b[1]|(b[2]<<8);Sample s;memcpy(s.p,b+3,24);s.t=GetTickCount64();
     for(float f:s.p)if(!std::isfinite(f)||std::fabs(f)>1e6f)return;
+    s.hasCam=rig::unpackCam(b+27,b[29],s.cam[0],s.cam[1]);   // bytes 25-26 of the pose + its flags (forwarded at 27 / 29)
     std::lock_guard<std::mutex> g(mx);auto it=peers.find(id);if(it==peers.end())return;
     auto& q=it->second;if(q.n==8){memmove(q.s,q.s+1,7*sizeof(Sample));q.n=7;}q.s[q.n++]=s;q.seen=s.t;
 }
@@ -173,8 +174,8 @@ static DWORD WINAPI sendLoop(LPVOID){
         Sleep(10);if(quit||sendQuit)break;
         auto now=GetTickCount64();
         if(now>=nextPose){nextPose=now+50;
-            float p[6];bool fresh;unsigned char fl;{std::lock_guard<std::mutex> g(mx);fresh=poseFresh;poseFresh=false;memcpy(p,pose,sizeof p);fl=poseFlags;}
-            if(fresh){unsigned char b[28]={1};memcpy(b+1,p,24);short f=-1;memcpy(b+25,&f,2);b[27]=fl;if(wsSend(b,28,false))lastSent=now;}
+            float p[6],pc[2];bool fresh;unsigned char fl;{std::lock_guard<std::mutex> g(mx);fresh=poseFresh;poseFresh=false;memcpy(p,pose,sizeof p);memcpy(pc,poseCam,sizeof pc);fl=poseFlags;}
+            if(fresh){unsigned char b[28]={1};memcpy(b+1,p,24);rig::packCam(pc[0],pc[1],b+25);b[27]=fl|rig::FLAG_CAM;if(wsSend(b,28,false))lastSent=now;}
             else if(now-lastSent>5000){if(wsText("{\"t\":\"ping\"}"))lastSent=now;}}   // keep-alive while the own drone is parked
         // token: a new one 2 minutes before it runs out
         Want w;std::string tok;long long exp;{std::lock_guard<std::mutex> g(mx);w=want;tok=token;exp=tokenExp;}
@@ -322,7 +323,7 @@ static void tick(){
         want.addr=srvAddr;want.lanPort=srvLan;
         if(want.modelVer!=modelVer){want.modelVer=modelVer;want.modelText=rtmodel::active?rtmodel::curText:std::string();}}
     // own pose: only while the drone flies
-    if(on&&drone::enabled){memcpy(pose,drone::drawn,sizeof pose);poseFlags=(acro::active&&acro::armed)?1:0;poseFresh=true;}
+    if(on&&drone::enabled){memcpy(pose,drone::drawn,sizeof pose);memcpy(poseCam,drone::drawnCam,sizeof poseCam);poseFlags=(acro::active&&acro::armed)?rig::FLAG_ARMED:0;poseFresh=true;}
     tune::onlineMsg=status;
 }
 // The game drew its 3D view this frame (camera hook main pass): set by the core before drone::frame clears it.
@@ -333,7 +334,7 @@ static bool wantsOverlay(){if(!running||!sceneSeen||H->abi<8)return false;std::l
 // Always, also while riding or spectating without the drone: then from the game's own camera.
 static void draw(){
     if(!running)return;
-    struct D{float p[6];std::shared_ptr<rtmodel::Model> m;bool custom;};
+    struct D{float p[6];std::shared_ptr<rtmodel::Model> m;bool custom;float cam[2];bool hasCam;};
     std::vector<D> list;auto now=GetTickCount64();auto at=now-100;
     {std::lock_guard<std::mutex> g(mx);
      for(auto& kv:peers){auto& q=kv.second;if(!q.n||now-q.seen>3000)continue;
@@ -342,6 +343,7 @@ static void draw(){
         if(i>0&&q.s[i].t>at){auto& a=q.s[i-1];auto& b=q.s[i];float k=b.t>a.t?float(at-a.t)/float(b.t-a.t):1.f;k=std::clamp(k,0.f,1.f);
             for(int j=0;j<6;j++){float x=a.p[j],y=b.p[j];if(j>=3){float dd=y-x;while(dd>3.14159265f)dd-=6.2831853f;while(dd<-3.14159265f)dd+=6.2831853f;y=x+dd;}d.p[j]=x+(y-x)*k;}}
         else memcpy(d.p,q.s[q.n-1].p,sizeof d.p);
+        {auto& l=q.s[q.n-1];d.hasCam=l.hasCam;memcpy(d.cam,l.cam,sizeof d.cam);}   // (whole degrees, 20 a second: no interpolation)
         if(!q.model.empty()){auto it=models.find(q.model);if(it!=models.end()&&it->second){d.m=it->second;d.custom=true;}}
         list.push_back(d);}}
     if(list.empty())return;
@@ -355,7 +357,7 @@ static void draw(){
         for(int r=0;r<3;r++)for(int c=0;c<3;c++)view[r*4+c]=W[r*4+c];
         for(int j=0;j<3;j++)for(int i=0;i<3;i++)view[12+j]-=view[i*4+j]*eye[i];
         for(int c=0;c<4;c++)view[c*4+2]=-view[c*4+2];}
-    for(auto& d:list)try{model::drawRemote(d.p,d.custom?d.m.get():nullptr,view,eye);}catch(...){}
+    for(auto& d:list)try{model::drawRemote(d.p,d.custom?d.m.get():nullptr,view,eye,d.hasCam?d.cam:nullptr);}catch(...){}
 }
 static int peerCount(){std::lock_guard<std::mutex> g(mx);return int(peers.size());}
 }

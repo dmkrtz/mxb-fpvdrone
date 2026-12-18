@@ -7,6 +7,7 @@
 #include "fovmem.h"
 #include "replaycam.h"
 #include "state.h"
+#include "rig.h"
 // Free flight, lock and follower. The game renders the main pass from the drone
 // through camhook; this file only moves the drone and builds its camera matrix.
 namespace drone {
@@ -23,8 +24,16 @@ static float fovK=1;static float fovView[4]={1,1,1,1};   // every view keeps its
 static void nextView(){fovView[view]=fovK;view=(view+1)&3;fovK=fovView[view];thirdPerson=view==1||view==3;fx::note("view: %ls\n",viewName(view));}
 static int wpAt;static float wpPos[3],wpHead,wpPitch;
 struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
-static float drawn[6],bodyTilt,camEye[3],drawnBody[9];static bool drawnAcro;   // drawn: drone pose of the image on screen (model.h)
-static float eye[3],heading,pitch,bank,velocity[3],accel[3],camera[16];
+static float drawn[6],drawnCam[2],bodyTilt,camEye[3],drawnBody[9];static bool drawnAcro;   // drawn: drone pose of the image on screen (model.h); drawnCam: FPV part pan / tilt relative to the body (deg)
+static float eye[3],pitch,bank,velocity[3],accel[3],camera[16];
+// 1.4 alpha.3 (rig.h): the old `heading` is split. ref = the direction the stick moves the drone in, body = where the quad
+// points (model, shadow, sound, relay, 3rd / Action / Top Down), gim = the FPV camera relative to the body. pitch is the look
+// pitch of the camera (Stabilized), unchanged.
+static rig::Ref ref;static rig::Body body;static rig::Gimbal gim;
+static float turnIdle=1e9f;   // seconds since the last explicit turn (Movement Direction rests HOLD_AFTER after it)
+static bool mdActive;         // Movement Direction steers the body this frame (Stabilized, manual, Free Look)
+static float camYaw(){return acro::active?body.yaw:rig::wrap(body.yaw+gim.pan);}   // world yaw of the FPV camera
+static void resetRig(float yaw){rig::resetRef(ref,yaw);rig::resetBody(body,yaw);rig::resetGimbal(gim,yaw);turnIdle=1e9f;mdActive=false;}
 static float agl=-1;static bool aglEst;
 // Video link: full inside the track area, fading over "range" metres outside it;
 // at zero the picture breaks up (osd.h draws the static) and the drone mode ends.
@@ -55,7 +64,7 @@ static void tapSpace(){sendSpace(false);spaceUp=GetTickCount64()+100;}
 static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true);spaceUp=0;}}
 static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 static void toggle(bool on){
-    tune::set("pan",0.f,false);
+    tune::set("pan",0.f,false);gim.pan=0;gim.panWorld=body.yaw;
     if(on&&tune::infoSeen<131)infoPending=true;   // shown (8 s) and marked as seen when the HUD really draws it
     // Replay / spectate overlay: the game toggles it with Space. Until the loader's
     // UI hiding catches the overlay, press Space for it (as before).
@@ -90,7 +99,7 @@ static void shutdown(){
 // Along the camera on screen (view, pan, tilt and camera origin included). Third person: from the chase camera through the
 // middle of the picture (the drone's own camera mostly looks up there - no ground).
 static bool aimGround(float* p){
-    float d[3]={sinf(heading)*cosf(pitch),sinf(pitch),cosf(heading)*cosf(pitch)},o[3]={eye[0],eye[1],eye[2]};
+    const float hy=camYaw();float d[3]={sinf(hy)*cosf(pitch),sinf(pitch),cosf(hy)*cosf(pitch)},o[3]={eye[0],eye[1],eye[2]};
     {float z[3]={camera[2],camera[6],camera[10]},l=sqrtf(z[0]*z[0]+z[1]*z[1]+z[2]*z[2]);   // the camera that is on screen (any view, with pan / tilt / its own origin)
         if(l>.5f)for(int i=0;i<3;i++){d[i]=z[i]/l;o[i]=camEye[i];}}
     auto below=[&](float t,float* q){for(int i=0;i<3;i++)q[i]=o[i]+d[i]*t;float fl=ground::floorAt(q[0],q[2])-.3f;return fl>-1e8f&&q[1]<=fl;};   // (floorAt is the drone's floor, 0.3 m up)
@@ -107,7 +116,7 @@ static void landHere(){
     float p[3];if(!aimGround(p)){fx::note("land: no ground in view\n");return;}
     landDoneT=0;memcpy(landPos,p,12);fx::note("land here: %.0f %.0f %.0f (%.0f m)\n",p[0],p[1],p[2],sqrtf((p[0]-eye[0])*(p[0]-eye[0])+(p[2]-eye[2])*(p[2]-eye[2])));
     if(acro::active){landing=true;landPh=0;return;}
-    wpPos[0]=p[0];wpPos[1]=p[1]+.65f;wpPos[2]=p[2];wpHead=heading;wpPitch=-.12f;wpOn=true;wpAt=0;freeLand=true;
+    wpPos[0]=p[0];wpPos[1]=p[1]+.65f;wpPos[2]=p[2];wpHead=camYaw();wpPitch=-.12f;wpOn=true;wpAt=0;freeLand=true;
 }
 static void syncState(){
     state::Legacy l;l.chaseMode=chase::mode;l.landing=landing;l.freeLand=freeLand;l.acroActive=acro::active;l.fmode=tune::fmode;l.view=view;l.layout=tune::layout;l.cinema=tune::g("cinema")>.5f;
@@ -187,21 +196,21 @@ static void controls(HDC dc,bool track){
     // drone flies straight on (never in acro: a racing drone's camera is fixed). Free flight: R3 held + right
     // stick X (rate, stays where it is; J / K on the keyboard); follow / watch / locked on: right stick X
     // (springs back; J / K). The pan is kept when the view changes; only the FPV view shows it.
-    {bool cine=tune::g("cinema")>.5f&&!acro::active;
-     static float panV;
-     if(f.cinemaKey){bool on=tune::g("cinema")<=.5f;tune::set("cinema",on?1.f:0.f,true);fx::note("cinema drone mode %s (G)\n",on?"on":"off");}
+    // 1.4 alpha.3: the pan is the FPV gimbal relative to the body (rig::Gimbal). Free flight holds the camera's world direction
+    // (Free Look), so the picture does not turn when the body turns by itself (Movement Direction). gimbalStep runs after the body.
+    const bool cine=tune::g("cinema")>.5f&&!acro::active;float panIn=0;
+    {if(f.cinemaKey){bool on=tune::g("cinema")<=.5f;tune::set("cinema",on?1.f:0.f,true);fx::note("cinema drone mode %s (G)\n",on?"on":"off");}
      float rx=f.padRX,kk=f.cineKeys;
-     const float lim=45.f;
      if(cine){
-        if(chase::mode){float in=std::clamp(rx+kk,-1.f,1.f);panV+=(in*lim-panV)*(1-expf(-8.f*dt));}
-        else{float in=std::clamp((r3Held?rx:0.f)+kk,-1.f,1.f);
-            if(fabsf(in)>.05f)panV+=in*90.f*dt;else if(fabsf(panV)<2.f)panV=0;   // magnetic centre
+        if(chase::mode)panIn=std::clamp(rx+kk,-1.f,1.f);
+        else{float in=std::clamp((r3Held?rx:0.f)+kk,-1.f,1.f);panIn=fabsf(in)>.05f?in:0.f;
             static bool lat;if(r3Held)lat=true;else if(lat&&fabsf(rx)<.1f)lat=false;
-            if(lat)turn-=rx;}   // R3 + RS X pans; after R3 is released the stick must return to centre before it turns the drone
-        panV=std::clamp(panV,-lim,lim);}
-     else{panV+=(0-panV)*(1-expf(-8.f*dt));if(fabsf(panV)<.05f)panV=0;}
-     tune::set("pan",panV,false);
+            if(lat)turn-=rx;}}   // R3 + RS X pans; after R3 is released the stick must return to centre before it turns the drone
      {static bool rsMoved;if(!r3Held)rsMoved=false;else if(fabsf(rx)>.05f)rsMoved=true;panUsed=rsMoved;}}   // (R3 + RS X: no viewpoint on release)
+    const float panLim=45.f*rig::DEG;
+    auto gimbalStep=[&]{   // (Free Look without magnetic centre in Movement Direction: the body turns by itself there)
+        rig::gimbalStep(gim,body.yaw,!cine?rig::GimbalMode::Fixed:chase::mode?rig::GimbalMode::Autopilot:rig::GimbalMode::FreeLook,panIn,panLim,dt,!mdActive);
+        tune::set("pan",gim.pan/rig::DEG,false);};
 
     // Viewpoints: R3 steps through them (overview over the middle of the track, then
     // the saved ones); keys 0 = overview, 1-4 = fly to a saved point, Ctrl+1-4 = save
@@ -209,13 +218,13 @@ static void controls(HDC dc,bool track){
     {
      auto go=[&](int i){
         if(i==0){float c[3],ext;if(!chase::center(c,ext)){fx::note("viewpoint: no track centre\n");return;}
-            wpPos[0]=c[0];wpPos[2]=c[2];wpPos[1]=c[1]+std::clamp(ext*.45f,25.f,90.f);wpHead=heading;wpPitch=-1.35f;}
+            wpPos[0]=c[0];wpPos[2]=c[2];wpPos[1]=c[1]+std::clamp(ext*.45f,25.f,90.f);wpHead=camYaw();wpPitch=-1.35f;}
         else{if(!saved[i].set)return;memcpy(wpPos,saved[i].p,12);wpHead=saved[i].h;wpPitch=saved[i].pt;}
         wpOn=true;wpAt=i;if(chase::mode==2)chase::mode=1;   // keep watching the rider from there
         fx::note("viewpoint %d: fly to %.0f %.0f %.0f\n",i,wpPos[0],wpPos[1],wpPos[2]);};
      if(inp.r3Tap(panUsed)&&!acro::active){int n=wpOn?wpAt:-1;for(int k=0;k<5;k++){n=(n+1)%5;if(n==0||saved[n].set)break;}go(n);}   // R3 tap (on release) = next viewpoint
      for(int i=0;i<5;i++){
-        if(f.vp[i]){if(i>0&&f.ctrl){saved[i].set=true;memcpy(saved[i].p,eye,12);saved[i].h=heading;saved[i].pt=pitch;fx::note("viewpoint %d saved\n",i);}
+        if(f.vp[i]){if(i>0&&f.ctrl){saved[i].set=true;memcpy(saved[i].p,eye,12);saved[i].h=camYaw();saved[i].pt=pitch;fx::note("viewpoint %d saved\n",i);}
                       else go(i);}}
      if(wpOn&&fabsf(forward)+fabsf(strafe)+fabsf(climb)>.3f)wpOn=false;}
     if(!wpOn)freeLand=false;
@@ -228,14 +237,17 @@ static void controls(HDC dc,bool track){
     // R3 + Y: Cinema drone mode on / off (the R3 combos do not reach the follower buttons)
     if(f.cinemaPad){bool on=tune::g("cinema")<=.5f;tune::set("cinema",on?1.f:0.f,true);fx::note("cinema drone mode %s\n",on?"on":"off");}
     if(chase::update(f.lock,f.follow,f.line,f.zero,
-        strafe,forward,climb,dt,camera,lens,eye,velocity,heading,pitch,bank)){memset(accel,0,sizeof accel);ground::land=0;
+        strafe,forward,climb,dt,camera,lens,eye,velocity,body.yaw,pitch,bank)){memset(accel,0,sizeof accel);ground::land=0;
         // follow / watch flies itself: acro is off (it restarts level when the rider is let go)
         if(acro::active){acro::active=false;bank=0;fx::note("acro: off (rider locked)\n");}
+        // Autopilot (alpha.3 as 1.3.2): the body looks where the follower's camera looks; the reference is the body, so
+        // handing back to manual flight goes on from there (concept 15.4).
+        mdActive=false;rig::resetRef(ref,body.yaw);gimbalStep();
         return;}
     // Acro / Angle: real attitude, Mode 2 sticks (acro.h). Only in free flight;
     // locking a rider hands the camera back to the lock.
     bool wantAcro=tune::fmode!=0&&chase::mode==0;
-    if(wantAcro&&!acro::active){acro::begin(heading);memset(accel,0,sizeof accel);wpOn=false;landing=false;}
+    if(wantAcro&&!acro::active){acro::begin(body.yaw);memset(accel,0,sizeof accel);wpOn=false;landing=false;}
     if(!wantAcro&&acro::active){acro::active=false;pitch=std::clamp(pitch,-1.43f,1.43f);bank=0;fx::note("acro: off\n");}
     if(acro::active){
         wpOn=false;
@@ -271,11 +283,15 @@ static void controls(HDC dc,bool track){
         if(landing&&landPh==0){float t[3]={landPos[0],landPos[1]+1.2f,landPos[2]},d[3],D=0;for(int i=0;i<3;i++){d[i]=t[i]-eye[i];D+=d[i]*d[i];}D=sqrtf(D);
             float sp=std::min(tune::g("boost")*.6f,D*1.1f),k=1-expf(-3.f*dt);
             for(int i=0;i<3;i++)velocity[i]+=((D>.05f?d[i]/D*sp:0.f)-velocity[i])*k;}
-        // heading / pitch / bank of the camera, for everything that still uses them
-        // (shadow, lock picking, sound, viewpoints, leaving acro)
+        // Body yaw from the frame's nose (the belly when the nose points straight up / down), pitch / bank of the camera:
+        // shadow, model, sound, relay, viewpoints and leaving acro read them. The camera itself is rigid on the frame (O4).
+        mdActive=false;gimbalStep();
         float x[3],y[3],z[3];acro::camera(x,y,z);
-        heading=atan2f(z[0],z[2]);pitch=asinf(std::clamp(z[1],-1.f,1.f));
-        float c=cosf(heading),sn=sinf(heading),cp=cosf(pitch),sp=sinf(pitch);
+        {float hx=acro::R[2][0],hz=acro::R[2][2];if(hx*hx+hz*hz<.09f){hx=-acro::R[1][0];hz=-acro::R[1][2];}
+         if(hx*hx+hz*hz>1e-6f)body.yaw=atan2f(hx,hz);}
+        rig::resetRef(ref,body.yaw);
+        const float hy=atan2f(z[0],z[2]);pitch=asinf(std::clamp(z[1],-1.f,1.f));
+        float c=cosf(hy),sn=sinf(hy),cp=cosf(pitch),sp=sinf(pitch);
         float xl[3]={c,0,-sn},yl[3]={-sn*sp,cp,-c*sp};
         bank=atan2f(acro::dot(x,yl),acro::dot(x,xl));
     }else{
@@ -285,7 +301,22 @@ static void controls(HDC dc,bool track){
         // Turning has a little inertia (rates ramp in ~0.1 s), like a real quad's yaw.
         static float yawRate,tiltRate;
         yawRate+=(turn*1.65f-yawRate)*(1-expf(-dt*10.f));tiltRate+=(tilt*1.25f-tiltRate)*(1-expf(-dt*12.f));
-        heading+=dt*yawRate;
+        // Explicit turn (RS X / arrow keys): turns the whole drone - reference, body and the camera's held direction.
+        const float dTurn=dt*yawRate;
+        turnIdle=(fabsf(turn)>.05f||fabsf(yawRate)>.02f)?0.f:std::min(turnIdle+dt,1e9f);
+        // Movement Direction (concept 6.1) only in Stabilized manual flight with Free Look (cinema); Fixed and Heading Lock keep
+        // body = reference. Leaving it: the reference takes the body (the camera does not jump, concept 4.3).
+        {const bool md=chase::mode==0&&cine&&tune::g("body_heading")<.5f;
+         if(mdActive&&!md)rig::resetRef(ref,body.yaw);
+         if(md!=mdActive)fx::note("body heading: movement direction %s\n",md?"on":"off");
+         mdActive=md;}
+        // Reference (concept 4.3, O2): in Movement Direction the stick latches it onto the camera on screen when it leaves the
+        // neutral zone; otherwise it is the body. Watch: the follower's look (1.3.2).
+        {float cy=camYaw();
+         if(view!=0){float zx=camera[2],zz=camera[10];if(zx*zx+zz*zz>1e-4f)cy=atan2f(zx,zz);}   // 3rd / Action / Top Down: that camera
+         if(chase::mode)rig::resetRef(ref,body.yaw);
+         else rig::updateRef(ref,hypotf(forward,strafe),dTurn,mdActive,cy,dt);}
+        if(chase::mode==0){if(mdActive)body.yaw=rig::wrap(body.yaw+dTurn);else body.yaw=ref.yaw;rig::turnRig(gim,dTurn);}
         pitch=std::clamp(pitch+dt*tiltRate,-1.43f,1.43f);
         float blend=1-expf(-dt*5.f);
         // A gentle lean with the sideways stick only (max ~6 deg, less when locked).
@@ -293,18 +324,22 @@ static void controls(HDC dc,bool track){
         // flipped sides while orbiting a locked rider (the camera turns with him).
         bank+=blend*(.65f*roll-.1f*strafe*(chase::mode?.6f:1.f)-.05f*turn-bank);
         float speed=f.boost?tune::g("boost"):tune::g("manual");
-        float target[]={speed*(sinf(heading)*forward+cosf(heading)*strafe),speed*.66f*climb,
-                        speed*(cosf(heading)*forward-sinf(heading)*strafe)};
+        float target[3];{float h[2];rig::intent(ref.yaw,forward,strafe,speed,h);target[0]=h[0];target[1]=speed*.66f*climb;target[2]=h[1];}
         if(wpOn){float dx=wpPos[0]-eye[0],dy=wpPos[1]-eye[1],dz=wpPos[2]-eye[2],D=sqrtf(dx*dx+dy*dy+dz*dz);
             float sp=std::min(tune::g("boost"),D*1.1f);   // slows down as it arrives
             if(D>.05f){target[0]=dx/D*sp;target[1]=dy/D*sp;target[2]=dz/D*sp;}else target[0]=target[1]=target[2]=0;
-            if(chase::mode==0){float k=1-expf(-1.8f*dt);heading+=chase::wrap(wpHead-heading)*k;pitch+=(wpPitch-pitch)*k;}}
+            // the camera turns to the saved direction (the body by as much, keeping the pan)
+            if(chase::mode==0){float k=1-expf(-1.8f*dt),d=rig::wrap(wpHead-camYaw())*k;
+                body.yaw=rig::wrap(body.yaw+d);ref.yaw=rig::wrap(ref.yaw+d);rig::turnRig(gim,d);pitch+=(wpPitch-pitch)*k;}}
         // Momentum: speed follows the sticks as a damped spring (damping 0.82), so a
         // stop or a change of direction overshoots slightly (~1.5 %) and settles, instead of
         // the old exponential that crept to a dead stop. Viewpoint flights stay calm.
-        {const float w=wpOn?3.5f:5.5f,z=wpOn?1.f:.82f;
-         int n=std::max(1,int(ceilf(dt/.01f)));float h=dt/n;
-         for(int k=0;k<n;k++)for(int i=0;i<3;i++){accel[i]+=(w*w*(target[i]-velocity[i])-2*z*w*accel[i])*h;velocity[i]+=accel[i]*h;}}
+        rig::momentum(velocity,accel,target,wpOn,dt);
+        // Body (concept 6.1): faces the stick's intent while the stick is out, else the real movement. Never feeds back into
+        // the reference, so "stick right" stays a straight line.
+        if(mdActive){const bool in=ref.engaged&&!wpOn;
+            rig::movementDirection(body,in?target[0]:velocity[0],in?target[2]:velocity[2],dt,wpOn||turnIdle<rig::HOLD_AFTER);}
+        gimbalStep();
     }
     syncState();
     // Riders are solid: the drone is pushed out of a 1.6 m bubble around each bike
@@ -312,7 +347,7 @@ static void controls(HDC dc,bool track){
     for(int i=0;i<chase::frame.count;i++){auto& r=chase::frame.riders[i];if(!chase::valid(r))continue;
         auto q=chase::point(r);float dx=eye[0]-q.x,dz=eye[2]-q.z,dy=eye[1]-q.y,d=hypotf(dx,dz);
         if(d>=1.6f||dy<-1.4f||dy>1.1f)continue;
-        if(d<.05f){dx=sinf(heading);dz=cosf(heading);d=1;}
+        if(d<.05f){dx=sinf(body.yaw);dz=cosf(body.yaw);d=1;}
         float push=(1.6f-d)/1.6f,nx=dx/d,nz=dz/d;
         float vin=velocity[0]*nx+velocity[2]*nz;if(vin<0){velocity[0]-=vin*nx*.9f;velocity[2]-=vin*nz*.9f;}   // no closing speed
         velocity[0]+=nx*push*25.f*dt;velocity[2]+=nz*push*25.f*dt;
@@ -363,8 +398,9 @@ static void frame(HDC dc){
         if(!H->camera->gameValid)return;
         auto W=H->camera->game;
         eye[0]=W[3];eye[1]=W[7]+2.5f;eye[2]=W[11];
-        heading=atan2f(W[2],W[10]);pitch=asinf(std::clamp(W[6],-1.f,1.f));
+        const float heading=atan2f(W[2],W[10]);pitch=asinf(std::clamp(W[6],-1.f,1.f));
         if(!(std::isfinite(eye[0])&&std::isfinite(eye[1])&&std::isfinite(eye[2])&&std::isfinite(heading)&&std::isfinite(pitch)))return;
+        resetRig(heading);
         init=true;fx::note("drone start at game camera %.1f %.1f %.1f\n",eye[0],eye[1],eye[2]);
         // Acro / Angle: start standing on the ground next to the own rider (the one
         // the game camera follows), motors off. Throttle above hover arms it.
@@ -383,10 +419,11 @@ static void frame(HDC dc){
     // Never hand the game a broken camera.
     for(int i=0;i<3;i++)if(!std::isfinite(eye[i])||!std::isfinite(velocity[i])||!std::isfinite(accel[i])){
         fx::note("drone state invalid, reset to game camera\n");init=false;memset(velocity,0,sizeof velocity);memset(accel,0,sizeof accel);chase::reset();return;}
-    if(!std::isfinite(heading))heading=0;if(!std::isfinite(pitch))pitch=0;if(!std::isfinite(bank))bank=0;
+    if(!std::isfinite(body.yaw)||!std::isfinite(ref.yaw)||!std::isfinite(gim.pan)||!std::isfinite(gim.panWorld))resetRig(0);if(!std::isfinite(pitch))pitch=0;if(!std::isfinite(bank))bank=0;
     ground::constrain(eye,velocity);
-    // Cinema mode: the camera looks up to 45 deg off the flight direction (pan is 0 in acro)
-    float hc=(acro::active||view!=0)?heading:heading+tune::g("pan")*.0174533f;   // only the FPV camera pans
+    // Camera rig (alpha.3): the FPV camera = body yaw + gimbal pan, look pitch; 3rd person, Action and Top Down sit on the body
+    // (the Action camera is physically fixed to it, concept 5.4). Acro: rigid on the frame (acro::camera below).
+    float hc=view==0?camYaw():body.yaw;
     float c=cosf(hc),s=sinf(hc),cp=cosf(pitch),sp=sinf(pitch);
     float x[]={c,0,-s},y[]={-s*sp,cp,-c*sp},z[]={s*cp,sp,c*cp};
     if(acro::active)acro::camera(x,y,z,view==2?tune::g("atilt"):-1000.f);   // full attitude: upside down, flips
@@ -444,7 +481,7 @@ static void frame(HDC dc){
         const float *up=acro::active?acro::R[1]:y,*fw=acro::active?acro::R[2]:z;
         for(int i=0;i<3;i++)camEye[i]=eye[i]+up[i]*.06f+fw[i]*.03f;}
     if(view==3){   // Top Down: straight above (86 deg down)
-        float want=heading;
+        float want=body.yaw;
         if(acro::active){float hx=acro::R[2][0],hz=acro::R[2][2];if(hx*hx+hz*hz<.09f){hx=-acro::R[1][0];hz=-acro::R[1][2];}want=atan2f(hx,hz);}
         static float ty,tvx,tvz,hold,revT;static float lx,lz;static bool haveL;
         const bool rider=chase::mode!=0;

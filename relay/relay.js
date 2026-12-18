@@ -139,7 +139,7 @@ function onText(c, s) {
     c.exp = Math.max(c.exp, tk.exp);
   } else if (m.t === "ping") c.send({ t: "pong" });
 }
-// binary pose: [0x01][x y z f32][heading pitch bank f32][followed i16][flags u8] = 28 bytes -> forwarded as [0x01][id u16][27 bytes] = 30
+// binary pose: [0x01][x y z f32][heading pitch bank f32][camera pan i8, tilt i8 (flag bit1; was followed i16)][flags u8] = 28 bytes -> forwarded as [0x01][id u16][27 bytes] = 30
 const POSE_LEN = 28;
 function onBinary(c, d) {
   if (!c.room || d.length !== POSE_LEN || d[0] !== 0x01) return;

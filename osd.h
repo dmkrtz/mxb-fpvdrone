@@ -220,7 +220,7 @@ static void draw(const GLint* vp){
      track=5*u;text(L"/  DRONE MODE",286*u,42*u,22*u,1,1,1,.88f);track=0;
      col(OR,OG,OB,1);thick(e-46*u,74*u,e-34*u,36*u,6*u);thick(e-31*u,74*u,e-19*u,36*u,6*u);}
     // ---- compass tape ----
-    {float hd=(AC?atan2f(acro::R[2][0],acro::R[2][2]):drone::heading)*57.29578f;if(hd<0)hd+=360;
+    {float hd=(AC?atan2f(acro::R[2][0],acro::R[2][2]):drone::body.yaw)*57.29578f;if(hd<0)hd+=360;
      float span=62,k=4.6f*u;
      static const wchar_t* nm[]={L"N",L"NE",L"E",L"SE",L"S",L"SW",L"W",L"NW"};
      int d0=int(floorf((hd-span)/5))*5;
@@ -327,7 +327,7 @@ static void draw(const GLint* vp){
      else{float rw=(rx1-rx0)/4;x=rx0;
       if(tr){float rs=0;{static float lx,lz,sp;static ULONGLONG lt;ULONGLONG nw=GetTickCount64();if(lt&&nw>lt){float dd=hypotf(tr->x-lx,tr->z-lz)/((nw-lt)*.001f);if(dd<80)sp+=(dd-sp)*.15f;}lx=tr->x;lz=tr->z;lt=nw;rs=sp;}
         swprintf(a,32,L"%.0f",rs*3.6f);cellG(x,rw,1,L"R.SPD",a,L"km/h",rs*3.6f/120.f,false,true,false);}
-      else{swprintf(a,32,L"%.0f",drone::heading*57.29578f<0?drone::heading*57.29578f+360:drone::heading*57.29578f);cellG(x,rw,8,L"HDG",a,L"\u00b0",0,false,false,false);}
+      else{swprintf(a,32,L"%.0f",drone::body.yaw*57.29578f<0?drone::body.yaw*57.29578f+360:drone::body.yaw*57.29578f);cellG(x,rw,8,L"HDG",a,L"\u00b0",0,false,false,false);}
       sep(x+rw);x+=rw;
       swprintf(a,32,L"%+.0f\u00b0",roundf(drone::pitch*57.3f)+0.f);cellG(x,rw,7,L"PITCH",a,L"",drone::pitch/1.5708f,true,false,false);sep(x+rw);x+=rw;
       swprintf(a,32,L"%.1f",zoom);cellG(x,rw,8,L"ZOOM",a,L"x",(zoom-1)/9.f,false,false,false);sep(x+rw);x+=rw;

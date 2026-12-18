@@ -8,7 +8,7 @@
 namespace fx{static void note(const char*,...){}}
 namespace tune{static bool soundOn=true;static float soundVol=.5f;}
 namespace chase{inline float wrap(float a){return a;}}
-namespace drone{static bool enabled,init;static float eye[3],camEye[3],heading,bank;}
+namespace drone{static bool enabled,init;static float eye[3],camEye[3],bank;struct Body{float yaw;};static Body body;}
 #include "../buzz.h"
 int main(int argc,char**argv){
     using namespace buzz;
