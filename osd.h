@@ -212,8 +212,10 @@ static void draw(const GLint* vp){
         glViewport(vp[0],vp[1],vp[2],vp[3]);glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();}
     const float panelA=.62f;
     // ---- camera control notes (alpha.4): Target Lock without a rider / the rider needs more than the pan limit ----
-    if(!AC){const wchar_t* m=drone::noTarget()?L"TARGET LOCK  -  NO RIDER SELECTED  (D-PAD: PICK, OR AIM)":drone::panLimitOn?L"PAN LIMIT":nullptr;
-        if(m){track=3*u;textC(m,cx,Hh-150*u,22*u,1,.78f,.2f,.95f);track=0;}}
+    {static const wchar_t* cn[]={L"CAMERA  FIXED",L"CAMERA  FREE LOOK",L"CAMERA  TARGET LOCK"};   // always on: which camera control is live
+     const int c=int(drone::ccNow());track=3*u;text(cn[c],62*u,92*u,20*u,OR,OG,OB,.95f);track=0;
+     if(!AC){const wchar_t* m=drone::noTarget()?L"TARGET LOCK  -  NO RIDER SELECTED  (D-PAD: PICK, OR AIM)":drone::panLimitOn?L"PAN LIMIT":nullptr;
+        if(m){track=3*u;textC(m,cx,128*u,22*u,1,.78f,.2f,.95f);track=0;}}}   // (below the compass, clear of the bottom panel)
     // ---- top left plate ----
     {col(.06f,.08f,.1f,panelA+.1f);quad(62*u,26*u,272*u,26*u,256*u,84*u,46*u,84*u);
      track=5*u;float tw=width(L"/  DRONE MODE",22*u);track=0;float e=286*u+tw+64*u;
