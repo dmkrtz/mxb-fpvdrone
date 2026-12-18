@@ -60,6 +60,7 @@ The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thr
 - [docs/SOUND.md](docs/SOUND.md) - drone sound: synthesis, thrust model, fades, settings
 - [docs/FINDINGS.md](docs/FINDINGS.md) - what we learned about the game (addresses, render order, audio, pitfalls)
 - [docs/ROADMAP.md](docs/ROADMAP.md) - open work, known weaknesses, design for drones visible to other players (relay)
+- [UPDATES.md](UPDATES.md) - update channel, what MXB-UI checks, installing by hand
 - [MXBUI-UPDATES.md](MXBUI-UPDATES.md) - releasing through MXB-UI's updater
 - [docs/RELEASE-CI.md](docs/RELEASE-CI.md) - releasing from GitHub Actions (signing key as a repository secret)
 
