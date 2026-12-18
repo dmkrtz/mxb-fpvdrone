@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <algorithm>
+#include <commdlg.h>
 #include "rtmodel.h"   // global namespace rtmodel (must come before namespace tune)
 #include <algorithm>
 namespace tune {
@@ -160,26 +161,49 @@ static bool importPage(const char* page,bool fromFile){
 // built-in quad. The active one is kept as fpvdrone_model.json next to the settings and loaded at start.
 static fs::path modelPath(){return file.parent_path()/L"fpvdrone_model.json";}
 static void loadModelFile(){auto t=readFile(modelPath(),rtmodel::MAX_BYTES+1);if(t.empty())return;if(!rtmodel::set(t).ok)rtmodel::clear();}
-static void importModel(bool fromFile){
-    std::string t=fromFile?readFile(file.parent_path()/L"fpvdrone_import_model.json",rtmodel::MAX_BYTES+1):clipGet(rtmodel::MAX_BYTES);
-    rtmodel::Result r{false,fromFile?"No file found: put the Studio file into the drone folder as fpvdrone_import_model.json (Open folder).":"The clipboard holds no drone file (export one in MXB FPV Studio and copy its text)."};
+static void applyModelText(const std::string& t,const std::string& src){
+    rtmodel::Result r{false,"The file is empty or could not be read."};
     if(!t.empty()){r=rtmodel::set(t);
         if(r.ok){if(auto h=_wfopen(modelPath().c_str(),L"wb")){fwrite(t.data(),1,t.size(),h);fclose(h);}
-            r.msg=(rtmodel::cur.name.empty()?std::string("Drone"):rtmodel::cur.name)+": "+r.msg+(fromFile?" (from fpvdrone_import_model.json).":" (from the clipboard).");}}
+            r.msg=(rtmodel::cur.name.empty()?std::string("Drone"):rtmodel::cur.name)+": "+r.msg+" ("+src+").";}}
     ioPage="design";setMsg((r.ok?"Drone loaded - ":"Not loaded: ")+r.msg);}
+static void importModel(bool fromFile){
+    if(!fromFile){auto t=clipGet(rtmodel::MAX_BYTES);
+        if(t.empty()){ioPage="design";setMsg("Not loaded: the clipboard holds no drone file (use Load drone, or copy the file text from MXB FPV Studio).");return;}
+        applyModelText(t,"from the clipboard");return;}
+    applyModelText(readFile(file.parent_path()/L"fpvdrone_import_model.json",rtmodel::MAX_BYTES+1),"from fpvdrone_import_model.json");}
+// "Load drone": the Windows file dialog runs on its own short-lived thread (a modal dialog on the game
+// thread would freeze the game); tick() takes the chosen file over.
+static volatile LONG pickState=0;static std::wstring pickPath;
+static DWORD WINAPI pickThread(LPVOID){
+    wchar_t buf[MAX_PATH]{};OPENFILENAMEW o{};o.lStructSize=sizeof o;o.hwndOwner=GetForegroundWindow();
+    o.lpstrFilter=L"MXB FPV Studio drone (*.json)\0*.json\0All files\0*.*\0";o.lpstrFile=buf;o.nMaxFile=MAX_PATH;
+    o.lpstrTitle=L"Choose a drone file from MXB FPV Studio";
+    o.Flags=OFN_EXPLORER|OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_HIDEREADONLY;
+    if(GetOpenFileNameW(&o))pickPath=buf;else pickPath.clear();
+    InterlockedExchange(&pickState,2);return 0;}
+static void startPick(){
+    if(InterlockedCompareExchange(&pickState,1,0)!=0){ioPage="design";setMsg("The file dialog is already open (it may be behind the game window).");return;}
+    HANDLE h=CreateThread(nullptr,0,pickThread,nullptr,0,nullptr);
+    if(h)CloseHandle(h);else{InterlockedExchange(&pickState,0);ioPage="design";setMsg("Could not open the file dialog. Use Open folder and Import from file instead.");return;}
+    ioPage="design";setMsg("Choose the Studio drone file in the dialog (if you do not see it, it is behind the game window: Alt+Tab).");}
+static bool takePick(){   // true when a chosen file was loaded (or failed) and the page should be refreshed
+    if(pickState!=2)return false;InterlockedExchange(&pickState,0);
+    if(pickPath.empty()){ioPage="design";setMsg("No file chosen.");return true;}
+    applyModelText(readFile(pickPath,rtmodel::MAX_BYTES+1),"from the chosen file");return true;}
 static void clearModel(){rtmodel::clear();_wremove(modelPath().c_str());ioPage="design";setMsg("Built-in quad restored.");}
 static void openModelFolder(){
     std::wstring cmd=L"explorer.exe \""+file.parent_path().wstring()+L"\"";
     STARTUPINFOW si{sizeof si};PROCESS_INFORMATION pi{};
     if(CreateProcessW(nullptr,cmd.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi)){CloseHandle(pi.hThread);CloseHandle(pi.hProcess);}
-    ioPage="design";setMsg("Opened the drone folder: put a Studio drone file there as fpvdrone_import_model.json, then use Import from file.");}
+    ioPage="design";setMsg("Opened the drone folder: put Studio drone files there if you like; Load drone (choose file) can pick them from anywhere.");}
 static std::string modelItems(){
     std::string s=",{\"type\":\"heading\",\"label\":\"Studio drone\"}";
-    std::string st=rtmodel::active?"Active: "+(rtmodel::cur.name.empty()?std::string("Studio drone"):rtmodel::cur.name)+" ("+std::to_string(rtmodel::cur.parts.size())+" parts). Its colours are set in Studio; the choices above only apply to the built-in quad.":"Built-in quad. Build a drone at fpv.mxb-mods.com, press Drone .json, then import it here (clipboard or file). It replaces the built-in quad.";
+    std::string st=rtmodel::active?"Active: "+(rtmodel::cur.name.empty()?std::string("Studio drone"):rtmodel::cur.name)+" ("+std::to_string(rtmodel::cur.parts.size())+" parts). Its colours are set in Studio; the choices above only apply to the built-in quad.":"Built-in quad. Build a drone at fpv.mxb-mods.com, press Drone .json, then press Load drone here and choose the file. It replaces the built-in quad.";
     s+=",{\"type\":\"note\",\"text\":\""+st+"\"}";
-    s+=",{\"type\":\"button\",\"id\":\"mdl_imp\",\"label\":\"Import drone (from clipboard)\"}";
-    s+=",{\"type\":\"button\",\"id\":\"mdl_impf\",\"label\":\"Import drone (from file)\"}";
-    s+=",{\"type\":\"button\",\"id\":\"mdl_open\",\"label\":\"Open folder (drone file)\"}";
+    s+=",{\"type\":\"button\",\"id\":\"mdl_pick\",\"label\":\"Load drone (choose file)\"}";
+    s+=",{\"type\":\"button\",\"id\":\"mdl_imp\",\"label\":\"Load drone (from clipboard)\"}";
+    s+=",{\"type\":\"button\",\"id\":\"mdl_open\",\"label\":\"Open drone folder\"}";
     if(rtmodel::active)s+=",{\"type\":\"button\",\"id\":\"mdl_clear\",\"label\":\"Back to the built-in quad\"}";
     return s;}
 // Opens the drone folder in Explorer (the export file selected if it exists).
@@ -253,6 +277,7 @@ static void tick(){
     if(!ui){static ULONGLONG next;auto now=GetTickCount64();if(now<next)return;next=now+2000;
         if((ui=MXBUI_Load())){handle=ui->Register("fpvdrone","MXB FPV Drone",FPV_VERSION,"");if(handle<=0){ui=nullptr;return;}ui->Publish(handle,json().c_str());}else return;}
     char e[512];bool changed=false;
+    if(takePick())ui->Publish(handle,json().c_str());
     while(ui->Poll(handle,e,sizeof e)>0){
         if(strstr(e,"\"type\":\"set\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
             if(!strcmp(id,"sound_on")){soundOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
@@ -276,7 +301,7 @@ static void tick(){
             else if(!strncmp(id,"impf_",5)&&sharePage(id+5)){if(importPage(id+5,true))changed=true;else ui->Publish(handle,json().c_str());}
             else if(!strncmp(id,"opn_",4)&&sharePage(id+4)){openFolder(id+4);ui->Publish(handle,json().c_str());}
             else if(!strcmp(id,"mdl_imp")){importModel(false);ui->Publish(handle,json().c_str());}
-            else if(!strcmp(id,"mdl_impf")){importModel(true);ui->Publish(handle,json().c_str());}
+            else if(!strcmp(id,"mdl_pick")){startPick();ui->Publish(handle,json().c_str());}
             else if(!strcmp(id,"mdl_open")){openModelFolder();ui->Publish(handle,json().c_str());}
             else if(!strcmp(id,"mdl_clear")){clearModel();ui->Publish(handle,json().c_str());}}
         else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
