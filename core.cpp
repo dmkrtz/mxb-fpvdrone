@@ -200,7 +200,7 @@ static Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
     if(!host||(host->abi!=CORE_ABI&&host->abi!=4&&host->abi!=3))return nullptr;
     core.abi=host->abi;   // an older loader keeps working: 4 without the game FOV (frustum scaling), 3 without FOV control
-    H=host;root=host->root;tune::load(root);restorePending=true;ground::lineHeight=chase::lineHeight;
+    H=host;root=host->root;tune::load(root);tune::loadModelFile();restorePending=true;ground::lineHeight=chase::lineHeight;
     fx::note("core %s build %s %s\n",FPV_VERSION,__DATE__,__TIME__);
     return &core;
 }
