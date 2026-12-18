@@ -65,4 +65,6 @@ Je Zustand ein Wert (`ret_*`): Hold / Spring / Smooth Return. Standard: Stabiliz
 - Das D-Pad wählt in manuellem Target Lock den Fahrer (statt Follow zu starten).
 - OSD (Spieltest 18.12.): Oben links unter dem Kopf steht immer `CAMERA FIXED / FREE LOOK / TARGET LOCK`; PAN LIMIT und "NO RIDER SELECTED" stehen unter dem Kompass (vorher unter dem Bedienfeld verdeckt).
 - Follow, stehender Fahrer: Der Orbit mit dem linken Stick war seit 1.3.x seitenverkehrt (Stick rechts flog nach links ums Bild). Vorzeichen in `chase.h` (`orbitAng`) korrigiert; die Auto-Umkreisung bleibt wie sie war.
+- Streckenwechsel (Spieltest 18.12.): Der von der Tiefenkarte gelernte Boden (`zbuf::surf` / `top`, niedrigster Wert je Zelle) wurde nie geleert; nach einem Wechsel auf eine andere Strecke oder einen anderen Server blieben alte tiefe Zellen und man flog unter das neue Terrain. Jetzt wird er geleert, wenn sich der Strecken-Feed ändert (`chase::sample`) oder Strecke/Server der Event-Info wechseln (`drone::frame`); Log-Zeilen `new track: learned ground cleared` / `event changed`.
+- Ansichtenfolge per Select: FPV → Action → 3rd person → Top Down (vorher FPV → 3rd → Action → Top Down).
 

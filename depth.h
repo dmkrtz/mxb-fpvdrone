@@ -71,6 +71,9 @@ static void release(){
     for(auto& s:ring)s=Slot{};
     active=false;
 }
+// New event / track (the race feed's revision changed): the learned surface of the old track must go - it keeps the LOWEST height per cell,
+// so old low cells let the drone fly below the new terrain.
+static void forget(){surf.clear();top.clear();hits=samples=0;}
 // every = how many frames lie between two readbacks (1 = every frame)
 static void sample(const float* view,const float* proj,int w,int h,const float* eye,int every=2){
     {static unsigned g=glctx::gen;if(g!=glctx::gen){g=glctx::gen;for(auto& s:ring)s=Slot{};active=false;}}   // old context: forget, never delete

@@ -21,7 +21,8 @@ static const wchar_t* viewName(int v){static const wchar_t* n[]={L"FPV",L"3rd pe
 
 static bool landing;static int landPh;static float landPos[3];   // "land here" (Select hold / T) in acro
 static float fovK=1;static float fovView[4]={1,1,1,1};   // every view keeps its own zoom
-static void nextView(){fovView[view]=fovK;view=(view+1)&3;fovK=fovView[view];thirdPerson=view==1||view==3;fx::note("view: %ls\n",viewName(view));}
+static int nextViewId(int v){static const int order[]={0,2,1,3};for(int i=0;i<4;i++)if(order[i]==(v&3))return order[(i+1)&3];return 0;}   // FPV -> Action -> 3rd person -> Top Down (alpha.4 playtest)
+static void nextView(){fovView[view]=fovK;view=nextViewId(view);fovK=fovView[view];thirdPerson=view==1||view==3;fx::note("view: %ls\n",viewName(view));}
 static int wpAt;static float wpPos[3],wpHead,wpPitch;
 struct Saved{bool set;float p[3],h,pt;};static Saved saved[5];
 static float drawn[6],drawnCam[2],bodyTilt,camEye[3],drawnBody[9];static bool drawnAcro;   // drawn: drone pose of the image on screen (model.h); drawnCam: FPV part pan / tilt relative to the body (deg)
@@ -443,6 +444,9 @@ static void frame(HDC dc){
      lastStage=st;
      // replay from the main menu closed (back to the menu): no riders for 1.5 s
      static ULONGLONG gone;if(enabled&&st==0&&chase::frame.count==0){if(!gone)gone=GetTickCount64();else if(GetTickCount64()-gone>1500){fx::note("drone off: replay closed\n");toggle(false);gone=0;}}else gone=0;}
+    // Another track or server (event info, ABI 7): the learned ground of the old one must not stay (the race feed's revision does the same; this also covers a switch that keeps the feed)
+    if(H->abi>=7&&H->event){char b[300];snprintf(b,sizeof b,"%s|%s|%s",H->event->trackId,H->event->track,H->event->server);
+        static char last[300];if(strcmp(b,last)){if(last[0]){zbuf::forget();ground::seen.clear();fx::note("event changed (%s): learned ground cleared\n",b);}snprintf(last,sizeof last,"%s",b);}}
     // Drone off: the race feed is only needed to know whether a race runs - twice a second.
     {static ULONGLONG ns;if(enabled||GetTickCount64()>=ns){ns=GetTickCount64()+500;chase::sample();}}
     // On track the race feed runs; in replays it may not, so a rendered 3D scene
