@@ -50,7 +50,7 @@ static std::vector<Hint> hints(){
         if(tune::layout==0){v.push_back({L"LS",(tune::fmode==2||tune::fmode==3)?L"Tilt":L"Pitch / Roll"});v.push_back({L"RS",L"Yaw"});v.push_back({L"RT",L"Up"});v.push_back({L"LT",L"Down"});}
         else{if(tune::thrIn==0){v.push_back({L"RT",L"Throttle"});v.push_back({L"LS",L"Yaw"});}else v.push_back({L"LS",L"Throttle / Yaw"});
             v.push_back({L"RS",(tune::fmode==2||tune::fmode==3)?L"Tilt":L"Pitch / Roll"});}
-        v.push_back({L"LB/RB",L"Flight mode -/+"});v.push_back({L"LB+RB",acro::leveling?L"Hovering":L"Hover (both)"});v.push_back({L"D-PAD UD",L"Camera tilt"});v.push_back({L"D-PAD LR",L"Camera pan"});
+        v.push_back({L"LB/RB",L"Flight mode -/+"});v.push_back({L"LB+RB",acro::leveling?L"Hovering":L"Hover (both)"});v.push_back({L"D-PAD UD",L"Camera tilt"});v.push_back({L"R3+RB/LB",L"Zoom in / out"});v.push_back({L"D-PAD LR",L"Camera pan"});
         v.push_back({L"A",chase::aimId<0?L"Follow (aim at a rider)":L"Follow "+rider(chase::aimId)});v.push_back({L"Y",L"Watch"});
         v.push_back({L"SEL",std::wstring(L"View: ")+drone::viewName(drone::view+1)+L" / hold: land"});v.push_back(soundHint());v.push_back({L"SPACE",L"OSD"});v.push_back({L"F6",L"Exit"});
         return v;}

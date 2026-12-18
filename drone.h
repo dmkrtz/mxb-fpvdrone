@@ -135,6 +135,7 @@ static void controls(HDC dc,bool track){
     // Without focus keep flying (follower keeps tracking), but ignore pad and keyboard.
     bool kb=focused;
     if(!focused)state={};
+    const bool r3Held=(state.Gamepad.wButtons&XINPUT_GAMEPAD_RIGHT_THUMB)!=0;   // R3 + RB / LB = zoom in / out
     {static bool heldSpace;bool sp=kb&&(down('H')||down(VK_SPACE));if(sp&&!heldSpace)hideHud=!hideHud;heldSpace=sp;}
     // Select / V: first person <-> third person (camera behind a small drone model).
     // Select held 0.6 s / T: land where the camera looks.
@@ -147,8 +148,9 @@ static void controls(HDC dc,bool track){
     // LB / RB (Z / X) tapped: previous / next flight mode in free flight (LB + RB together
     // is hover in acro and never switches).
     {static bool hl,hr,both;static float tl,tr;const auto& gp=state.Gamepad;
-     bool lb=(gp.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)||(kb&&down('Z')),rb=(gp.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)||(kb&&down('X'));
+     bool lb=((gp.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)&&!r3Held)||(kb&&down('Z')),rb=((gp.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)&&!r3Held)||(kb&&down('X'));
      if(lb&&!hl)tl=0;if(rb&&!hr)tr=0;if(lb)tl+=dt;if(rb)tr+=dt;if(lb&&rb)both=true;
+     if(r3Held)tl=tr=1;   // (R3 held: the shoulders zoom)
      if(chase::mode==0&&!both){if(!lb&&hl&&tl<.4f){tune::stepMode(-1);landing=false;}if(!rb&&hr&&tr<.4f){tune::stepMode(1);landing=false;}}
      if(!lb&&!rb)both=false;hl=lb;hr=rb;}
     // M: drone sound on / off (Ctrl+M is left alone - other plugins use it)
@@ -165,13 +167,13 @@ static void controls(HDC dc,bool track){
     // D-pad up/down (PageUp/PageDown): field of view, narrower <-> wider (needs loader ABI 4).
     // Acro family: D-pad up / down (Home / End) tilts the FPV camera instead (uptilt,
     // 0-60 deg, saved when released); the FOV then stays on PageUp / PageDown.
-    bool camKeys=chase::mode==0&&(view==3||tune::fmode!=0);
+    bool camKeys=chase::mode==0&&(view==3||tune::fmode!=0);   // D-pad up / down: camera tilt (acro)
     const char* camId=view==2?"atilt":view==3?"tdh":"uptilt";const float camSpd=view==3?6.f:25.f;
     {static bool was;float c=camKeys?float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_UP))-float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_DOWN))+(!kb?0:down(VK_HOME)-down(VK_END)):0.f;
      static const char* wasId;
      if(c!=0){if(wasId&&strcmp(wasId,camId)){tune::set(wasId,roundf(tune::g(wasId)),true);}tune::set(camId,tune::g(camId)+c*camSpd*dt,false);was=true;wasId=camId;}
      else if(was){was=false;tune::set(wasId,roundf(tune::g(wasId)),true);fx::note("%s %.0f\n",wasId,tune::g(wasId));}}
-    if(H->abi>=4){float z=(camKeys?0.f:float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_DOWN))-float(bool(g.wButtons&XINPUT_GAMEPAD_DPAD_UP)))+(!kb?0:down(VK_NEXT)-down(VK_PRIOR));
+    if(H->abi>=4){float z=r3Held?float(bool(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER))-float(bool(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)):0.f;   // R3 + RB zoom in, R3 + LB zoom out
         if(z!=0)fovK=std::clamp(fovK*expf(z*.9f*dt),.1f,1.f);
         // Prefer the game's own FOV value (shadows, culling and LOD then fit the
         // wider view); frustum scaling only until it is found or if it is not.
@@ -203,7 +205,8 @@ static void controls(HDC dc,bool track){
         else{if(!saved[i].set)return;memcpy(wpPos,saved[i].p,12);wpHead=saved[i].h;wpPitch=saved[i].pt;}
         wpOn=true;wpAt=i;if(chase::mode==2)chase::mode=1;   // keep watching the rider from there
         fx::note("viewpoint %d: fly to %.0f %.0f %.0f\n",i,wpPos[0],wpPos[1],wpPos[2]);};
-     if(r3&&!hR){int n=wpOn?wpAt:-1;for(int k=0;k<5;k++){n=(n+1)%5;if(n==0||saved[n].set)break;}go(n);}hR=r3;
+     static bool zoomed;if(r3&&!hR)zoomed=false;if(r3&&(g.wButtons&(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_RIGHT_SHOULDER)))zoomed=true;
+     if(!r3&&hR&&!zoomed){int n=wpOn?wpAt:-1;for(int k=0;k<5;k++){n=(n+1)%5;if(n==0||saved[n].set)break;}go(n);}hR=r3;   // R3 tap (on release) = next viewpoint
      for(int i=0;i<5;i++){bool k=kb&&down('0'+i);
         if(k&&!hK[i]){if(i>0&&down(VK_CONTROL)){saved[i].set=true;memcpy(saved[i].p,eye,12);saved[i].h=heading;saved[i].pt=pitch;fx::note("viewpoint %d saved\n",i);}
                       else go(i);}
@@ -256,7 +259,7 @@ static void controls(HDC dc,bool track){
         yaw+=!kb?0:down(VK_RIGHT)-down(VK_LEFT);pit+=!kb?0:down('W')-down('S');rol+=!kb?0:down('D')-down('A');
         if(pad<0)thr=hv;   // keyboard only: hover unless E / Q / Shift
         if(kb&&(down('E')||down('Q')||down(VK_SHIFT)))thr=down(VK_SHIFT)?1.f:down('E')?std::min(1.f,hv+.4f):0.f;
-        bool lb=(g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)||(kb&&down('Z')),rb=(g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)||(kb&&down('X'));
+        bool lb=((g.wButtons&XINPUT_GAMEPAD_LEFT_SHOULDER)&&!r3Held)||(kb&&down('Z')),rb=((g.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)&&!r3Held)||(kb&&down('X'));
         if(landing)lb=rb=false;
         acro::fly(thr,std::clamp(yaw,-1.f,1.f),std::clamp(pit,-1.f,1.f),std::clamp(rol,-1.f,1.f),lb,rb,dt,velocity);
         if(landing&&landPh==0){float t[3]={landPos[0],landPos[1]+1.2f,landPos[2]},d[3],D=0;for(int i=0;i<3;i++){d[i]=t[i]-eye[i];D+=d[i]*d[i];}D=sqrtf(D);

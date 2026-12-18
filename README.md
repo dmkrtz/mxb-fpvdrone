@@ -25,7 +25,9 @@ Settings (flight mode, pilot level, follower tuning, drone design, sound) are in
 | A | L | Follow the rider under the crosshair / release |
 | Y | F | Watch him (aim only, the drone stays) / switch follow <-> watch |
 | D-pad ← → | , . | Previous / next rider (race order); with nothing locked: right = leader, left = last rider |
-| D-pad ↑ ↓ | PageUp / PageDown | Zoom in / out (up to 10x, never wider than the game); in acro: camera tilt |
+| R3 + RB / R3 + LB | | Zoom in / out (up to 10x, never wider than the game) |
+| D-pad ↑ ↓ | Home / End | Camera tilt (Action cam: its own tilt, Top Down: height) |
+| D-pad ← → | , / . | Camera pan up to 25 deg left / right (acro) |
 | X | C | Follower: centerline guidance on/off |
 | B | R | Follower: reset offset |
 | LS, LT/RT (follower) | | Side and distance / lower and higher (also while the rider stands: orbit him by hand) |
