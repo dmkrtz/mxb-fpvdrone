@@ -389,6 +389,10 @@ static std::string json(){
             s+=note("Altitude Hold keeps the height by itself: the throttle only asks for climbing or sinking. Air Mode keeps the quad steerable at zero throttle (for dives and flips) - leave it on. Turtle: upside down on the ground you flip it back with the sticks instead of it turning over by itself.");
             s+="{\"type\":\"note\",\"text\":\"Rates and feel (the pilot level sets them; any change here = Custom). Centre rate: how fast it turns with a small stick, max rate: at full stick, expo: softer around the centre. Camera uptilt: the FPV camera points up - more for fast flight, less for slow cinematic flight.\"}";first=false;}
         if(i==0){s+="{\"type\":\"choice\",\"id\":\"preset\",\"label\":\"Preset\",\"style\":\"dropdown\",\"value\":"+std::to_string(preset)+",\"options\":[\"Smooth\",\"Balanced\",\"Aggressive\",\"Custom\"]}";first=false;}
+        if(!strcmp(pg[i][0],"follow")){   // alpha.5c: Follow style
+            s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"follow_style\",\"label\":\"Follow style\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("follow_style")+.5f))+",\"options\":[\"Consistent\",\"Dynamic\"]},";
+            s+="{\"type\":\"note\",\"text\":\"Consistent (default): the drone keeps the distance, side and height you chose; jumps, ramps, corners and speed do not change them (terrain protection, braking and the collision bubble still work). Dynamic: the cinematic follower of 1.3.2 - the distance grows with speed, opens and climbs before a jump, swings out to the side in corners and before jumps. The tuning values below belong to Dynamic (Orbit angle, Climb before jumps, Jump reaction, Anticipation) except Follow distance, which both use.\"}";
+            first=false;}
         for(auto&p:ps)if(!strcmp(p.page,pg[i][0])){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
             bool mod=p.keep?fabsf(p.v-p.def[1])>1e-4f:preset<3?false:fabsf(p.v-p.def[1])>1e-4f;
             snprintf(b,512,"%s{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",

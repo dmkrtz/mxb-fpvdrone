@@ -340,7 +340,9 @@ static void draw(){
         if(i>0&&q.s[i].t>at){auto& a=q.s[i-1];auto& b=q.s[i];float k=b.t>a.t?float(at-a.t)/float(b.t-a.t):1.f;k=std::clamp(k,0.f,1.f);
             for(int j=0;j<6;j++){float x=a.p[j],y=b.p[j];if(j>=3){float dd=y-x;while(dd>3.14159265f)dd-=6.2831853f;while(dd<-3.14159265f)dd+=6.2831853f;y=x+dd;}d.p[j]=x+(y-x)*k;}}
         else memcpy(d.p,q.s[q.n-1].p,sizeof d.p);
-        {auto& l=q.s[q.n-1];d.hasCam=l.hasCam;memcpy(d.cam,l.cam,sizeof d.cam);}   // (whole degrees, 20 a second: no interpolation)
+        {auto& l=q.s[q.n-1];d.hasCam=l.hasCam;memcpy(d.cam,l.cam,sizeof d.cam);   // the FPV pan / tilt (whole degrees, 20 a second, no new data on the wire):
+         if(i>0&&q.s[i].t>at&&q.s[i-1].hasCam&&q.s[i].hasCam){auto& a=q.s[i-1];auto& b=q.s[i];float k=b.t>a.t?std::clamp(float(at-a.t)/float(b.t-a.t),0.f,1.f):1.f;   // alpha.5c: drawn between the two samples like the position
+            d.hasCam=true;for(int j=0;j<2;j++)d.cam[j]=a.cam[j]+(b.cam[j]-a.cam[j])*k;}}
         if(!q.model.empty()){auto it=models.find(q.model);if(it!=models.end()&&it->second){d.m=it->second;d.custom=true;}}
         list.push_back(d);}}
     if(list.empty())return;
