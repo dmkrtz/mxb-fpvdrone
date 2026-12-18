@@ -18,7 +18,7 @@ static void sample(){
             if(std::isfinite(r.x)&&std::isfinite(r.y)&&std::isfinite(r.z)&&fabsf(r.x)<20000&&fabsf(r.z)<20000)ground::learn(r.x,r.y,r.z);}}}
     static int last=-1;
     if(revision!=frame.revision||last!=frame.count){
-        if(revision!=frame.revision){reset();buildPath();ground::seen.clear();}
+        if(revision!=frame.revision){reset();buildPath();ground::seen.clear();zbuf::forget();fx::note("new track: learned ground cleared\n");}
         revision=frame.revision;last=frame.count;
         auto& r=frame.riders[0];
         fx::note("race feed n=%d segments=%d id=%d xyz=%.2f %.2f %.2f yaw=%.2f progress=%.5f\n",last,frame.segments,r.id,r.x,r.y,r.z,r.yaw,r.progress);
