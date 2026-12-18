@@ -17,6 +17,7 @@ static float latch;            // L1 / R1 latched roll rate, rad/s
 static float thrustG=1;        // thrust in g (for the sound)
 static float throttle;         // stick throttle 0..1 (HUD / log)
 static bool active,leveling;
+static bool panOn;   // FPV / Action view: the camera pans left / right by "pan" about the quad's up axis
 static bool forceAngle,holdAlt;   // Top Down view: Angle self-level and altitude hold (set by drone.h every frame)
 static bool onGround,resting,armed=true;   // armed: motors running (off after F6 start and after a long L2 on the ground)
 static float disarmT;
@@ -54,7 +55,9 @@ static float thrCurve(float t){
 // FPV camera: the body pitched nose-up by the uptilt.
 static void camera(float* x,float* y,float* z,float tiltDeg=-1000.f){
     float u=(tiltDeg>-999.f?tiltDeg:tune::g("uptilt"))*.0174533f,cu=cosf(u),su=sinf(u);
-    for(int i=0;i<3;i++){x[i]=R[0][i];y[i]=R[1][i]*cu-R[2][i]*su;z[i]=R[2][i]*cu+R[1][i]*su;}
+    float p=panOn?tune::g("pan")*.0174533f:0.f,cp=cosf(p),sp=sinf(p);
+    for(int i=0;i<3;i++){float r=R[0][i]*cp-R[2][i]*sp,f=R[2][i]*cp+R[0][i]*sp;   // turned right by the pan
+        x[i]=r;y[i]=R[1][i]*cu-f*su;z[i]=f*cu+R[1][i]*su;}
 }
 // thr 0..1, yaw / pitch / roll -1..1 (pitch + = stick forward = nose down, roll + = right)
 static void fly(float thr,float yaw,float pit,float rol,bool lb,bool rb,float dt,float* vel){

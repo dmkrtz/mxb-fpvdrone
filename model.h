@@ -184,8 +184,10 @@ static void parts(){
     // FPV camera between the plates at the nose, tilted up by the camera uptilt.
     {float keepU[3][3],keepO[3];memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
      const float t=tune::g("uptilt")*.0174533f,ct=cosf(t),st=sinf(t);
+     const float pn=tune::g("pan")*.0174533f,cpn=cosf(pn),spn=sinf(pn);
      for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*.012f+keepU[2][i]*.060f)*S;
-        U[1][i]=keepU[1][i]*ct-keepU[2][i]*st;U[2][i]=keepU[2][i]*ct+keepU[1][i]*st;}
+        float r=keepU[0][i]*cpn-keepU[2][i]*spn,f=keepU[2][i]*cpn+keepU[0][i]*spn;   // panned about the up axis, then tilted
+        U[0][i]=r;U[1][i]=keepU[1][i]*ct-f*st;U[2][i]=f*ct+keepU[1][i]*st;}
      tpu();box(-.0105f,0,0,.0012f,.008f,.006f);box(.0105f,0,0,.0012f,.008f,.006f);   // side mounts
      plastic();box(0,0,0,.0095f,.0095f,.007f);
      metal();barrel(0,0,.006f,.006f,.006f);
