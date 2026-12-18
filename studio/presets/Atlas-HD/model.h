@@ -264,10 +264,10 @@ static void parts(){
     metal(); box(0.000000f,0.027350f,-0.014000f,0.009000f,0.000350f,0.001250f);
     metal(); box(0.000000f,0.027350f,-0.008000f,0.009000f,0.000350f,0.001250f);
     metal(); box(0.000000f,0.027350f,-0.002000f,0.009000f,0.000350f,0.001250f);
-{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("uptilt"))*.017453293f;for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.014000f+B[2][j]*0.069000f);U[1][j]=B[1][j]*cosf(t)-B[2][j]*sinf(t);U[2][j]=B[2][j]*cosf(t)+B[1][j]*sinf(t);}
+{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("uptilt"))*.017453293f,pn=tune::g("pan")*.017453293f,cq=cosf(pn),sq=sinf(pn);for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.014000f+B[2][j]*0.069000f);float r=B[0][j]*cq-B[2][j]*sq,f=B[2][j]*cq+B[0][j]*sq;U[0][j]=r;U[1][j]=B[1][j]*cosf(t)-f*sinf(t);U[2][j]=f*cosf(t)+B[1][j]*sinf(t);}
     plastic(); box(0.000000f,0.000000f,0.000000f,0.009000f,0.008000f,0.007000f);
 memcpy(U,B,sizeof U);memcpy(O,P,sizeof O);}
-{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("uptilt")-90)*.017453293f;for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.014000f+B[2][j]*0.069000f);U[1][j]=B[1][j]*cosf(t)-B[2][j]*sinf(t);U[2][j]=B[2][j]*cosf(t)+B[1][j]*sinf(t);}
+{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("uptilt")-90)*.017453293f,pn=tune::g("pan")*.017453293f,cq=cosf(pn),sq=sinf(pn);for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.014000f+B[2][j]*0.069000f);float r=B[0][j]*cq-B[2][j]*sq,f=B[2][j]*cq+B[0][j]*sq;U[0][j]=r;U[1][j]=B[1][j]*cosf(t)-f*sinf(t);U[2][j]=f*cosf(t)+B[1][j]*sinf(t);}
     metal(); cyl(0.000000f,0.006000f,0.000000f,0.007000f,0.007000f,0.006000f,16);
     anod(); cyl(0.000000f,0.012000f,0.000000f,0.007000f,0.006600f,0.001000f,16);
     mat(0.030f,0.150f,0.380f,.7f,60); cyl(0.000000f,0.013000f,0.000000f,0.005700f,0.004700f,0.001700f,16);
