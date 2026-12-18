@@ -469,7 +469,7 @@ static void controls(HDC dc,bool track){
     // Riders are solid: the drone is pushed out of a 1.6 m bubble around each bike
     // (it flew straight through riders and bikes before).
     for(int i=0;i<chase::frame.count;i++){auto& r=chase::frame.riders[i];if(!chase::valid(r))continue;
-        auto q=chase::point(r);float dx=eye[0]-q.x,dz=eye[2]-q.z,dy=eye[1]-q.y,d=hypotf(dx,dz);
+        auto q=chase::rawPoint(r);float dx=eye[0]-q.x,dz=eye[2]-q.z,dy=eye[1]-q.y,d=hypotf(dx,dz);
         if(d>=1.6f||dy<-1.4f||dy>1.1f)continue;
         if(d<.05f){dx=sinf(body.yaw);dz=cosf(body.yaw);d=1;}
         float push=(1.6f-d)/1.6f,nx=dx/d,nz=dz/d;

@@ -76,7 +76,7 @@ While the drone flies, the controller is routed away from the bike. Without wind
 
 One pilot OSD covers every state: the pill bottom left names it (ACRO / ANGLE / HORIZON / TRAINER, FOLLOW, WATCH, FREE), the panel shows the matching values and the control strip with gamepad glyphs ([Kenney Input Prompts](https://kenney.nl/assets/input-prompts), CC0). It shows the followed rider with race position, number, name and ping; the name is coloured green (60 ms) to red (250 ms).
 
-Camera parameters and presets (Smooth / Balanced / Aggressive) are in MXB-UI's plugin settings (F8).
+Camera parameters and presets (Smooth / Balanced / Aggressive) are in MXB-UI's plugin settings (F8). Follow style (F8 > Follower): **Consistent** (default) keeps the distance, side and height you chose, whatever jumps, corners and speed do; **Dynamic** is the cinematic follower of 1.3.2 / alpha 4 (opens up and swings out before jumps and in corners).
 
 ## Shadow
 

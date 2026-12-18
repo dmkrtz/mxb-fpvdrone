@@ -4,18 +4,22 @@
 #pragma once
 #include "race_feed.h"
 #include "rig.h"
+#include "follow_form.h"
+#include "stable_target.h"
 namespace chase {
 static race::Segment line[8192];
 static race::Frame frame;
 static unsigned revision=~0u;
 static void buildPath();
 static void reset();
+static void stableStep();
 static void sample(){
     if(!H->readRace(&frame,line,revision,8192)){frame.count=0;return;}
     {static unsigned long long learned;
      if(frame.stamp!=learned){learned=frame.stamp;
         for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];
             if(std::isfinite(r.x)&&std::isfinite(r.y)&&std::isfinite(r.z)&&fabsf(r.x)<20000&&fabsf(r.z)<20000)ground::learn(r.x,r.y,r.z);}}}
+    stableStep();
     static int last=-1;
     if(revision!=frame.revision||last!=frame.count){
         if(revision!=frame.revision){reset();buildPath();ground::seen.clear();zbuf::forget();fx::note("new track: learned ground cleared\n");}
@@ -38,7 +42,30 @@ struct V {
     V flat()const{return {x,0,z};}
     V unit()const{return *this*(1/std::max(.001f,len()));}
 };
-static V point(const race::Rider& r){return {r.x,r.y+1.f,r.z};}
+static V rawPoint(const race::Rider& r){return {r.x,r.y+1.f,r.z};}   // the bike as the game draws it: collision, braking distance, who is near whom
+// The stable tracking target (stable_target.h): the raw point while the rider rides, a virtual point in a crash. Follow, Watch and manual
+// Target Lock aim at this one. One state per rider id, advanced once per telemetry step by stableStep() (called from sample()).
+static std::unordered_map<int,stable::S> stab;static stable::Cfg stabCfg;static unsigned long long stabStamp;
+static V point(const race::Rider& r){
+    V raw=rawPoint(r);auto it=stab.find(r.id);
+    if(it==stab.end()||it->second.ph==stable::Phase::Riding)return raw;
+    const auto& s=it->second;
+    if(s.ph==stable::Phase::Recovery){const float u=std::clamp(s.rec/stabCfg.recover,0.f,1.f),k=u*u*(3.f-2.f*u);return {raw.x+s.off[0]*(1-k),raw.y+s.off[1]*(1-k),raw.z+s.off[2]*(1-k)};}
+    return {s.p[0],s.p[1],s.p[2]};
+}
+static void stableStep(){
+    // stable tracking target: one step per telemetry stamp (stamp = ms); a gap over 0.5 s or a rider that left = start clean
+    if(frame.stamp!=stabStamp){
+        const float dt=stabStamp?float(frame.stamp-stabStamp)*.001f:0.f;const bool fresh=!(dt>0&&dt<=.5f);stabStamp=frame.stamp;
+        for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];auto& st=stab[r.id];
+            if(fresh)stable::reset(st);
+            const V raw=rawPoint(r);const float rp[3]={raw.x,raw.y,raw.z};float o[3];
+            const auto before=st.ph;const auto after=stable::step(st,stabCfg,rp,r.crashed!=0,fresh?.016f:dt,o);
+            if(before!=after&&(after==stable::Phase::CrashDetected||after==stable::Phase::Settled||after==stable::Phase::Recovery||(before==stable::Phase::Recovery&&after==stable::Phase::Riding)))
+                fx::note("stable target %d: phase %d -> %d\n",r.id,int(before),int(after));}
+        if(stab.size()>frame.count+16){for(auto it=stab.begin();it!=stab.end();){bool in=false;for(int i=0;i<frame.count;i++)if(frame.riders[i].id==it->first)in=true;it=in?std::next(it):stab.erase(it);}}
+    }
+}
 static V dir(float a){return {sinf(a),0,cosf(a)};}
 static float wrap(float a){return atan2f(sinf(a),cosf(a));}
 static bool valid(const race::Rider& r){
@@ -156,11 +183,17 @@ static float idleT,orbitAng,idleSide,manualT,idleUp;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;static bool riderCrashed;   // the followed rider is crashed (drone.h: Top Down keeps its heading)
 static double delayNow=.1;
-static float crashT,jumpAhead,tilt,yawSpeed,crashK,crashR;static V crashDir;   // seconds left of the fly-past after a sudden stop
+static double missing;static float lastHead,yawRate,cut=1,clr,paceAvg,yawAvg;static V lastLp,vr;static bool haveLp;   // (were function statics: now resettable)
+static float formFlipT;static float crashT,jumpAhead,tilt,yawSpeed,crashK,crashR;static V crashDir;   // seconds left of the fly-past after a sudden stop
 static ULONGLONG stamp;
 static bool springInit=true;   // camera spring starts from the drone's own view
+// Everything the follower remembers about the previous rider / state (alpha.5c): a new lock, a rider switch, a new track must start clean.
+static void resetFollowState(){
+    jumpPrep=0;orbitA=orbitRate=0;formFlipT=0;rampAhead=0;antTurn=antBend=antTurn14=0;antApex=30;jumpAhead=0;
+    crashT=crashK=0;crashR=0;idleT=manualT=idleUp=0;lastHead=yawRate=0;cut=1;clr=0;paceAvg=yawAvg=0;haveLp=false;vr={};missing=0;blocked=false;
+}
 static void reset(){
-    mode=0;heldA=heldY=true;speed={};stamp=0;accel=0;
+    mode=0;heldA=heldY=true;speed={};stamp=0;accel=0;resetFollowState();stab.clear();stabStamp=0;
 }
 static int pick(const float* camera,const float* proj){
     float best=.24f;int result=-1;
@@ -198,7 +231,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         std::vector<int> order;for(int i=0;i<frame.count;i++)if(valid(frame.riders[i]))order.push_back(i);
         std::sort(order.begin(),order.end(),[](int a,int b){return raceDist(frame.riders[a])>raceDist(frame.riders[b]);});
         if(!order.empty()){auto& r=frame.riders[cycle>0?order.front():order.back()];
-            id=r.id;prev=point(r);stamp=frame.stamp;speed={};accel=0;bearing=heading;mode=2;aim=prev;baseY=lookY=aim.y;switchT=30.f;
+            resetFollowState();id=r.id;prev=point(r);stamp=frame.stamp;speed={};accel=0;bearing=heading;mode=2;aim=prev;baseY=lookY=aim.y;switchT=30.f;
             fx::note("chase picked from the order id=%d\n",id);}
         cycle=0;
     }
@@ -209,7 +242,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         int at=-1;for(int k=0;k<(int)order.size();k++)if(frame.riders[order[k]].id==id)at=k;
         if(order.size()>1){
             int n=(int)order.size(),k=at<0?0:((at-cycle)%n+n)%n;auto& r=frame.riders[order[k]];   // left = the rider behind, right = ahead
-            id=r.id;prev=point(r);aim=prev;lookY=aim.y;speed={};accel=0;
+            resetFollowState();id=r.id;prev=point(r);aim=prev;lookY=aim.y;speed={};accel=0;
             // Transition: fly over the track to him (no teleport), braked - see switchT.
             switchT=30.f;
             fx::note("chase switched id=%d\n",id);
@@ -236,7 +269,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         }
         if(want>=0)for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];if(r.id!=want||!valid(r))continue;
             bool starting=!mode;
-            id=r.id;prev=point(r);aim=prev;lookY=aim.y;speed={};accel=0;switchT=30.f;
+            resetFollowState();id=r.id;prev=point(r);aim=prev;lookY=aim.y;speed={};accel=0;switchT=30.f;
             if(starting){stamp=frame.stamp;bearing=heading;mode=2;baseY=aim.y;}
             fx::note("chase %s id=%d\n",starting?"auto-follow":"selected in the game's list",id);break;}
     }
@@ -246,7 +279,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     if(!mode&&(lock||follow)){
         int i=-1;if(preferId>=0)for(int k=0;k<frame.count;k++)if(frame.riders[k].id==preferId&&valid(frame.riders[k])){i=k;break;}
         if(i<0)i=pick(camera,proj);if(i<0){fx::note("chase no target\n");return false;}
-        auto& r=frame.riders[i];id=r.id;prev=point(r);stamp=frame.stamp;
+        resetFollowState();auto& r=frame.riders[i];id=r.id;prev=point(r);stamp=frame.stamp;
         speed={};accel=0;bearing=heading;mode=lock?2:1;aim=point(r);baseY=lookY=aim.y;
         // The distance the pilot chose is the new base: following keeps it (also in
         // corners, before jumps and while he stands) until B resets it.
@@ -267,8 +300,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // Short dropouts (packet loss, a rider respawning or warping) must not end the
     // chase: coast on the last known motion for up to 4 s, then give up. A warp
     // just resets the speed estimate instead of dropping the lock.
-    static double missing;
-    if(!rider){
+        if(!rider){
         missing+=dt;
         if(missing>4){mode=0;missing=0;std::fill_n(velocity,3,0.f);fx::note("chase lost\n");return false;}
         speed=speed*expf(-1.5f*dt);
@@ -315,7 +347,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     }
     p=aim;
     float pace=speed.flat().len();
-    float gap=(useLine?std::min(4.3f+.03f*pace,5.2f):std::min(4.8f+.03f*pace,5.8f))*tune::g("dist")*(mode==2?offFar:1.f);
+    const form::Style fstyle=tune::g("follow_style")>.5f?form::Style::Dynamic:form::Style::Consistent;   // alpha.5c: see follow_form.h
+    float gap=form::gap(fstyle,useLine,pace,tune::g("dist"),mode==2?offFar:1.f);
     // Heights: the drone flies over the smoothed terrain, not the rider's jumps;
     // the view follows the rider's height only slowly.
     // Surface under the rider (learned / centerline), else the rider's own height.
@@ -332,8 +365,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // sees the rider from the side, yawing to keep him in frame; out of the
         // corner it falls back in behind him.
         float riderHead=atan2f(path.x,path.z);
-        static float lastHead,yawRate;
-        float dh=wrap(riderHead-lastHead);lastHead=riderHead;
+                float dh=wrap(riderHead-lastHead);lastHead=riderHead;
         if(dt>0&&fabsf(dh)<1.f)yawRate+=(dh/dt-yawRate)*(1-expf(-3*dt));
         // The position frame follows his real direction of travel almost at once. A lagging
         // frame put "behind him" on the INSIDE of the corner (behind along the old
@@ -358,9 +390,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // Outside of the coming curve = against the side the centerline bends to.
         pre=std::clamp(fabsf(antBend)/.25f,0.f,1.f);
         V outside=right*(antBend>0?-1.f:1.f);
-        // Jump coming (steep ramp ahead) or airborne: open the distance to ~5.8 m.
-        jumpPrep+=(((rampAhead>.18f)||air>0?1.f:0.f)-jumpPrep)*(1-expf(-dt/(rampAhead>.18f||air>0?.12f:.5f)));
-        float farK=mode==2?offFar:1.f,g2=gap+(std::max((useLine?5.0f:5.6f)*tune::g("dist")*farK,gap)-gap)*jumpPrep;
+        float farK=mode==2?offFar:1.f;   // (the jump preparation, the opened distance and the orbit: follow_form.h, after the crash block)
         // Fly-by orbit (FPV slingshot): the position is an ANGLE around the rider,
         // 0 = straight behind, -90 deg = left of him, +90 = right. Right-hander:
         // swing out left and up to level / slightly ahead of him; left-hander:
@@ -371,25 +401,11 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // 14 m keeps the orbit at 0; real corners scale it up to 65 deg outside.
         // Progressive curve: only marked corners get the full fly-by.
         // track turn (deg): 10 -> 0, 20 -> .15, 30 -> .35, 40 -> .65, 50 -> .9, 60+ -> 1
-        float tA=fabsf(antTurn14)*57.3f,of=0;
-        {static const float X[]={10,20,30,40,50,60},Y[]={0,.15f,.35f,.65f,.9f,1};
-         if(tA>=60)of=1;else for(int i=0;i<5;i++)if(tA>=X[i]&&tA<X[i+1])of=Y[i]+(Y[i+1]-Y[i])*(tA-X[i])/10.f;}
-        float turnDir=(antTurn14>0?1.f:-1.f)*of;
-        // Very tight 180s: a smaller orbit (40 deg) - no room for a wide fly-by.
-        float maxOrbit=tune::g("orbit");
-        if(tA>120.f)maxOrbit=std::min(maxOrbit,maxOrbit+(40.f-maxOrbit)*std::clamp((tA-120.f)/50.f,0.f,1.f));
-        float wantOrbit=-turnDir*maxOrbit*.01745f;
-        // Change of side only after 0.30 s of a stable opposite corner.
-        {static float flipT;bool opposite=wantOrbit*orbitA<0&&fabsf(orbitA)>.05f&&fabsf(wantOrbit)>.05f;
-         flipT=opposite?flipT+dt:0;if(opposite&&flipT<.3f)wantOrbit=0;}
-        if(jumpPrep>.01f){float side=orbitA!=0?(orbitA>0?1.f:-1.f):(turnDir>0?-1.f:1.f);
-            wantOrbit=wantOrbit+(side*.96f-wantOrbit)*jumpPrep*(fabsf(turnDir)<.5f?1.f:0.f);}
         // Airborne (whip, scrub): the orbit is frozen - only the track decides it,
         // never the bike's rotation in the air.
         dbgAir=air;dbgOk=useLine&&rider?1:0;
         // Calm, predictable orbit: in 0.75 s / out 0.95 s, at most 55 deg/s and
         // 110 deg/s^2 - no sudden change of perspective.
-        dbgWant=wantOrbit;
         // Crash camera: while the game reports him crashed, the orbit freezes, the
         // drone rises slowly to ~2.5 m and backs off to ~6 m on the side it is on,
         // keeping him and the crash site in frame; after he is back up it blends
@@ -398,14 +414,14 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         {static bool was;if(crashed&&!was){V d=pos-p;d.y=0;crashDir=d.len()>.5f?d.unit():back*-1.f;crashR=std::max(d.len(),3.5f);
             fx::note("chase: rider crashed - crash camera\n");}
          if(!crashed&&was)fx::note("chase: rider up again - back to the follower\n");was=crashed;}
+        float g2=gap,radius=gap,formClimb=0;   // (from form::step below)
         if(crashed){crashK+=(1-crashK)*(1-expf(-1.2f*dt));crashR+=(std::max(6.f,gap)-crashR)*(1-expf(-.8f*dt));}
         else crashK=std::max(0.f,crashK-dt/1.5f);
-        if(air<=1.f&&!crashed){float tau=fabsf(wantOrbit)>fabsf(orbitA)?.75f:.95f;
-            float wr=std::clamp((wantOrbit-orbitA)/tau*2.2f,-.96f,.96f);
-            orbitRate+=std::clamp(wr-orbitRate,-1.92f*dt,1.92f*dt);
-            orbitA+=orbitRate*dt;}
-        else orbitRate=0;
-        float radius=g2+((useLine?4.5f:5.0f)*tune::g("dist")*farK-g2)*std::clamp(fabsf(orbitA)/1.2f,0.f,1.f);
+        {form::Form F;F.orbitA=orbitA;F.orbitRate=orbitRate;F.jumpPrep=jumpPrep;F.flipT=formFlipT;
+         form::In fi;fi.style=fstyle;fi.useLine=useLine;fi.gap=gap;fi.dist=tune::g("dist");fi.farK=farK;fi.rampAhead=rampAhead;fi.air=air;fi.crashed=crashed;
+         fi.antTurn14=antTurn14;fi.maxOrbitDeg=tune::g("orbit");fi.jumpclimb=tune::g("jumpclimb");fi.dt=dt;
+         const form::Out fo=form::step(F,fi);
+         orbitA=F.orbitA;orbitRate=F.orbitRate;jumpPrep=F.jumpPrep;formFlipT=F.flipT;dbgWant=fo.want;g2=fo.g2;radius=fo.radius;formClimb=fo.climb;}
         V goal=p+(back*(-cosf(orbitA))+right*sinf(orbitA))*radius+right*offSide;
         // The real position angle (lagging bearing + orbit) never more than 75 deg
         // off the line straight behind his direction of travel.
@@ -418,7 +434,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         {V rel=goal-p;rel.y=0;float L=rel.len();
          if(L>3.3f){V n=rel*(1/L);float freeL=L;
             for(float s=1.5f;s<=L+1.f;s+=.5f){V q=p+n*s;if(zbuf::wall(q.x,q.z,p.y+.3f)){freeL=s-1.2f;break;}}
-            static float cut=1;float want=std::clamp(freeL/L,3.3f/L,1.f);
+            float want=std::clamp(freeL/L,3.3f/L,1.f);
             cut+=(want-cut)*(1-expf(-(want<cut?10.f:2.f)*dt));blocked=cut<.97f;
             goal=p+n*(L*std::min(cut,1.f));}}
         // Standing rider: slowly orbit around him.
@@ -454,7 +470,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         float corner=std::clamp(fabsf(orbitA)/std::max(.2f,tune::g("orbit")*.01745f),0.f,1.f);
         float hBase=tune::g("height")+(.85f-tune::g("height"))*std::clamp((pace-12.f)/18.f,0.f,1.f);
         float hWant=std::max(.5f,hBase+(2.1f-hBase)*corner+offUp+idleUp);
-        float target=riderGround+hWant+tune::g("jumpclimb")*jumpPrep;
+        float target=riderGround+hWant+formClimb;   // (Dynamic: climb before a jump; Consistent: 0)
         if(air>0)target=std::min(std::max(target,p.y-1.f+1.f),p.y-1.f+tune::g("airh"));
         target+=(riderGround+2.5f-target)*crashK;
         baseY+=(target-baseY)*(1-expf(-(target>baseY?6.f:(baseY-target>1.5f?6.f:3.5f))*dt));   // up quick, down soft - unless he drops away (landing, downhill)
@@ -471,7 +487,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         }
         // Terrain clearance raised goal.y above the wanted height: damp it, so a berm
         // or wall does not throw the drone up in one step.
-        {static float clr;float raise=goal.y-baseY;clr+=(raise-clr)*(1-expf(-(raise>clr?2.5f:1.5f)*dt));goal.y=baseY+std::min(raise,std::max(clr,0.f));}
+        {float raise=goal.y-baseY;clr+=(raise-clr)*(1-expf(-(raise>clr?2.5f:1.5f)*dt));goal.y=baseY+std::min(raise,std::max(clr,0.f));}
         V lead={speed.x,0,speed.z};
         V desired=(lead+(goal-pos)*tune::g("chase")).cap(tune::g("maxspeed"));
         // Never fall far behind: beyond 1.5x the wanted gap the excess is closed
@@ -483,7 +499,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // Surprise (slide, spin, crash, sudden stop): a human pilot cannot react
         // in time - the drone keeps its momentum, overshoots and swings past the
         // rider, and only after a reaction time works back to its position.
-        {static float paceAvg,yawAvg;
+        {
          paceAvg+=(pace-paceAvg)*(1-expf(-1.5f*dt));
          float yr=fabsf(yawRate);yawAvg+=(yr-yawAvg)*(1-expf(-1.5f*dt));
          bool stop=paceAvg>8.f&&pace<.55f*paceAvg;          // lost speed suddenly
@@ -538,9 +554,9 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         //    before a 3.3 m bubble (10 m/s^2) - he brakes for a jump face or crashes,
         //    the drone stops short instead of flying into / past him;
         //  - nobody is ever closer than 3.0 m (target) / 2.2 m (other riders).
-        {V lp=rider?point(*rider):p;static V lastLp,vr;static bool have;
-         if(have&&dt>0&&(lp-lastLp).len()<3.f){V raw=(lp-lastLp)*(1/dt);vr=vr+(raw-vr)*(1-expf(-dt/.1f));}else vr=speed;
-         lastLp=lp;have=true;
+        {V lp=rider?rawPoint(*rider):p;
+         if(haveLp&&dt>0&&(lp-lastLp).len()<3.f){V raw=(lp-lastLp)*(1/dt);vr=vr+(raw-vr)*(1-expf(-dt/.1f));}else vr=speed;
+         lastLp=lp;haveLp=true;
          V rel=lp-pos;float d=rel.len();
          if(d>1e-3f){V n=rel*(1/d);float closing=(v.x-vr.x)*n.x+(v.y-vr.y)*n.y+(v.z-vr.z)*n.z;
             float allow=sqrtf(2*10.f*std::max(d-3.3f,0.f));
@@ -548,7 +564,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         velocity[0]=v.x;velocity[1]=v.y;velocity[2]=v.z;
         ground::move(eye,velocity,dt);
         for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];if(!valid(r))continue;
-            V q=point(r);float R=r.id==id?3.0f:2.2f;V dd=V{eye[0],eye[1],eye[2]}-q;float L=dd.len();
+            V q=rawPoint(r);float R=r.id==id?3.0f:2.2f;V dd=V{eye[0],eye[1],eye[2]}-q;float L=dd.len();
             if(L<R){if(L<.05f){dd={0,1,0};L=1;}V o=q+dd*(R/L);eye[0]=o.x;eye[1]=std::max(o.y,eye[1]);eye[2]=o.z;}}
         // Acro quad: the frame tilts into its acceleration (thrust only along the body
         // axis). Coordinated turn: roll from the sideways acceleration plus the yaw
