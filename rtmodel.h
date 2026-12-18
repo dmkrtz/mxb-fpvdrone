@@ -94,6 +94,7 @@ static Result parse(const std::string& text,Model& out){
 }
 // The model in use (empty = the built-in quad).
 static Model cur;static bool active=false;
-static Result set(const std::string& text){Model m;auto r=parse(text,m);if(r.ok){cur=std::move(m);active=true;}return r;}
-static void clear(){active=false;cur=Model();}
+static std::string curText;static unsigned curStamp=0;   // the file of the model in use (sent to the relay), changes counter
+static Result set(const std::string& text){Model m;auto r=parse(text,m);if(r.ok){cur=std::move(m);active=true;curText=text;curStamp++;}return r;}
+static void clear(){active=false;cur=Model();curText.clear();curStamp++;}
 }
