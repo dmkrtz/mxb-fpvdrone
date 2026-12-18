@@ -201,7 +201,7 @@ static void draw(const GLint* vp){
         if(drone::crtEnd&&t<1){if(!tex)build();crtStatic(float(vp[2]),float(vp[3]),1-t);}}
     if(!tune::osdOn||!drone::enabled){haveHome=false;return;}
     const bool AC=acro::active;   // acro: flight values; free flight / follow / watch: what fits there
-    if(drone::hideHud){if(drone::crt>.01f)crtStatic(float(vp[2]),float(vp[3]),drone::crt);return;}
+    if(drone::hideHud||drone::view==2){if(drone::crt>.01f)crtStatic(float(vp[2]),float(vp[3]),drone::crt);return;}
     if(!haveHome||(AC&&acro::resting)){memcpy(home,drone::eye,12);haveHome=true;}   // home = where it last took off
     if(!tex)build();if(!tex)return;
     float W=float(vp[2]),Hh=float(vp[3]),u=Hh/1080.f,cx=W/2,cy=Hh/2;
@@ -331,7 +331,7 @@ static void draw(const GLint* vp){
       sep(x+rw);x+=rw;
       swprintf(a,32,L"%+.0f\u00b0",roundf(drone::pitch*57.3f)+0.f);cellG(x,rw,7,L"PITCH",a,L"",drone::pitch/1.5708f,true,false,false);sep(x+rw);x+=rw;
       swprintf(a,32,L"%.1f",zoom);cellG(x,rw,8,L"ZOOM",a,L"x",(zoom-1)/9.f,false,false,false);sep(x+rw);x+=rw;
-      wcscpy(a,drone::thirdPerson?L"3RD":L"1ST");cellG(x,rw,4,L"VIEW",a,L"",0,false,false,false);}}
+      wcscpy(a,drone::viewShort(drone::view));cellG(x,rw,4,L"VIEW",a,L"",0,false,false,false);}}
     // ---- state pill above the panel: what the drone does right now (ACRO / ANGLE /
     // HORIZON / TRAINER, FOLLOW, WATCH, FREE); beside it the other flight modes greyed,
     // or the followed rider ----

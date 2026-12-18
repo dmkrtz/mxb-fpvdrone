@@ -40,6 +40,8 @@ static P ps[]={
  {"thrmid","Throttle mid","acro",.35f,.1f,.9f,.01f,"%.2f",{.35f,.35f,.35f},true},
  {"threxpo","Throttle expo","acro",0,0,1,.05f,"%.2f",{0,0,0},true},
  {"uptilt","Camera uptilt","acro",25,-30,60,1,"%.0f deg",{25,25,25},true},
+ {"atilt","Action cam tilt","acro",35,-30,60,1,"%.0f deg",{35,35,35},true},
+ {"tdh","Top Down height","acro",8,3,40,1,"%.0f m",{8,8,8},true},
  {"twr","Thrust / weight","acro",5,2,10,.5f,"%.1f",{5,5,5},true},
  {"adrag","Air drag","acro",1,.3f,2,.05f,"%.2fx",{1,1,1},true},
  {"maxtilt","Angle / Horizon: max tilt","acro",55,20,80,1,"%.0f deg",{55,55,55},true},
