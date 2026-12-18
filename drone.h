@@ -13,7 +13,7 @@ static float lens[16];
 static bool enabled,init,hideHud,thirdPerson,wpOn;
 // Views: 0 FPV, 1 3rd (chase camera behind the quad), 2 Action (a bit higher, own tilt, no OSD),
 // 3 Top Down (from above, for landing: Angle self-level + altitude hold). thirdPerson = the quad is drawn (views 1 and 3).
-static int view;static bool tdHad,panUsed;static ULONGLONG infoUntil;   // infoUntil: show the "controls changed" note until then
+static int view;static bool tdHad,panUsed;static ULONGLONG infoUntil;static bool infoPending;   // infoUntil: show the "controls changed" note until then
 static const wchar_t* viewShort(int v){static const wchar_t* n[]={L"1ST",L"3RD",L"ACT",L"TOP"};return n[v&3];}
 static const wchar_t* viewName(int v){static const wchar_t* n[]={L"FPV",L"3rd person",L"Action cam",L"Top down"};return n[v&3];}
 
@@ -57,7 +57,7 @@ static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true
 static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 static void toggle(bool on){
     tune::set("pan",0.f,false);
-    if(on&&tune::infoSeen<131){infoUntil=GetTickCount64()+25000;tune::infoSeen=131;tune::save();fx::note("controls changed info (1.3.1) shown once\n");}
+    if(on&&tune::infoSeen<131)infoPending=true;   // shown (8 s) and marked as seen when the HUD really draws it
     // Replay / spectate overlay: the game toggles it with Space. Until the loader's
     // UI hiding catches the overlay, press Space for it (as before).
     auto replayUi=[&](bool on_){
@@ -194,7 +194,7 @@ static void controls(HDC dc,bool track){
          if(GetTickCount64()>next){if(next)fx::note("fov check: %d jumps in %d frames, proj5 %.3f, zoom %.2f\n",flips,frames,lp,fovK);flips=frames=0;next=GetTickCount64()+5000;}}}
     {static bool heldL,heldR;bool l=g.wButtons&XINPUT_GAMEPAD_DPAD_LEFT,r=g.wButtons&XINPUT_GAMEPAD_DPAD_RIGHT;
      l=l||(kb&&down(VK_OEM_COMMA));r=r||(kb&&down(VK_OEM_PERIOD));
-     if(l&&!heldL)chase::cycle=-1;if(r&&!heldR)chase::cycle=1;   // rider selection, in every mode
+     if(!(acro::active&&chase::mode==0)){if(l&&!heldL)chase::cycle=-1;if(r&&!heldR)chase::cycle=1;}   // rider selection (not while flying acro: a stray touch must not start Follow)
      heldL=l;heldR=r;}
     // Cinema drone mode (G / R3 + Y): the FPV camera pans up to 45 deg off the flight direction while the
     // drone flies straight on (never in acro: a racing drone's camera is fixed). Free flight: R3 held + right
@@ -209,7 +209,8 @@ static void controls(HDC dc,bool track){
         if(chase::mode){float in=std::clamp(rx+kk,-1.f,1.f);panV+=(in*lim-panV)*(1-expf(-8.f*dt));}
         else{float in=std::clamp((r3Held?rx:0.f)+kk,-1.f,1.f);
             if(fabsf(in)>.05f)panV+=in*90.f*dt;else if(fabsf(panV)<2.f)panV=0;   // magnetic centre
-            if(r3Held)turn=0;}   // R3 + RS X pans, it must not turn the drone
+            static bool lat;if(r3Held)lat=true;else if(lat&&fabsf(rx)<.1f)lat=false;
+            if(lat)turn-=rx;}   // R3 + RS X pans; after R3 is released the stick must return to centre before it turns the drone
         panV=std::clamp(panV,-lim,lim);}
      else{panV+=(0-panV)*(1-expf(-8.f*dt));if(fabsf(panV)<.05f)panV=0;}
      tune::set("pan",panV,false);
@@ -238,6 +239,7 @@ static void controls(HDC dc,bool track){
     aimOk=chase::mode==0&&selHeld&&aimGround(aimPos);   // only while a landing is being aimed (Select held)
     {auto n=[](SHORT v){return std::clamp(v/32767.f,-1.f,1.f);};acro::stk[0]=n(g.sThumbLX);acro::stk[1]=n(g.sThumbLY);acro::stk[2]=n(g.sThumbRX);acro::stk[3]=n(g.sThumbRY);}   // OSD sticks, every mode
     if(!acro::active){signal=1;crt=0;}   // the video range applies to free acro flight
+    if(infoUntil&&(g.wButtons&(XINPUT_GAMEPAD_A|XINPUT_GAMEPAD_B|XINPUT_GAMEPAD_X|XINPUT_GAMEPAD_Y|XINPUT_GAMEPAD_START)))infoUntil=0;   // any button closes the note
     // R3 + Y: Cinema drone mode on / off (the R3 combos do not reach the follower buttons)
     {static bool hy;bool y=r3Held&&(g.wButtons&XINPUT_GAMEPAD_Y);if(y&&!hy){bool on=tune::g("cinema")<=.5f;tune::set("cinema",on?1.f:0.f,true);fx::note("cinema drone mode %s\n",on?"on":"off");}hy=y;}
     if(chase::update(((g.wButtons&XINPUT_GAMEPAD_A)&&!r3Held)||(kb&&down('L')),

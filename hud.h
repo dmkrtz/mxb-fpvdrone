@@ -162,13 +162,14 @@ static void draw(const GLint* vp){
     {static unsigned g=glctx::gen;if(g!=glctx::gen){g=glctx::gen;tex=0;shown.clear();}}
     const wchar_t* names[]={L"Drone Mode (free)",L"LOCKED IN",L"Drone Mode (follower)"};
     // Acro with the pilot OSD: osd.h draws the control help itself, in its own style.
+    if(drone::infoPending){drone::infoPending=false;drone::infoUntil=GetTickCount64()+8000;tune::infoSeen=131;tune::save();fx::note("controls changed info (1.3.x) shown once\n");}
     const bool info=drone::infoUntil>GetTickCount64();   // one-time "controls changed" note after an update
     if(tune::osdOn&&!info)return;   // the pilot OSD (osd.h) shows every state and its controls
     std::wstring title=names[chase::mode];
     if(chase::mode==0&&acro::active){static const wchar_t* t[]={L"",L"Drone Mode (acro)",L"Drone Mode (angle)",L"Drone Mode (horizon)",L"Drone Mode (acro trainer)"};
         title=t[std::clamp(tune::fmode,1,4)];if(tune::altHold)title+=L" \u00b7 alt hold";if(!acro::armed)title+=L" \u00b7 motors off";}
     auto list=hints();
-    if(info){title=L"Controls changed in 1.3.1";list={{L"PGUP/PGDN",L"Zoom (also R3+RB/LB)"},{L"G",L"Cinema mode (also R3+Y)"},{L"D-PAD LR",L"Rider select, always"},
+    if(info){title=L"Controls changed (1.3)";list={{L"PGUP/PGDN",L"Zoom (also R3+RB/LB)"},{L"G",L"Cinema mode (also R3+Y)"},{L"D-PAD LR",L"Rider select, always"},
         {L"R3+RS X",L"Cinema pan, free flight (J / K)"},{L"RS X",L"Cinema pan while following"},{L"LB+RB",L"Hover, even with R3"},{L"ACTION",L"Locked camera: tilt only"}};}
     std::wstring id=title+L"\n";for(auto& it:list){id+=it.key;id+=L'|';id+=it.label;id+=L';';}
     if(id!=shown||!tex)build(title,list,id);
