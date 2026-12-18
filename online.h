@@ -159,10 +159,7 @@ static void onText(const std::string& msg){
     else if(t=="error"){std::string e=jstr(v,"error");setStatus("The relay closed the connection ("+e.substr(0,20)+").");}
 }
 static void onBinary(const unsigned char* b,DWORD n){
-    if(n!=30||b[0]!=1)return;
-    int id=b[1]|(b[2]<<8);Sample s;memcpy(s.p,b+3,24);s.t=GetTickCount64();
-    for(float f:s.p)if(!std::isfinite(f)||std::fabs(f)>1e6f)return;
-    s.hasCam=rig::unpackCam(b+27,b[29],s.cam[0],s.cam[1]);   // bytes 25-26 of the pose + its flags (forwarded at 27 / 29)
+    int id;Sample s;if(!rig::decodePose(b,n,id,s.p,s.cam,s.hasCam))return;s.t=GetTickCount64();   // (rig.h, tested in tools/rig_test.cpp)
     std::lock_guard<std::mutex> g(mx);auto it=peers.find(id);if(it==peers.end())return;
     auto& q=it->second;if(q.n==8){memmove(q.s,q.s+1,7*sizeof(Sample));q.n=7;}q.s[q.n++]=s;q.seen=s.t;
 }
@@ -175,7 +172,7 @@ static DWORD WINAPI sendLoop(LPVOID){
         auto now=GetTickCount64();
         if(now>=nextPose){nextPose=now+50;
             float p[6],pc[2];bool fresh;unsigned char fl;{std::lock_guard<std::mutex> g(mx);fresh=poseFresh;poseFresh=false;memcpy(p,pose,sizeof p);memcpy(pc,poseCam,sizeof pc);fl=poseFlags;}
-            if(fresh){unsigned char b[28]={1};memcpy(b+1,p,24);rig::packCam(pc[0],pc[1],b+25);b[27]=fl|rig::FLAG_CAM;if(wsSend(b,28,false))lastSent=now;}
+            if(fresh){unsigned char b[rig::POSE_LEN];rig::encodePose(p,pc,fl,b);if(wsSend(b,rig::POSE_LEN,false))lastSent=now;}
             else if(now-lastSent>5000){if(wsText("{\"t\":\"ping\"}"))lastSent=now;}}   // keep-alive while the own drone is parked
         // token: a new one 2 minutes before it runs out
         Want w;std::string tok;long long exp;{std::lock_guard<std::mutex> g(mx);w=want;tok=token;exp=tokenExp;}

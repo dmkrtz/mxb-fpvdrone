@@ -22,7 +22,7 @@ static std::string outDir;
 struct Sim{
     Ref ref;Body body;Gimbal gim;bool md=false;float turnIdle=1e9f,yawRate=0;
     float pos[3]={0,0,0},vel[3]={0,0,0},acc[3]={0,0,0};
-    bool cine=true;int bh=0;float speed=18;float lim=45*DEG;
+    bool cine=true;int bh=0;float speed=18;float lim=45*DEG;float rearm=NEUTRAL_MIN;
     bool legacy=false;   // 1.3.2 coupling: the stick moves relative to the body (what 1.4 must never do)
     float maxBodyStep=0,maxCamStep=0;
     void reset(float yaw){resetRef(ref,yaw);resetBody(body,yaw);resetGimbal(gim,yaw);yawRate=0;turnIdle=1e9f;md=false;
@@ -34,7 +34,7 @@ struct Sim{
         const float dTurn=dt*yawRate;
         turnIdle=(std::fabs(turn)>.05f||std::fabs(yawRate)>.02f)?0.f:std::min(turnIdle+dt,1e9f);
         {bool m=cine&&bh==0;if(md&&!m)resetRef(ref,body.yaw);md=m;}
-        updateRef(ref,std::hypot(forward,strafe),dTurn,md,camWorld(),dt);
+        updateRef(ref,std::hypot(forward,strafe),dTurn,md,camWorld(),dt,rearm);
         if(legacy)ref.yaw=body.yaw;
         if(md)body.yaw=wrap(body.yaw+dTurn);else body.yaw=ref.yaw;turnRig(gim,dTurn);
         float target[3];{float h[2];intent(ref.yaw,forward,strafe,speed,h);target[0]=h[0];target[1]=0;target[2]=h[1];}
@@ -222,6 +222,96 @@ int main(int argc,char** argv){
 
     // ---- 12. modelTilt: Stabilized = look pitch seen from the leaning body, acro = mount angle
     {CHECK(std::fabs(modelTilt(false,25,-17.6f*DEG,.1f)-(-17.6f+.1f/DEG))<1e-3f);CHECK(modelTilt(true,25,-1,1)==25);}
+
+
+    // ================= additional alpha.3 verification (Dominik 18.12.) =================
+    // ---- 13. neutral re-arm delay of the reference: 50 / 100 / 150 / 200 ms (200 ms stays the implementation)
+    {printf("\n  re-arm delay comparison (Movement Direction, camera 44 deg off the reference when the stick comes back):\n");
+     Csv csv("alpha3_rearm.csv","delay_ms,fps,case,param,relatched,ref_jump_deg");
+     auto prime=[](Sim& s,float dt){int n=int(std::lround(2/dt));for(int i=0;i<n;i++)s.step(0,1,0,0,dt);};   // right 2 s: body +90, camera dragged to +44
+     for(int dms:{50,100,150,200}){
+        printf("   %3d ms:",dms);
+        for(int fps:{30,60,144}){float dt=1.f/fps;
+            // a) exact neutral gap: shortest gap that re-latches
+            int shortest=-1;
+            for(int gap=0;gap<=300;gap+=5){Sim s;s.rearm=dms/1000.f;s.reset(0);prime(s,dt);float r0=s.ref.yaw;
+                int n=int(std::lround(gap/1000.f/dt));for(int i=0;i<n;i++)s.step(0,0,0,0,dt);s.step(0,-1,0,0,dt);
+                bool re=adiff(s.ref.yaw,r0)>1e-4f;if(csv.f)fprintf(csv.f,"%d,%d,gap_ms,%d,%d,%.2f\n",dms,fps,gap,int(re),deg(adiff(s.ref.yaw,r0)));
+                if(re&&shortest<0)shortest=int(std::lround(n*dt*1000));}
+            printf("  %3d fps: re-latch from %3d ms neutral |",fps,shortest);}
+        printf("\n");
+        // b) a quick reversal right -> left: stick swept linearly over S ms, |stick| < 0.15 for 15 %% of S
+        printf("          reversal sweep (60 fps):");
+        for(int S:{100,200,400,800,1200,1500,2000}){Sim s;s.rearm=dms/1000.f;s.reset(0);float dt=1/60.f;prime(s,dt);float r0=s.ref.yaw;
+            int n=int(std::lround(S/1000.f/dt));for(int i=0;i<=n;i++){float x=1-2.f*i/n;s.step(0,x,0,0,dt);}for(int i=0;i<30;i++)s.step(0,-1,0,0,dt);
+            bool re=adiff(s.ref.yaw,r0)>1e-4f;printf(" %d ms %s",S,re?"RE-LATCH":"kept");if(csv.f)fprintf(csv.f,"%d,60,sweep_ms,%d,%d,%.2f\n",dms,S,int(re),deg(adiff(s.ref.yaw,r0)));}
+        printf("\n");
+        // c) worn stick: after the deadzone it wanders around 0.08 (below the 0.15 release), plus a real touch > 0.3 every ~7 s
+        {Sim s;s.rearm=dms/1000.f;s.reset(0);float dt=1/60.f;unsigned q=4242;int ev=0;float v=.08f;
+         for(int i=0;i<3600*10;i++){q=q*1664525u+1013904223u;float u=((q>>9)&0xffff)/65535.f;v+=(.08f-v)*.05f+(u-.5f)*.06f;v=std::clamp(v,0.f,1.f);
+            float spike=((q>>3)%400==0)?.3f:0.f;s.step(0,v+spike,0,0,dt);if(s.ref.latched)ev++;}
+         printf("          worn stick (mean 0.08) + a touch > 0.3 every ~7 s, 10 min: %d latches = %.1f / min\n",ev,ev/10.f);
+         if(csv.f)fprintf(csv.f,"%d,60,worn_stick_latches_10min,0,%d,0\n",dms,ev);}}
+     // the implementation: 200 ms
+     {Sim s;s.reset(0);CHECK(s.rearm==.2f);float dt=1/60.f;prime(s,dt);float r0=s.ref.yaw;for(int i=0;i<11;i++)s.step(0,0,0,0,dt);s.step(0,-1,0,0,dt);CHECK(adiff(s.ref.yaw,r0)<1e-4f);
+      Sim t;t.reset(0);prime(t,dt);for(int i=0;i<12;i++)t.step(0,0,0,0,dt);t.step(0,-1,0,0,dt);CHECK(t.ref.latched);}}
+
+    // ---- 14. camera spring (follower look, chase.h): response metrics of a 90 deg step
+    {printf("\n  camera spring, 90 deg step (critically damped, w = 2 / tau); t10 = response, t90, settle = last time outside +-2 %%:\n");
+     Csv csv("alpha3_spring_metrics.csv","tau_s,fps,version,t10_ms,t90_ms,settle_ms,overshoot_pct,max_rate_deg_s");
+     Csv tr("alpha3_spring_step_tau0.04_30fps.csv","t,new_deg,old_deg");
+     for(float tau:{.04f,.06f,.14f,.22f,.32f,.9f}){float w=2/tau;
+        // analytic: x = 1 - (1 + w t) e^(-w t)
+        printf("   tau %.2f s (analytic t10 %.0f / t90 %.0f / settle %.0f ms, max %.0f deg/s)\n",tau,.5318f/w*1000,3.8897f/w*1000,5.8335f/w*1000,90*w/std::exp(1.f));
+        for(int fps:{30,60,144,0})for(int old=0;old<2;old++){
+            float x=0,v=0,t=0,t10=-1,t90=-1,settle=0,peak=0,maxr=0;const float T=PI/2;
+            std::vector<float> fr=frames(fps,3);
+            for(float dt:fr){float x0=x;
+                if(old){float k=std::min(dt,.05f);float e=wrap(T-x);v+=(w*w*e-2*w*v)*k;x=wrap(x+v*k);}else spring(x,v,T,w,dt,true);
+                t+=dt;float f=x/T;if(t10<0&&f>=.1f)t10=t;if(t90<0&&f>=.9f)t90=t;if(std::fabs(f-1)>.02f)settle=t;peak=std::max(peak,f);
+                if(dt>0)maxr=std::max(maxr,std::fabs(x-x0)/dt);
+                if(tr.f&&tau==.04f&&fps==30&&!old){}}
+            if(csv.f)fprintf(csv.f,"%.2f,%s,%s,%.0f,%.0f,%.0f,%.1f,%.0f\n",tau,fpsName(fps),old?"1.3.2 one step":"alpha.3 sub-steps",t10*1000,t90*1000,settle*1000,(peak-1)*100,deg(maxr));
+            if(fps!=0||!old)printf("     %-9s %-17s t10 %4.0f  t90 %4.0f  settle %4.0f ms  overshoot %6.1f %%  max %6.0f deg/s\n",fpsName(fps),old?"1.3.2 one step":"alpha.3 sub-steps",t10*1000,t90*1000,settle*1000,(peak-1)*100,deg(maxr));
+            if(!old&&fps>0){CHECK(std::fabs(t90-3.8897f/w)<1.f/fps+.011f);CHECK(peak<1.005f);}}}
+     // step trajectory, shortest look time at 30 fps: old vs new
+     if(tr.f){float w=2/.04f,xn=0,vn=0,xo=0,vo=0,t=0;for(float dt:frames(30,1)){spring(xn,vn,PI/2,w,dt,true);float k=std::min(dt,.05f),e=wrap(PI/2-xo);vo+=(w*w*e-2*w*vo)*k;xo=wrap(xo+vo*k);t+=dt;
+        fprintf(tr.f,"%.4f,%.3f,%.3f\n",t,deg(xn),deg(xo));}}}
+
+    // ---- 15. relay compatibility (O14): 1.3.2 and alpha.3 senders / receivers through the relay
+    {printf("\n  relay compatibility:\n");
+     static_assert(POSE_LEN==28&&FWD_LEN==30,"pose size unchanged");
+     // 1.3.2 sender (online.h at 16087b6), relay.js forwarding, 1.3.2 receiver
+     auto send132=[](const float* p,uint8_t fl,uint8_t* b){std::memset(b,0,28);b[0]=1;std::memcpy(b+1,p,24);short f=-1;std::memcpy(b+25,&f,2);b[27]=fl;};
+     auto relay=[](const uint8_t* d,size_t n,int id,uint8_t* out)->bool{if(n!=28||d[0]!=1)return false;
+        for(int i=0;i<6;i++){float v;std::memcpy(&v,d+1+i*4,4);if(!std::isfinite(v)||std::fabs(v)>1e6f)return false;}
+        out[0]=1;out[1]=uint8_t(id&255);out[2]=uint8_t((id>>8)&255);std::memcpy(out+3,d+1,27);return true;};
+     auto recv132=[](const uint8_t* b,size_t n,float* p)->bool{if(n!=30||b[0]!=1)return false;std::memcpy(p,b+3,24);for(int i=0;i<6;i++)if(!std::isfinite(p[i])||std::fabs(p[i])>1e6f)return false;return true;};
+     const float P[6]={123.5f,-4.25f,-987.f,2.9f,-.1f,.3f};uint8_t a[28],f[30];float p[6],cam[2];int id;bool has;int ok=0,n=0;
+     // 1.3.2 -> alpha.3 (armed and not armed): pose read, no camera (bytes 0xFF 0xFF are not taken as -1 deg)
+     for(uint8_t fl:{0,1}){send132(P,fl,a);CHECK(relay(a,28,7,f));n++;
+        bool r=decodePose(f,30,id,p,cam,has);CHECK(r&&id==7&&!has&&cam[0]==0&&std::memcmp(p,P,24)==0);ok+=r&&!has;}
+     printf("    1.3.2 -> alpha.3: pose identical, camera flag absent -> drawn as before (%d/%d)\n",ok,n);
+     // alpha.3 -> 1.3.2: same 28 bytes, same floats; the receiver never read bytes 25-27
+     {const float C[2]={-32.f,-17.6f};encodePose(P,C,FLAG_ARMED,a);CHECK(a[0]==1&&a[27]==(FLAG_ARMED|FLAG_CAM));CHECK(relay(a,28,300,f));
+      bool r=recv132(f,30,p);CHECK(r&&std::memcmp(p,P,24)==0);
+      printf("    alpha.3 -> 1.3.2: 28 bytes, accepted by the relay, pose bit-identical for the 1.3.2 receiver (%s)\n",r?"ok":"FAIL");
+      // alpha.3 -> alpha.3
+      bool r2=decodePose(f,30,id,p,cam,has);CHECK(r2&&id==300&&has&&cam[0]==-32&&cam[1]==-18&&std::memcmp(p,P,24)==0);
+      printf("    alpha.3 -> alpha.3: pose identical, camera pan %+.0f / tilt %+.0f deg (sent -32.0 / -17.6), id %d\n",cam[0],cam[1],id);}
+     // quantization, signedness, byte range over the whole range
+     {float worst=0;for(float v=-127;v<=127;v+=.013f){const float C[2]={v,-v};encodePose(P,C,0,a);relay(a,28,1,f);decodePose(f,30,id,p,cam,has);
+        worst=std::max({worst,std::fabs(cam[0]-v),std::fabs(cam[1]+v)});}
+      printf("    quantization -127..127 deg: worst error %.3f deg (whole degrees, rounding), signed i8 both ways\n",worst);CHECK(worst<=.5001f);}
+     // invalid values
+     {const float C[2]={NAN,INFINITY};encodePose(P,C,0,a);relay(a,28,1,f);decodePose(f,30,id,p,cam,has);CHECK(has&&cam[0]==0&&cam[1]==0);
+      const float B[2]={900,-900};encodePose(P,B,0,a);relay(a,28,1,f);decodePose(f,30,id,p,cam,has);CHECK(cam[0]==127&&cam[1]==-127);
+      float nanP[6];std::memcpy(nanP,P,24);nanP[3]=NAN;encodePose(nanP,B,0,a);CHECK(!relay(a,28,1,f));            // the relay drops it
+      std::memcpy(f+3,nanP,24);CHECK(!decodePose(f,30,id,p,cam,has));                                           // and so would the receiver
+      uint8_t g[30]={1};CHECK(!decodePose(g,29,id,p,cam,has)&&!decodePose(g,31,id,p,cam,has));g[0]=2;CHECK(!decodePose(g,30,id,p,cam,has));
+      uint8_t h[30]={};h[0]=1;h[27]=0x80;h[28]=0x7f;h[29]=FLAG_CAM;CHECK(decodePose(h,30,id,p,cam,has)&&cam[0]==-128&&cam[1]==127);   // a foreign -128: finite, drawn
+      printf("    invalid: NaN / inf camera -> 0, beyond +-127 -> clamped, NaN pose dropped by relay and receiver, wrong length / type dropped\n");}
+     printf("    size 28 -> 30 bytes and send rate (every 50 ms, online.h) unchanged; the relay (relay.js) is unchanged apart from a comment\n");}
 
     printf("%s: %d checks, %d failed\n",bad?"FAILED":"ok",checks,bad);
     return bad?1:0;
