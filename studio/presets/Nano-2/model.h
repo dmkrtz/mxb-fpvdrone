@@ -536,26 +536,26 @@ memcpy(U,B,sizeof U);memcpy(O,P,sizeof O);}
 memcpy(U,B,sizeof U);memcpy(O,P,sizeof O);}
 if(tune::dCam==1){
     tpu(); box(0.000000f,0.022000f,0.012000f,0.013000f,0.003000f,0.011000f);
-{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("atilt"))*.017453293f,pn=tune::g("pan")*.017453293f,cq=cosf(pn),sq=sinf(pn);for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.024000f+B[2][j]*0.012000f);float r=B[0][j]*cq-B[2][j]*sq,f=B[2][j]*cq+B[0][j]*sq;U[0][j]=r;U[1][j]=B[1][j]*cosf(t)-f*sinf(t);U[2][j]=f*cosf(t)+B[1][j]*sinf(t);}
+{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("atilt"))*.017453293f;for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.024000f+B[2][j]*0.012000f);U[1][j]=B[1][j]*cosf(t)-B[2][j]*sinf(t);U[2][j]=B[2][j]*cosf(t)+B[1][j]*sinf(t);}
     tpu(); box(0.000000f,0.002000f,0.000000f,0.014000f,0.003000f,0.010000f);
     plastic(); box(0.000000f,0.019000f,0.000000f,0.021000f,0.015000f,0.010000f);
     metal(); box(0.010000f,0.020000f,0.010000f,0.007000f,0.006000f,0.000500f);
     mat(1.000f,0.060f,0.025f,.7f,60); box(0.015000f,0.031000f,0.010000f,0.001000f,0.001000f,0.001000f);
 memcpy(U,B,sizeof U);memcpy(O,P,sizeof O);}
-{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("atilt")-90)*.017453293f,pn=tune::g("pan")*.017453293f,cq=cosf(pn),sq=sinf(pn);for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.024000f+B[2][j]*0.012000f);float r=B[0][j]*cq-B[2][j]*sq,f=B[2][j]*cq+B[0][j]*sq;U[0][j]=r;U[1][j]=B[1][j]*cosf(t)-f*sinf(t);U[2][j]=f*cosf(t)+B[1][j]*sinf(t);}
+{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("atilt")-90)*.017453293f;for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.024000f+B[2][j]*0.012000f);U[1][j]=B[1][j]*cosf(t)-B[2][j]*sinf(t);U[2][j]=B[2][j]*cosf(t)+B[1][j]*sinf(t);}
     metal(); cyl(-0.009000f,0.010000f,-0.022000f,0.009000f,0.009000f,0.004000f,16);
     mat(0.030f,0.150f,0.380f,.7f,60); cyl(-0.009000f,0.014000f,-0.022000f,0.007000f,0.006000f,0.001000f,16);
 memcpy(U,B,sizeof U);memcpy(O,P,sizeof O);}
 }
 if(tune::dCam==2){
     tpu(); box(0.000000f,0.022000f,0.012000f,0.013000f,0.003000f,0.011000f);
-{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("atilt"))*.017453293f,pn=tune::g("pan")*.017453293f,cq=cosf(pn),sq=sinf(pn);for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.024000f+B[2][j]*0.012000f);float r=B[0][j]*cq-B[2][j]*sq,f=B[2][j]*cq+B[0][j]*sq;U[0][j]=r;U[1][j]=B[1][j]*cosf(t)-f*sinf(t);U[2][j]=f*cosf(t)+B[1][j]*sinf(t);}
+{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("atilt"))*.017453293f;for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.024000f+B[2][j]*0.012000f);U[1][j]=B[1][j]*cosf(t)-B[2][j]*sinf(t);U[2][j]=B[2][j]*cosf(t)+B[1][j]*sinf(t);}
     tpu(); box(0.000000f,0.002000f,0.000000f,0.014000f,0.003000f,0.010000f);
     plastic(); box(0.000000f,0.014500f,0.000000f,0.014700f,0.010500f,0.007000f);
     metal(); box(0.007000f,0.015200f,0.007000f,0.004900f,0.004200f,0.000500f);
     mat(1.000f,0.060f,0.025f,.7f,60); box(0.010500f,0.022900f,0.007000f,0.001000f,0.001000f,0.001000f);
 memcpy(U,B,sizeof U);memcpy(O,P,sizeof O);}
-{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("atilt")-90)*.017453293f,pn=tune::g("pan")*.017453293f,cq=cosf(pn),sq=sinf(pn);for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.024000f+B[2][j]*0.012000f);float r=B[0][j]*cq-B[2][j]*sq,f=B[2][j]*cq+B[0][j]*sq;U[0][j]=r;U[1][j]=B[1][j]*cosf(t)-f*sinf(t);U[2][j]=f*cosf(t)+B[1][j]*sinf(t);}
+{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=(tune::g("atilt")-90)*.017453293f;for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*0.024000f+B[2][j]*0.012000f);U[1][j]=B[1][j]*cosf(t)-B[2][j]*sinf(t);U[2][j]=B[2][j]*cosf(t)+B[1][j]*sinf(t);}
     metal(); cyl(-0.006300f,0.007000f,-0.016600f,0.006300f,0.006300f,0.004000f,16);
     mat(0.030f,0.150f,0.380f,.7f,60); cyl(-0.006300f,0.011000f,-0.016600f,0.004900f,0.004200f,0.001000f,16);
 memcpy(U,B,sizeof U);memcpy(O,P,sizeof O);}

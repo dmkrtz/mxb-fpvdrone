@@ -40,8 +40,8 @@ static P ps[]={
  {"thrmid","Throttle mid","acro",.35f,.1f,.9f,.01f,"%.2f",{.35f,.35f,.35f},true},
  {"threxpo","Throttle expo","acro",0,0,1,.05f,"%.2f",{0,0,0},true},
  {"uptilt","Camera uptilt","acro",25,-30,60,1,"%.0f deg",{25,25,25},true},
- {"pan","Camera pan (Cinema mode, live)","acro",0,-45,45,1,"%+.0f deg",{0,0,0},true},
- {"cinema","Cinema drone mode (R3 + Y)","acro",0,0,1,1,"%.0f",{0,0,0},true},
+ {"pan","Camera pan (calculated, read only)","hidden",0,-45,45,1,"%+.0f deg",{0,0,0},true},
+ {"cinema","Cinema drone mode (G / R3 + Y)","hidden",0,0,1,1,"%.0f",{0,0,0},true},
  {"atilt","Action cam tilt","acro",35,-30,60,1,"%.0f deg",{35,35,35},true},
  {"tdh","Top Down height","acro",8,3,40,1,"%.0f m",{8,8,8},true},
  {"twr","Thrust / weight","acro",5,2,10,.5f,"%.1f",{5,5,5},true},
@@ -58,7 +58,7 @@ static bool soundOn=true;static float soundVol=.35f;
 static bool onlineOn=false;static std::string onlineMsg="Off.";   // Online (online.h): the player's consent, status line
 // Flight mode (LB / RB, Z / X): 0 Cinematic (the smooth free flight), 1 Acro, 2 Angle.
 // Throttle input for Acro / Angle: 0 right trigger, 1 left stick (centre 50 %), 2 left stick (centre = hover).
-static int fmode=0,thrIn=2;
+static int fmode=0,thrIn=2;static int infoSeen;   // infoSeen: the "controls changed" info was shown up to this version code (131 = 1.3.1)
 // Pad layout for Acro / Angle: 0 Game (LS pitch / roll like moving, RS X yaw, RT / LT up / down around hover),
 // 1 Mode 2 (FPV radio: LS throttle / yaw, RS pitch / roll). invPitch: stick up = nose up.
 static int layout=0;static bool invPitch=false;
@@ -86,7 +86,7 @@ static const char* pilotNotes[]={
  "ACRO with fast freestyle rates (900 deg/s at full stick) and a 30 deg camera for fast flight. For pilots who already fly acro.",
  "Custom: your own set-up. Pick a level above to load a recommended one."};
 static const char* modeNotes[]={
- "Cinematic: the smooth camera drone of this plugin (no real flight physics). Best for filming riders.",
+ "Stabilized: the smooth camera drone of this plugin (no real flight physics). Best for filming riders.",
  "Acro: the stick sets the rotation speed; let go and the quad keeps its angle. No self-levelling, flips possible. The real FPV way.",
  "Angle: the stick sets the tilt; let go and it levels itself. No flips. The easiest mode.",
  "Horizon: like Angle near the centre (levels itself), but at full stick it rotates freely and flips.",
@@ -98,7 +98,7 @@ static const Level levels[5]={
  {3,false,170,560,150,350,.35f,20,50,40},
  {1,false,200,670,180,450,.35f,25,55,35},
  {1,false,220,900,200,500,.30f,30,55,35}};
-static const char* fmodeNames[]={"Cinematic","Acro","Angle","Horizon","Acro Trainer"};
+static const char* fmodeNames[]={"Stabilized","Acro","Angle","Horizon","Acro Trainer"};
 static constexpr int NMODES=5;
 // Custom: the pilot's own acro set-up from F8 (mode, assists, rates, camera), kept
 // apart so LB / RB can step to the plain modes and back to CUSTOM without losing it.
@@ -107,7 +107,7 @@ inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;retu
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
 static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\npilot=%d\nd_frame=%d\nd_accent=%d\nd_props=%d\nd_tpu=%d\nd_ant=%d\nd_cam=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn),pilot,dFrame,dAccent,dProps,dTpu,dAnt,dCam);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);
-    fprintf(f,"online=%d\n",int(onlineOn));
+    fprintf(f,"online=%d\ninfo_seen=%d\n",int(onlineOn),infoSeen);
     fprintf(f,"c_have=%d\nc_on=%d\nc_fmode=%d\nc_alt=%d\nc_air=%d\n",int(haveCustom),int(customOn),cMode,int(cAlt),int(cAir));
     {int i=0;for(auto&p:ps){if(!strcmp(p.page,"acro")&&i<64)fprintf(f,"c_%s=%g\n",p.id,cVal[i]);i++;}}
     fclose(f);}}
@@ -124,11 +124,12 @@ static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
 static void load(const fs::path& root){
     file=root/L"fpvdrone_settings8.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
-        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"online"))onlineOn=v!=0;else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strncmp(k,"d_",2)){for(auto& o:dopts)if(!strcmp(o.id,k))*o.v=std::clamp(int(v),0,o.n-1);}else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;
+        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"online"))onlineOn=v!=0;else if(!strcmp(k,"info_seen"))infoSeen=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strncmp(k,"d_",2)){for(auto& o:dopts)if(!strcmp(o.id,k))*o.v=std::clamp(int(v),0,o.n-1);}else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;
             else if(!strcmp(k,"c_have"))haveCustom=v!=0;else if(!strcmp(k,"c_on"))customOn=v!=0;else if(!strcmp(k,"c_fmode"))cMode=std::clamp(int(v),1,NMODES-1);
             else if(!strcmp(k,"c_alt"))cAlt=v!=0;else if(!strcmp(k,"c_air"))cAir=v!=0;
             else if(!strncmp(k,"c_",2)){int i=0;for(auto&p:ps){if(i<64&&!strcmp(p.id,k+2))cVal[i]=v;i++;}}
             else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
+    else infoSeen=131;   // no settings yet = a new user: nothing changed for them
     if(pilot==5&&!haveCustom&&fmode>0){snapCustom();customOn=true;}   // an existing own set-up becomes CUSTOM
 }
 #include "share.h"
@@ -301,7 +302,7 @@ static std::string json(){
             auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"},";};
             s+="{\"type\":\"choice\",\"id\":\"pilot\",\"label\":\"Pilot level\",\"style\":\"dropdown\",\"value\":"+std::to_string(pilot)+",\"options\":[\"1 Beginner\",\"2 Learner\",\"3 Intermediate\",\"4 Advanced\",\"5 Freestyle pro\",\"Custom\"]},";
             s+=note(pilotNotes[pilot]);
-            s+="{\"type\":\"choice\",\"id\":\"fmode\",\"label\":\"Flight mode (LB / RB)\",\"value\":"+std::to_string(fmode)+",\"options\":[\"Cinematic\",\"Acro\",\"Angle\",\"Horizon\",\"Acro Trainer\"]},";
+            s+="{\"type\":\"choice\",\"id\":\"fmode\",\"label\":\"Flight mode (LB / RB)\",\"value\":"+std::to_string(fmode)+",\"options\":[\"Stabilized\",\"Acro\",\"Angle\",\"Horizon\",\"Acro Trainer\"]},";
             s+=note(modeNotes[fmode]);
             s+="{\"type\":\"choice\",\"id\":\"layout\",\"label\":\"Pad layout\",\"value\":"+std::to_string(layout)+",\"options\":[\"Game (LS move, RS turn, RT/LT up/down)\",\"Mode 2 (FPV radio)\"]},";
             s+=note(layout==0?"Game: like the normal drone. Left stick tilts the quad (up = nose down = forward), right stick turns, RT climbs, LT sinks; nothing pressed = hover thrust. Recommended on a gamepad.":"Mode 2: like a real FPV radio. Left stick = throttle (up / down) and yaw (left / right), right stick = pitch and roll. Choose this if you fly real quads or a simulator.");
@@ -319,6 +320,10 @@ static std::string json(){
             bool mod=p.keep?fabsf(p.v-p.def[1])>1e-4f:preset<3?false:fabsf(p.v-p.def[1])>1e-4f;
             snprintf(b,512,"%s{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
                 first?"":",",p.id,p.label,p.v,p.mn,p.mx,p.st,t,mod?"true":"false");s+=b;first=false;}
+        if(!strcmp(pg[i][0],"free")){   // Cinema drone mode (not in acro): a toggle + a note; the pan angle itself is read only (shown on the OSD)
+            s+=std::string(first?"":",")+"{\"type\":\"toggle\",\"id\":\"cinema\",\"label\":\"Cinema drone mode (G / R3 + Y)\",\"value\":"+std::string(g("cinema")>.5f?"true":"false")+"},";
+            s+=std::string("{\"type\":\"note\",\"text\":\"")+("Cinema: the FPV camera pans up to 45 deg off the flight direction while the drone flies straight on. Free flight: hold R3 and move the right stick left / right (or J / K). Follow / watch / locked on: right stick left / right (or J / K). Not in the acro modes. The action camera stays locked. The pan angle is shown on the OSD.")+"\"}";
+            first=false;}
         s+=shareItems(pg[i][0],!first);
         s+="]}";
     }
@@ -362,7 +367,8 @@ static void tick(){
             if(!strcmp(id,"layout")){layout=std::clamp(int(num(e,"\"value\":")),0,1);changed=true;}
             if(!strcmp(id,"inv_pitch")){invPitch=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"thr_in")){thrIn=std::clamp(int(num(e,"\"value\":")),0,2);changed=true;}
-            for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh"))pilot=5;changed=true;}}
+            for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh")&&strcmp(id,"atilt")&&strcmp(id,"tdh"))pilot=5;changed=true;}
+            if(!strcmp(id,"cinema")){for(auto&p:ps)if(!strcmp(p.id,"cinema"))p.v=strstr(e,"\"value\":true")?1.f:0.f;changed=true;}}
         else if(strstr(e,"\"type\":\"profile\"")){int k=int(num(e,"\"index\":"));if(k>=0&&k<4){apply(k);changed=true;}}
         else if(strstr(e,"\"type\":\"press\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
             if(!strncmp(id,"exp_",4)&&sharePage(id+4)){exportPage(id+4);ui->Publish(handle,json().c_str());}
