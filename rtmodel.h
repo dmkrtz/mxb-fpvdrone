@@ -12,10 +12,11 @@
 // Units: millimetres. Body axes x = right, y = up, z = forward. "a" per shape (mm):
 //   box  cx,cy,cz, halfW,halfH,halfL      cyl  cx,cy,cz(base), r0,r1,h[,segments]
 //   arm  x0,z0,x1,z1, w0,w1, y, thickness
-// "pn":1 (with "r"): the part also turns with the camera pan (FPV camera).
+// "pk":1 / 2 (with "r"): FPV / action camera part - turns with the live camera tilt (uptilt / atilt, "r" deg = offset) and the pan.
+// "pn":1 (with "r"): older files: the part only turns with the pan.
 // "r": the part is tilted about the x axis through (0,y,z) by deg (camera / antenna mounts).
 namespace rtmodel {
-struct Part{char kind;float col[3];float spec,shin;float a[8];int n;bool tilt,pan;float ty,tz,deg;};
+struct Part{char kind;float col[3];float spec,shin;float a[8];int n;bool tilt,pan;int pk;float ty,tz,deg;};   // pk: 1 FPV camera, 2 action camera (deg is then an offset to the live tilt)
 struct Hub{float x,z,dir;};
 struct Model{std::string name;std::vector<Part> parts;std::vector<Hub> hubs;float R=63,py=24.5f,pc[3]={.05f,.05f,.05f};};
 static const size_t MAX_BYTES=262144;
@@ -88,7 +89,8 @@ static Result parse(const std::string& text,Model& out){
         else cost+=6;
         if(!nums(p.get("c"),3,3,q.col,0,1))return{false,"Colour is missing or out of range"+at+"."};
         auto mt=p.get("m");material(mt&&mt->t=='s'?mt->s:std::string(),q.spec,q.shin);
-        if(auto t=p.get("r");t&&t->t=='a'){float tt[3];if(!nums(t,3,3,tt,-500,500)||std::fabs(tt[2])>180)return{false,"A tilt is out of range"+at+"."};q.tilt=true;if(auto pn=p.get("pn");pn&&pn->t=='n'&&pn->n!=0)q.pan=true;q.ty=tt[0];q.tz=tt[1];q.deg=tt[2];}
+        if(auto t=p.get("r");t&&t->t=='a'){float tt[3];if(!nums(t,3,3,tt,-500,500)||std::fabs(tt[2])>180)return{false,"A tilt is out of range"+at+"."};q.tilt=true;if(auto pn=p.get("pn");pn&&pn->t=='n'&&pn->n!=0)q.pan=true;
+            if(auto pk=p.get("pk");pk&&pk->t=='n'&&(pk->n==1||pk->n==2)){q.pk=int(pk->n);q.pan=true;}q.ty=tt[0];q.tz=tt[1];q.deg=tt[2];}
         m.parts.push_back(q);}
     if(cost>40000)return{false,"The model is too detailed to draw."};
     out=std::move(m);return{true,std::to_string(out.parts.size())+" parts, "+std::to_string(out.hubs.size())+" motors"};

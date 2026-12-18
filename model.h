@@ -123,7 +123,8 @@ static void rtDraw(const rtmodel::Model& m){
         float keepU[3][3],keepO[3];
         if(p.tilt){   // tilt about the x axis through (0,y,z): camera / antenna mounts
             memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
-            const float t=p.deg*.017453293f,ct=cosf(t),st=sinf(t);
+            const float live=p.pk==1?tune::g("uptilt"):p.pk==2?tune::g("atilt"):0.f;
+            const float t=(p.deg+live)*.017453293f,ct=cosf(t),st=sinf(t);
             const float pn=p.pan?tune::g("pan")*.017453293f:0.f,cpn=cosf(pn),spn=sinf(pn);
             for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*p.ty+keepU[2][i]*p.tz)*mm*S;
                 float r=keepU[0][i]*cpn-keepU[2][i]*spn,f=keepU[2][i]*cpn+keepU[0][i]*spn;
@@ -198,7 +199,7 @@ static void parts(){
     // Action camera on a tilted mount (25 deg up) on top.
     if(tune::dCam>0){bool naked=tune::dCam==2;float sc=naked?.7f:1.f;
      float keepU[3][3],keepO[3];memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
-     const float t=.44f,ct=cosf(t),st=sinf(t),pn=tune::g("pan")*.0174533f,cpn=cosf(pn),spn=sinf(pn);
+     const float t=tune::g("atilt")*.0174533f,ct=cosf(t),st=sinf(t),pn=tune::g("pan")*.0174533f,cpn=cosf(pn),spn=sinf(pn);
      for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*.026f+keepU[2][i]*.040f)*S;
         float r=keepU[0][i]*cpn-keepU[2][i]*spn,f=keepU[2][i]*cpn+keepU[0][i]*spn;
         U[0][i]=r;U[1][i]=keepU[1][i]*ct-f*st;U[2][i]=f*ct+keepU[1][i]*st;}
