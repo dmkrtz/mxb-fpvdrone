@@ -92,6 +92,7 @@ The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thr
 - [docs/FOLLOWER.md](docs/FOLLOWER.md) - how the follower camera works, all current values
 - [docs/ACRO.md](docs/ACRO.md) - Acro / Angle flight: controls, physics, settings
 - [docs/SOUND.md](docs/SOUND.md) - drone sound: synthesis, thrust model, fades, settings
+- [docs/I18N.md](docs/I18N.md) - languages: de, es, fi, fr, it, pt, ru; how texts and `lang/*.json` work, the check tool, adding a language
 - [docs/FINDINGS.md](docs/FINDINGS.md) - what we learned about the game (addresses, render order, audio, pitfalls)
 - [docs/ROADMAP.md](docs/ROADMAP.md) - open work, known weaknesses, design for drones visible to other players (relay)
 - [MXBUI-UPDATES.md](MXBUI-UPDATES.md) - releasing through MXB-UI's updater
