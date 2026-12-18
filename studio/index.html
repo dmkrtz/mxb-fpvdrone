@@ -192,16 +192,23 @@ c.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.009;pitch=Math.max(-1.57,
 c.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))};onresize=()=>dirty=true;
 const ctx=c.getContext('2d');let pixels,depth,W,H,buf;
 function tri(a,b,c,color){
- let ax=a[0],ay=a[1],bx=b[0]-ax,by=b[1]-ay,cx=c[0]-ax,cy=c[1]-ay,det=bx*cy-by*cx;if(Math.abs(det)<.001)return;
- let x0=Math.max(0,Math.floor(Math.min(ax,b[0],c[0]))),x1=Math.min(W-1,Math.ceil(Math.max(ax,b[0],c[0]))),y0=Math.max(0,Math.floor(Math.min(ay,b[1],c[1]))),y1=Math.min(H-1,Math.ceil(Math.max(ay,b[1],c[1])));
- for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
- let u=((x-ax)*cy-(y-ay)*cx)/det,v=((y-ay)*bx-(x-ax)*by)/det;if(u<-.00001||v<-.00001||u+v>1.00001)continue;
- let i=y*W+x,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);if(z>depth[i]){depth[i]=z;buf[i]=color}}
+ const ax=a[0],ay=a[1],bx=b[0]-ax,by=b[1]-ay,cx=c[0]-ax,cy=c[1]-ay,det=bx*cy-by*cx;if(Math.abs(det)<.001)return;
+ const id=1/det,ux=cy*id,uy=-cx*id,vx=-by*id,vy=bx*id,dz1=b[2]-a[2],dz2=c[2]-a[2],zx=ux*dz1+vx*dz2,zy=uy*dz1+vy*dz2,e=.00001;
+ const x0=Math.max(0,Math.floor(Math.min(ax,b[0],c[0]))),x1=Math.min(W-1,Math.ceil(Math.max(ax,b[0],c[0]))),y0=Math.max(0,Math.floor(Math.min(ay,b[1],c[1]))),y1=Math.min(H-1,Math.ceil(Math.max(ay,b[1],c[1])));
+ // per row: the x range where u, v >= 0 and u + v <= 1 (linear in x), then a plain depth-tested span
+ for(let y=y0;y<=y1;y++){
+  const dy=y-ay,pu=dy*uy,pv=dy*vy;let lo=x0,hi=x1,ok=true;
+  const lim=(p,q)=>{if(Math.abs(q)<1e-12){if(p<-e)ok=false;return}const t=ax+(-e-p)/q;if(q>0)lo=Math.max(lo,Math.ceil(t));else hi=Math.min(hi,Math.floor(t))};
+  lim(pu,ux);lim(pv,vx);lim(1-pu-pv,-(ux+vx));
+  if(!ok||lo>hi)continue;
+  let z=a[2]+(lo-ax)*zx+dy*zy,i=y*W+lo;
+  for(let x=lo;x<=hi;x++,i++,z+=zx){if(z>depth[i]){depth[i]=z;buf[i]=color}}
+ }
 }
 function render(time){
  requestAnimationFrame(render);let dt=Math.min(.05,(time-last)/1000);last=time;if(!dirty&&!running&&!rpm)return;
  rpm+=((running?1:0)-rpm)*(1-Math.exp(-dt*4));if(!running&&rpm<.005)rpm=0;spin+=rpm*dt*14;
- let ratio=Math.min(2,1550/c.clientWidth,1450/c.clientHeight);
+ let ratio=Math.min(2,1550/c.clientWidth,1450/c.clientHeight)*Math.min(1,2/scale);   // zoomed in: fewer pixels (fill cost grows with the zoom squared)
  if(dirty){W=c.width=Math.round(c.clientWidth*ratio);H=c.height=Math.round(c.clientHeight*ratio);pixels=ctx.createImageData(W,H);buf=new Uint32Array(pixels.data.buffer);depth=new Float32Array(W*H);dirty=false}
  buf.fill(0);depth.fill(-Infinity);
  let ca=cos(yaw),sa=sin(yaw),cb=cos(pitch),sb=sin(pitch),factor=scale*Math.min(W*.97,H*.94)/(2*(hypot(Math.max(d[0],d[1]),d[2])+d[3]+3));
