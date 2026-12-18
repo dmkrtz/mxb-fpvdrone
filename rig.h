@@ -97,6 +97,40 @@ inline void momentum(float* vel,float* acc,const float* target,bool calm,float d
     for(int k=0;k<n;k++)for(int i=0;i<3;i++){acc[i]+=(w*w*(target[i]-vel[i])-2*z*w*acc[i])*h;vel[i]+=acc[i]*h;}
 }
 
+// ---------------------------------------------------------------- Subject Relative movement (alpha.5b, manual Target Lock, Modern)
+// The left stick is relative to the tracked rider, not to the body: forward = towards him, back = away, right / left = round him towards screen
+// right / left (the camera looks at him, so "screen right" is the tangent). The horizontal basis comes from the drone-to-rider direction;
+// the drone never turns, follows or changes height by itself - this only decides where the stick points.
+//  * diagonals are normalized (|stick| <= 1)
+//  * round him with the forward stick neutral: the drone's own radial speed is taken out of the command, and - while the rider is (almost)
+//    standing - the distance latched at the start of the orbit is held, so the path is a circle and not a spiral
+//  * rider within 1 m (above / below / next to the drone): the basis is frozen at the last valid direction; no flip, no NaN
+struct Subj{float yaw=0,r0=0,ib=0;bool valid=false,orb=false;float d=0;};
+inline void resetSubj(Subj& s){s=Subj{};}
+constexpr float SUBJ_D_MIN=1.0f,SUBJ_ORBIT_D=2.0f,SUBJ_RADIAL_GAIN=1.2f,SUBJ_HOLD_GAIN=4.0f,SUBJ_HOLD_I=6.0f;
+// dx, dz: drone -> rider (horizontal). vx, vz: the drone's own horizontal velocity. tv: rider's horizontal speed (m/s, for the distance hold).
+// out2: the world velocity (x, z) the stick asks for; `speed` m/s at full deflection.
+inline void subjectIntent(Subj& s,float dx,float dz,float vx,float vz,float tv,float fwd,float strafe,float speed,float dt,float* out2){
+    if(!std::isfinite(dx)||!std::isfinite(dz)||!std::isfinite(vx)||!std::isfinite(vz)){s.valid=false;}
+    else{s.d=std::hypot(dx,dz);if(s.d>=SUBJ_D_MIN){s.yaw=std::atan2(dx,dz);s.valid=true;}}
+    float m=std::hypot(fwd,strafe);if(m>1.f){fwd/=m;strafe/=m;}
+    if(!s.valid){out2[0]=out2[1]=0;return;}   // (nothing to be relative to yet: the stick does nothing, the caller keeps the old reference)
+    const bool orbit=std::fabs(fwd)<.1f&&std::fabs(strafe)>.05f&&s.d>=SUBJ_ORBIT_D&&s.d>=SUBJ_D_MIN;
+    if(!orbit||!s.orb){s.r0=s.d;s.ib=0;}   // (the distance of the moment the orbit starts)
+    s.orb=orbit;
+    if(orbit){
+        const float sn=std::sin(s.yaw),cs=std::cos(s.yaw);
+        const float vrad=vx*sn+vz*cs;                       // towards the rider (+)
+        float corr=-vrad*SUBJ_RADIAL_GAIN/std::max(speed,1.f);
+        const float still=std::clamp(1.f-tv/1.5f,0.f,1.f);   // a moving rider is not held: that would be Follow
+        const float e=(s.d-s.r0)*still;   // (PI: the velocity filter of the flight leaves a steady inward lean in a circle; the integral takes it out)
+        s.ib=std::clamp(s.ib+e*SUBJ_HOLD_I*dt,-.4f*speed,.4f*speed)*(still>0?1.f:std::exp(-dt*3.f));
+        corr+=(e*SUBJ_HOLD_GAIN+s.ib)/std::max(speed,1.f);
+        fwd+=std::clamp(corr,-.5f,.5f);
+    }
+    intent(s.yaw,fwd,strafe,speed,out2);
+}
+
 // ---------------------------------------------------------------- Target Lock, closed form (concept 2)
 // d = target - camera (world). ref: yaw of the reference frame (Stabilized: the body yaw, horizon level).
 // d_b = R_ref^T d: x = d.r(ref), z = d.f(ref). pan = atan2(x, z), elev = atan2(y, hypot(x, z)). Target almost straight
@@ -231,7 +265,7 @@ struct CamState{
     float pitch=0,tr=0;          // look pitch (rad), smoothed tilt rate
     float fx=0,fy=0;             // framing offset in Target Lock: the camera turns right / up by it (rad)
     float panOut=0;bool havePan=false,captured=false;
-    float overT=0,underT=0;bool panLimit=false;
+    float overT=0,underT=0;bool panLimit=false;float rcT=0;
 };
 struct CamIn{
     CC cc=CC::Fixed;
@@ -244,6 +278,8 @@ struct CamIn{
     Ret ret=Ret::Hold;float delay=1.f,retSpeed=60*DEG,panSpeed=90*DEG,tiltRate=1.25f,tiltLim=1.43f;
     float fxLim=.6f,fyLim=.38f;
     bool centre=false;           // magnetic centre of Free Look (only where the body does not turn by itself)
+    bool trackVert=true;         // Target Lock: Full Tracking (the tracked elevation) / false = Horizontal Only (the stick tilts, nothing overwrites it)
+    bool recenter=false;         // R3 this frame (Horizontal Only: the tilt eases back to level; Full: the caller clears the framing)
 };
 struct CamOut{float body=0,pan=0,pitch=0,need=0;bool panLimit=false;};
 // st.g.pan is the camera relative to the BODY of this frame (out.body); the caller hands out.body to everything that draws.
@@ -252,7 +288,7 @@ inline void cameraStep(CamState& s,const CamIn& in,float dt,CamOut& o){
     // --- framing offset (Target Lock): the stick moves it, the return behaviour brings it back; it never touches the tracking
     if(lock){
         axisStep(s.fx,s.axFx,in.ret,in.panIn,in.panSpeed,in.fxLim,in.delay,in.retSpeed,dt);
-        axisStep(s.fy,s.axFy,in.ret,in.tiltIn,in.panSpeed,in.fyLim,in.delay,in.retSpeed,dt);
+        if(in.trackVert)axisStep(s.fy,s.axFy,in.ret,in.tiltIn,in.panSpeed,in.fyLim,in.delay,in.retSpeed,dt);else{s.fy=0;s.axFy=Axis{};}
     }else{s.fx=s.fy=0;s.axFx=s.axFy=Axis{};}
     // --- body = preferred heading + assist
     const bool tracking=in.target&&(lock||(in.autopilot&&in.cc==CC::Fixed));
@@ -291,13 +327,15 @@ inline void cameraStep(CamState& s,const CamIn& in,float dt,CamOut& o){
     }
     o.pan=s.g.pan;
     // --- tilt
-    if(lock&&in.target)s.pitch=std::clamp(in.lookPitch+s.fy,-in.tiltLim,in.tiltLim);
+    if(in.recenter)s.rcT=.8f;else if(s.rcT>0)s.rcT=std::max(0.f,s.rcT-dt);
+    if(lock&&in.trackVert&&in.target)s.pitch=std::clamp(in.lookPitch+s.fy,-in.tiltLim,in.tiltLim);
     else if(in.autopilot&&in.cc==CC::Fixed&&in.target)s.pitch=std::clamp(in.lookPitch,-in.tiltLim,in.tiltLim);
-    else if(lock){/* no target: stays */}
+    else if(lock&&in.trackVert){/* no target: stays */}
     else if(free_&&in.ret==Ret::Spring)s.pitch+=(in.tiltIn*in.tiltLim-s.pitch)*(1-std::exp(-SPRING_K*dt));
     else{   // Fixed (manual) and Free Look: the stick tilts the camera (1.3.2: rate 1.25 rad/s with a 12/s response)
         s.tr+=(in.tiltIn*in.tiltRate-s.tr)*(1-std::exp(-12.f*dt));
         s.pitch=std::clamp(s.pitch+dt*s.tr,-in.tiltLim,in.tiltLim);
+        if(lock&&s.rcT>0&&std::fabs(in.tiltIn)<.05f){s.pitch*=std::exp(-9.f*dt);if(std::fabs(s.pitch)<.3f*DEG)s.pitch=0;}   // Horizontal Only: R3 levels the camera (a moving stick wins)
         if(free_&&in.ret==Ret::Smooth){
             if(std::fabs(in.tiltIn)>.05f)s.axTilt.idle=0;else{float rd=afterDelay(s.axTilt.idle,in.delay,dt);if(rd>0)s.pitch=easeToZero(s.pitch,in.retSpeed,rd);}}
     }

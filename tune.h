@@ -414,9 +414,16 @@ static std::string json(){
         auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"}";};
         const char* R="[\"Hold\",\"Spring\",\"Smooth return\"]",*RL="[\"Hold framing\",\"Spring\",\"Smooth return\"]";
         s+=",{\"id\":\"cam\",\"label\":\"Camera control\",\"items\":[";
-        s+=ch("cc_manual","Free flight (G / R3 + Y)","[\"Fixed\",\"Free Look\",\"Target Lock\"]")+",";
+        s+=ch("cc_manual","Free flight (X / G, Classic: R3 + Y)","[\"Fixed\",\"Free Look\",\"Target Lock\"]")+",";
         s+=ch("cc_auto","Follow / Watch","[\"Fixed\",\"Free Look\",\"Target Lock\"]")+",";
         s+=note("Fixed: camera fixed to the drone. Free Look: you pan and tilt the camera. Target Lock: the camera aims at the rider by itself and the right stick only shifts the framing. In Follow / Watch the drone body may turn by the part of the angle that is over the Target Lock limit (so the rider stays in the picture); everything else the camera does on its gimbal. Free flight never turns the body for the target. G / R3 + Y steps through the three.")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Action camera and its gimbal (also: Select + RB, key N)\"},";
+        s+="{\"type\":\"toggle\",\"id\":\"action_gimbal\",\"label\":\"Action camera on its own gimbal\",\"value\":"+std::string(g("action_gimbal")>.5f?"true":"false")+"},";
+        s+=note("Off (default): the Action camera is fixed to the drone and looks where the body points (no physical rotation of its own). On: it pans and tilts on its own gimbal (+-90 deg) and follows the camera control like the FPV camera, independent of it. While you look through the Action camera the right stick moves it, otherwise the FPV camera. Not in the acro modes. FPV camera, Action camera, the camera control below and the horizon stabilization are separate things.")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Target Lock (Modern)\"},";
+        s+=ch("tl_track_manual","Free flight tracking","[\"Full Tracking\",\"Horizontal Only\"]")+","+ch("tl_track_auto","Follow / Watch tracking","[\"Full Tracking\",\"Horizontal Only\"]")+","+ch("tl_move","Free flight stick reference","[\"Subject Relative\",\"Camera direction (alpha 4)\"]")+",";
+        s+=note("Full Tracking: the camera follows the rider horizontally and vertically, the right stick shifts the framing (R3 resets it). Horizontal Only: it follows horizontally; the right stick Y tilts the camera by hand and nothing overwrites it (R3 levels it). Subject Relative: the left stick is relative to the rider - forward towards him, back away, left / right round him - the drone never turns or follows by itself. Classic controls keep Full Tracking and the alpha 4 reference.")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Limits\"},";
         s+=num("pan_limit")+","+num("lock_limit")+",";
         s+="{\"type\":\"heading\",\"label\":\"Return behaviour\"},";
         s+=note("Hold: the stick moves the camera, it stays where you left it. Spring: the stick is the angle, the camera springs back. Smooth return: it stays, then eases back after the delay. In Target Lock this only moves the framing; the tracking is never interrupted.")+",";
@@ -426,10 +433,7 @@ static std::string json(){
         s+=num("return_delay")+","+num("return_speed")+","+num("pan_speed")+","+num("tilt_speed")+",";
         s+="{\"type\":\"heading\",\"label\":\"Horizon stabilization\"},";
         s+=note("0 % keeps the camera roll as it is, 100 % keeps the horizon level. Only the picture is stabilized, never the flight or the drone.")+",";
-        s+=num("hz_stab")+","+num("hz_follow")+","+num("hz_watch")+","+num("hz_action")+","+num("hz_acro")+",";
-        s+="{\"type\":\"heading\",\"label\":\"Action camera\"},";
-        s+="{\"type\":\"toggle\",\"id\":\"action_gimbal\",\"label\":\"Action camera on its own gimbal\",\"value\":"+std::string(g("action_gimbal")>.5f?"true":"false")+"},";
-        s+=note("Off: the Action camera is fixed to the drone. On: it pans and tilts on its own gimbal (+-90 deg) and follows the camera control like the FPV camera, independent of it. While you look through the Action camera the right stick moves it, otherwise the FPV camera. Not in the acro modes.");
+        s+=num("hz_stab")+","+num("hz_follow")+","+num("hz_watch")+","+num("hz_action")+","+num("hz_acro");
         s+="]}";}
     {char b[1024];snprintf(b,1024,",{\"id\":\"sound\",\"label\":\"Sound\",\"items\":["
         "{\"type\":\"toggle\",\"id\":\"sound_on\",\"label\":\"Drone sound\",\"value\":%s},"
