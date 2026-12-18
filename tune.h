@@ -41,7 +41,7 @@ static P ps[]={
  {"thrmid","Throttle mid","acro",.35f,.1f,.9f,.01f,"%.2f",{.35f,.35f,.35f},true},
  {"threxpo","Throttle expo","acro",0,0,1,.05f,"%.2f",{0,0,0},true},
  {"uptilt","Camera uptilt","acro",25,-30,60,1,"%.0f deg",{25,25,25},true},
- {"pan","Camera pan (calculated, read only)","hidden",0,-45,45,1,"%+.0f deg",{0,0,0},true},
+ {"pan","Camera pan (calculated, read only)","hidden",0,-120,120,1,"%+.0f deg",{0,0,0},true},
  {"cinema","Cinema drone mode (G / R3 + Y)","hidden",0,0,1,1,"%.0f",{0,0,0},true},
  {"atilt","Action cam tilt","acro",35,-30,60,1,"%.0f deg",{35,35,35},true},
  {"tdh","Top Down height","acro",8,3,40,1,"%.0f m",{8,8,8},true},
@@ -55,15 +55,29 @@ static P ps[]={
  {"cc_manual","Camera control, manual flight","hidden",0,0,2,1,"%.0f",{0,0,0},true},
  {"cc_auto","Camera control, Watch / Follow","hidden",2,0,2,1,"%.0f",{2,2,2},true},
  {"body_heading","Body heading","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // 0 Movement Direction, 1 Heading Lock (alpha.3: in use, choice on the Free page)
- {"return_manual","Return behavior, manual","hidden",0,0,2,1,"%.0f",{0,0,0},true},
- {"return_auto","Return behavior, autopilot","hidden",1,0,2,1,"%.0f",{1,1,1},true},
- {"return_delay","Return delay","hidden",1,0,5,.1f,"%.1f s",{1,1,1},true},
- {"return_speed","Return speed","hidden",60,10,360,5,"%.0f deg/s",{60,60,60},true},
- {"pan_speed","Pan speed","hidden",90,10,360,5,"%.0f deg/s",{90,90,90},true},
- {"tilt_speed","Tilt speed","hidden",90,10,360,5,"%.0f deg/s",{90,90,90},true},
- {"horizon_lock","Horizon lock","hidden",1,0,1,1,"%.0f",{1,1,1},true},
- {"action_gimbal","Action camera gimbal","hidden",0,0,1,1,"%.0f",{0,0,0},true},
+ {"return_manual","Return behavior, manual (alpha.2, unused)","hidden",0,0,2,1,"%.0f",{0,0,0},true},   // stored by alpha.2 / alpha.3, never in effect; kept so the file round-trips (the six ret_* keys below replace them)
+ {"return_auto","Return behavior, autopilot (alpha.2, unused)","hidden",1,0,2,1,"%.0f",{1,1,1},true},
+ {"return_delay","Return delay","cam",1,0,5,.1f,"%.1f s",{1,1,1},true},
+ {"return_speed","Return speed","cam",60,10,360,5,"%.0f deg/s",{60,60,60},true},
+ {"pan_speed","Pan speed","cam",90,10,360,5,"%.0f deg/s",{90,90,90},true},
+ {"tilt_speed","Tilt speed (Follow / Watch and framing)","cam",90,10,360,5,"%.0f deg/s",{90,90,90},true},
+ {"horizon_lock","Horizon lock (alpha.2, unused)","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // stored by alpha.2 / alpha.3 as an inactive default; the hz_* values below replace it and never read it
+ {"action_gimbal","Action camera gimbal","cam",0,0,1,1,"%.0f",{0,0,0},true},
  {"key_menu","Quick Menu key (0 = none)","hidden",0,0,255,1,"%.0f",{0,0,0},true},
+ // 1.4 alpha.4: camera control. Limits, return behaviour per context (0 Hold, 1 Spring, 2 Smooth Return), horizon stabilization in percent.
+ {"pan_limit","Free Look pan limit","cam",45,15,90,5,"+-%.0f deg",{45,45,45},true},
+ {"lock_limit","Target Lock pan limit","cam",90,15,120,5,"+-%.0f deg",{90,90,90},true},
+ {"ret_stab_free","Return: Stabilized, Free Look","hidden",0,0,2,1,"%.0f",{0,0,0},true},
+ {"ret_stab_lock","Return: Stabilized, Target Lock framing","hidden",0,0,2,1,"%.0f",{0,0,0},true},
+ {"ret_follow_free","Return: Follow, Free Look","hidden",2,0,2,1,"%.0f",{2,2,2},true},
+ {"ret_follow_lock","Return: Follow, Target Lock framing","hidden",2,0,2,1,"%.0f",{2,2,2},true},
+ {"ret_watch_free","Return: Watch, Free Look","hidden",0,0,2,1,"%.0f",{0,0,0},true},
+ {"ret_watch_lock","Return: Watch, Target Lock framing","hidden",0,0,2,1,"%.0f",{0,0,0},true},
+ {"hz_stab","Horizon: Stabilized FPV","cam",50,0,100,5,"%.0f %%",{50,50,50},true},    // defaults of a NEW profile; a settings file without these keys gets 0 (the look it had) in load()
+ {"hz_follow","Horizon: Follow FPV","cam",50,0,100,5,"%.0f %%",{50,50,50},true},
+ {"hz_watch","Horizon: Watch FPV","cam",100,0,100,5,"%.0f %%",{100,100,100},true},
+ {"hz_action","Horizon: Action camera","cam",0,0,100,5,"%.0f %%",{0,0,0},true},
+ {"hz_acro","Horizon: Acro FPV","cam",0,0,100,5,"%.0f %%",{0,0,0},true},
 };
 static const char* presetNames[]={"Smooth","Balanced","Aggressive","Custom"};
 static int preset=1;
@@ -126,7 +140,7 @@ static void save(){
     if(cfgWriteBlocked)return;
     std::string o;auto P=[&](const char* fmt,auto... a){char b[640];snprintf(b,sizeof b,fmt,a...);o+=b;};
     P("preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\npilot=%d\nd_frame=%d\nd_accent=%d\nd_props=%d\nd_tpu=%d\nd_ant=%d\nd_cam=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn),pilot,dFrame,dAccent,dProps,dTpu,dAnt,dCam);
-    for(auto&p:ps){if(!strcmp(p.id,"cc_manual"))P("cc_manual=%d\n",g("cinema")>.5f?1:0);else P("%s=%g\n",p.id,p.v);}   // (cc_manual follows the cinema switch)
+    for(auto&p:ps){if(!strcmp(p.id,"cinema"))P("cinema=%d\n",g("cc_manual")>.5f?1:0);else P("%s=%g\n",p.id,p.v);}   // (cc_manual is the live camera control; cinema mirrors it - on for Free Look and Target Lock - for a downgrade to 1.3.2)
     P("online=%d\ninfo_seen=%d\n",int(onlineOn),infoSeen);
     P("c_have=%d\nc_on=%d\nc_fmode=%d\nc_alt=%d\nc_air=%d\n",int(haveCustom),int(customOn),cMode,int(cAlt),int(cAir));
     {int i=0;for(auto&p:ps){if(!strcmp(p.page,"acro")&&i<64)P("c_%s=%g\n",p.id,cVal[i]);i++;}}
@@ -172,8 +186,11 @@ static void load(const fs::path& root){
             else if(!strcmp(k,"c_alt"))cAlt=v!=0;else if(!strcmp(k,"c_air"))cAir=v!=0;
             else if(!strncmp(k,"c_",2)){int i=0;for(auto&p:ps){if(i<64&&!strcmp(p.id,k+2))cVal[i]=v;i++;}}
             else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}
-    // cinema is the live switch of this version (cc_manual mirrors it): a file that only has cc_manual (written by a later build) gives the switch
-    if(!cfg::find(doc,"cinema")&&cfg::find(doc,"cc_manual"))setP("cinema",g("cc_manual")==1?1.f:0.f);
+    // cc_manual is the live camera control (0 Fixed, 1 Free Look, 2 Target Lock); the migration has derived it from a 1.3.2 `cinema` switch. cinema just mirrors it.
+    if(!cfg::find(doc,"cc_manual")&&cfg::find(doc,"cinema"))setP("cc_manual",g("cinema")>.5f?1.f:0.f);
+    setP("cinema",g("cc_manual")>.5f?1.f:0.f);
+    // horizon stabilization (alpha.4): a profile that already exists keeps the look it had (0 %); the suggested values are for new profiles only. The old inactive horizon_lock is never read as a request.
+    if(existed)for(auto id:{"hz_stab","hz_follow","hz_watch","hz_action","hz_acro"})if(!cfg::find(doc,id))setP(id,cfg::horizonDefault(true,false,0.f));
     extraLines=cfg::unknown(doc,knownKey);
     if(!existed)infoSeen=131;   // no settings yet = a new user: nothing changed for them
     if(pilot==5&&!haveCustom&&fmode>0){snapCustom();customOn=true;}   // an existing own set-up becomes CUSTOM
@@ -367,14 +384,39 @@ static std::string json(){
             snprintf(b,512,"%s{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
                 first?"":",",p.id,p.label,p.v,p.mn,p.mx,p.st,t,mod?"true":"false");s+=b;first=false;}
         if(!strcmp(pg[i][0],"free")){   // Cinema drone mode (not in acro): a toggle + a note; the pan angle itself is read only (shown on the OSD)
-            s+=std::string(first?"":",")+"{\"type\":\"toggle\",\"id\":\"cinema\",\"label\":\"Cinema drone mode (G / R3 + Y)\",\"value\":"+std::string(g("cinema")>.5f?"true":"false")+"},";
-            s+=std::string("{\"type\":\"note\",\"text\":\"")+("Cinema: the FPV camera pans up to 45 deg off the flight direction while the drone flies straight on. Free flight: hold R3 and move the right stick left / right (or J / K). Follow / watch / locked on: right stick left / right (or J / K). Not in the acro modes. The action camera stays locked. The pan angle is shown on the OSD.")+"\"}";
-            s+=",{\"type\":\"choice\",\"id\":\"body_heading\",\"label\":\"Body heading (cinema, free flight)\",\"value\":"+std::to_string(int(g("body_heading")))+",\"options\":[\"Movement direction\",\"Heading lock\"]},";
-            s+=std::string("{\"type\":\"note\",\"text\":\"")+("Movement direction: the drone turns its body towards where it flies, the camera keeps looking where you pointed it, and the left stick moves relative to the camera direction it had when you pushed the stick. Heading lock: the body only turns when you turn it (as before). Without cinema mode the body always points where you steer.")+"\"}";
+            s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"cc_manual\",\"label\":\"Camera control, free flight (G / R3 + Y)\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("cc_manual")))+",\"options\":[\"Fixed\",\"Free Look\",\"Target Lock\"]},";
+            s+=std::string("{\"type\":\"note\",\"text\":\"")+("Fixed: the camera is fixed to the drone, the right stick turns the drone and tilts the camera. Free Look: the FPV camera pans on its gimbal (hold R3 and move the right stick left / right, or J / K) while the drone flies straight on. Target Lock: the camera follows the rider under your crosshair by itself; the right stick (with R3) only shifts the framing; D-pad left / right picks another rider. Not in the acro modes. All settings (limits, return behaviour, horizon) are on the page Camera control.")+"\"}";
+            s+=",{\"type\":\"choice\",\"id\":\"body_heading\",\"label\":\"Body heading (Free Look / Target Lock)\",\"value\":"+std::to_string(int(g("body_heading")))+",\"options\":[\"Movement direction\",\"Heading lock\"]},";
+            s+=std::string("{\"type\":\"note\",\"text\":\"")+("Movement direction: the drone turns its body towards where it flies, the camera keeps looking where you pointed it, and the left stick moves relative to the camera direction it had when you pushed the stick. Heading lock: the body only turns when you turn it (as before). With the camera fixed the body always points where you steer.")+"\"}";
             first=false;}
         s+=shareItems(pg[i][0],!first);
         s+="]}";
     }
+    {   // 1.4 alpha.4: camera control (limits, return behaviour, horizon stabilization, Action gimbal)
+        auto ch=[](const char* id,const char* label,const char* opts){return std::string("{\"type\":\"choice\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g(id)))+",\"options\":"+opts+"}";};
+        auto num=[](const char* id){for(auto&p:ps)if(!strcmp(p.id,id)){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
+            snprintf(b,512,"{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
+                p.id,p.label,p.v,p.mn,p.mx,p.st,t,fabsf(p.v-p.def[1])>1e-4f?"true":"false");return std::string(b);}return std::string();};
+        auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"}";};
+        const char* R="[\"Hold\",\"Spring\",\"Smooth return\"]",*RL="[\"Hold framing\",\"Spring\",\"Smooth return\"]";
+        s+=",{\"id\":\"cam\",\"label\":\"Camera control\",\"items\":[";
+        s+=ch("cc_manual","Free flight (G / R3 + Y)","[\"Fixed\",\"Free Look\",\"Target Lock\"]")+",";
+        s+=ch("cc_auto","Follow / Watch","[\"Fixed\",\"Free Look\",\"Target Lock\"]")+",";
+        s+=note("Fixed: camera fixed to the drone. Free Look: you pan and tilt the camera. Target Lock: the camera aims at the rider by itself and the right stick only shifts the framing. In Follow / Watch the drone body may turn by the part of the angle that is over the Target Lock limit (so the rider stays in the picture); everything else the camera does on its gimbal. Free flight never turns the body for the target. G / R3 + Y steps through the three.")+",";
+        s+=num("pan_limit")+","+num("lock_limit")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Return behaviour\"},";
+        s+=note("Hold: the stick moves the camera, it stays where you left it. Spring: the stick is the angle, the camera springs back. Smooth return: it stays, then eases back after the delay. In Target Lock this only moves the framing; the tracking is never interrupted.")+",";
+        s+=ch("ret_stab_free","Free flight, Free Look",R)+","+ch("ret_stab_lock","Free flight, Target Lock",RL)+",";
+        s+=ch("ret_follow_free","Follow, Free Look",R)+","+ch("ret_follow_lock","Follow, Target Lock",RL)+",";
+        s+=ch("ret_watch_free","Watch, Free Look",R)+","+ch("ret_watch_lock","Watch, Target Lock",RL)+",";
+        s+=num("return_delay")+","+num("return_speed")+","+num("pan_speed")+","+num("tilt_speed")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Horizon stabilization\"},";
+        s+=note("0 % keeps the camera roll as it is, 100 % keeps the horizon level. Only the picture is stabilized, never the flight or the drone.")+",";
+        s+=num("hz_stab")+","+num("hz_follow")+","+num("hz_watch")+","+num("hz_action")+","+num("hz_acro")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Action camera\"},";
+        s+="{\"type\":\"toggle\",\"id\":\"action_gimbal\",\"label\":\"Action camera on its own gimbal\",\"value\":"+std::string(g("action_gimbal")>.5f?"true":"false")+"},";
+        s+=note("Off: the Action camera is fixed to the drone. On: it pans and tilts on its own gimbal (+-90 deg) and follows the camera control like the FPV camera, independent of it. While you look through the Action camera the right stick moves it, otherwise the FPV camera. Not in the acro modes.");
+        s+="]}";}
     {char b[1024];snprintf(b,1024,",{\"id\":\"sound\",\"label\":\"Sound\",\"items\":["
         "{\"type\":\"toggle\",\"id\":\"sound_on\",\"label\":\"Drone sound\",\"value\":%s},"
         "{\"type\":\"number\",\"id\":\"sound_vol\",\"label\":\"Volume\",\"value\":%g,\"min\":0,\"max\":100,\"step\":5,\"text\":\"%.0f %%\",\"slider\":true},"
@@ -416,7 +458,9 @@ static void tick(){
             if(!strcmp(id,"inv_pitch")){invPitch=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"thr_in")){thrIn=std::clamp(int(num(e,"\"value\":")),0,2);changed=true;}
             for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh")&&strcmp(id,"atilt")&&strcmp(id,"tdh"))pilot=5;changed=true;}
-            if(!strcmp(id,"cinema")){for(auto&p:ps)if(!strcmp(p.id,"cinema"))p.v=strstr(e,"\"value\":true")?1.f:0.f;changed=true;}}
+            if(!strcmp(id,"cc_manual"))setP("cinema",g("cc_manual")>.5f?1.f:0.f);
+            if(!strcmp(id,"action_gimbal")){setP("action_gimbal",strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
+            if(!strcmp(id,"cinema")){setP("cc_manual",strstr(e,"\"value\":true")?1.f:0.f);setP("cinema",g("cc_manual"));changed=true;}}
         else if(strstr(e,"\"type\":\"profile\"")){int k=int(num(e,"\"index\":"));if(k>=0&&k<4){apply(k);changed=true;}}
         else if(strstr(e,"\"type\":\"press\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
             if(!strncmp(id,"exp_",4)&&sharePage(id+4)){exportPage(id+4);ui->Publish(handle,json().c_str());}
@@ -462,6 +506,14 @@ static void stepMode(int d){int n=haveCustom?6:5,s=(modeSlot()+d+n)%n;
 static void nextMode(){fmode=(fmode+1)%NMODES;pilot=5;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s\n",fmodeNames[fmode]);}
 // Set a value from a key (camera uptilt on the d-pad): saved and shown when final.
 static void set(const char* id,float v,bool final){for(auto&p:ps)if(!strcmp(p.id,id))p.v=std::clamp(v,p.mn,p.mx);if(final){save();if(ui&&handle>0)ui->Publish(handle,json().c_str());}}
+// Camera control (alpha.4): G / R3 + Y steps through the three modes. Free flight: Fixed -> Free Look -> Target Lock -> Fixed;
+// Follow / Watch: Target Lock -> Free Look -> Fixed -> Target Lock (concept 15.2). Saved and shown in MXB-UI.
+static const char* ccNames[]={"Fixed","Free Look","Target Lock"};
+static int stepCc(bool autopilot){
+    const char* id=autopilot?"cc_auto":"cc_manual";int c=std::clamp(int(g(id)+.5f),0,2);
+    c=autopilot?(c==2?1:c==1?0:2):(c+1)%3;
+    setP(id,float(c));if(!autopilot)setP("cinema",c>0?1.f:0.f);
+    save();if(ui&&handle>0)ui->Publish(handle,json().c_str());return c;}
 static void toggleSound(){soundOn=!soundOn;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("sound %s (M)\n",soundOn?"on":"off");}
 static void shutdown(){hideUi(false);if(ui&&handle>0)ui->Unregister(handle);ui=nullptr;handle=0;}
 }

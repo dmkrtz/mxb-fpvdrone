@@ -175,7 +175,7 @@ static int pick(const float* camera,const float* proj){
     return result;
 }
 static bool update(bool a,bool y,bool x,bool b,float side,float closer,float climb,float dt,const float* camera,const float* proj,
-                   float* eye,float* velocity,float& heading,float& pitch,float& bank){   // heading: the body yaw (drone::body.yaw)
+                   float* eye,float* velocity,float heading,float camYaw,float& lookYaw,float& lookPitch,float& bank){   // heading: the body yaw; camYaw / lookPitch in: the drone's own view when the follower takes over; lookYaw / lookPitch out: where the camera looks (1.4: the body no longer has to point there)
     bool lock=a&&!heldA,follow=y&&!heldY,line=x&&!heldX,zero=b&&!heldB;heldA=a;heldY=y;heldX=x;heldB=b;
     if(mode==2){
         if(line){useLine=!useLine;fx::note("chase centerline=%d\n",int(useLine));}
@@ -599,7 +599,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // again over about a second. Taking over from free flight starts from the
     // drone's own view.
     {static float hS,pS,hV,pV;
-     if(springInit){hS=heading;pS=pitch;hV=pV=0;springInit=false;}
+     if(springInit){hS=camYaw;pS=lookPitch;hV=pV=0;springInit=false;}
      if(pan>0)pan=std::max(0.f,pan-dt*.8f);
      float base=mode==1?tune::g("locksmooth"):std::max(.04f,tune::g("lookresp"));
      float tau=base+(std::max(base,.9f)-base)*pan*pan*(3-2*pan);
@@ -613,7 +613,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
       float off=wrap(wantYaw-hS);if(fabsf(off)>lim){hS=wrap(wantYaw-copysignf(lim,off));hV*=.5f;}
       if(pS<wantPitch-half*.8f)pS=wantPitch-half*.8f;if(pS>wantPitch+half*.8f)pS=wantPitch+half*.8f;}
      yawSpeed=hV;
-     heading=hS;pitch=pS;}
+     lookYaw=hS;lookPitch=pS;}
     return mode==2;
 }
 }

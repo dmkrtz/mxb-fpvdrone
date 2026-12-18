@@ -41,6 +41,9 @@ inline void set(Doc& d,const char* key,const std::string& val){
 struct Def{const char* key;const char* val;};
 static const Def NEW_KEYS[]={{"body_heading","0"},{"cc_auto","2"},{"return_manual","0"},{"return_auto","1"},{"return_delay","1"},{"return_speed","60"},
     {"pan_speed","90"},{"tilt_speed","90"},{"horizon_lock","1"},{"action_gimbal","0"},{"key_menu","0"}};
+// Horizon stabilization (alpha.4): the suggested percentages are for a NEW profile only. A settings file that exists but has no such key
+// (every file written before alpha.4, also the inactive `horizon_lock=1` of alpha.2 / alpha.3) keeps the look it had: 0 %.
+inline float horizonDefault(bool fileExisted,bool hasKey,float freshDefault){return(fileExisted&&!hasKey)?0.f:freshDefault;}
 struct Result{int from=0;bool migrated=false;bool fresh=false;};
 // Brings a parsed settings file to VERSION. Repeatable: a file that is already at VERSION is not touched. Only adds keys that are
 // missing (a value the file has stays); cc_manual is derived from the 1.3.2 cinema switch (on = Free Look, off = Fixed). `fresh`: the

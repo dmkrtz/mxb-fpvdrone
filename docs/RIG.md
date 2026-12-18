@@ -28,13 +28,38 @@ Die Stickbewegung bezieht sich immer auf `ref`, nie auf den Körper. Der Körper
 Bytes 25–26 der 28-Byte-Pose waren `followed` (i16, immer −1). Geprüft: Kein Client liest sie (1.3.2 kopiert nur Bytes 1–24), `relay.js` reicht sie unverändert weiter. alpha.3 sendet dort Pan und Neigung des FPV-Teils relativ zum Körper (i8, ganze Grad) und setzt Flag-Bit 1. Empfänger ohne Bit 1 (ältere Sender) zeichnen wie bisher. Peers sehen jetzt den Körperkurs, nicht die Blickrichtung. Relay-Server unverändert (nur Kommentar), kein Deploy nötig.
 
 ## Bewusst noch wie 1.3.2 (spätere Meilensteine)
-- Watch und Follow: Körper = Blick des Followers, LS in Watch relativ zu diesem Blick (6.2/6.3, O3: alpha.4).
-- Target Lock in manuellem Flug, Grenzen ±90°, PAN LIMIT, Return Behavior, Action Gimbal, R3 Recenter: alpha.4.
-- Belegung (RS X dreht im Free Look weiterhin, Pan mit R3 + RS X bzw. J/K): alpha.5.
-- Horizon Lock: Die Kamera übernimmt wie in 1.3.2 die kleine Seitenneigung `bank` (max. ~6°, Follower bis 12°). Der Konzepttext "heute schon so" (5.3) stimmt nicht; Entscheidung mit alpha.4.
-- Flugphysik (Acro, Momentum-Feder) unverändert.
+- Belegung (RS X dreht im Free Look weiterhin, Pan mit R3 + RS X bzw. J/K), R3-Recenter, Quick Menu: alpha.5 / alpha.6.
+- Flugphysik (Acro, Momentum-Feder) unverändert. Acro bleibt Fixed (O4).
 
 ## Zusatzprüfungen (18.12., `tools/rig_test.sh`, Ergebnisse in `rig_test_output.txt` und den CSV-Dateien)
 - **Rearm-Verzögerung 50/100/150/200 ms:** Neu eingerastet wird genau ab der eingestellten Neutralzeit (auf ein Bild genau). Eine schnelle Umkehr rechts nach links (Stick linear über S ms) rastet bei 200 ms erst ab S ≈ 1,2 s neu ein, bei 50 ms schon ab 400 ms. Echte Drift unter der Deadzone rastet nie ein. Ein abgenutzter Stick unter 0,15 plus echte Berührungen rastet bei jeder Verzögerung gleich oft ein, das bestimmt die Schwelle 0,25, nicht die Zeit. Umgesetzt bleibt 200 ms. Korrigiert: Das Bild, in dem der Stick neutral wird, zählt jetzt mit (vorher 200 ms + 1 Bild).
 - **Kamerafeder (Follower-Blick):** Teilschritte treffen die analytischen Werte (t90 = 1,94·tau, Einschwingen 2 % = 2,92·tau) bei 30, 60 und 144 FPS bis auf ein Bild, ohne Überschwingen. Die 1.3.2-Einzelschritt-Feder schwang bei der Standard-Look-Zeit 0,06 s und 30 FPS dauerhaft (97 % Überschwingen, kein Einschwingen in 3 s), bei 0,04 s schon ab 60 FPS. Abstimmung unverändert.
 - **Relay:** 1.3.2 → alpha.3, alpha.3 → 1.3.2, alpha.3 → alpha.3 über die Weiterleitung von `relay.js` geprüft: Pose bitgleich, Kamera nur mit Flag-Bit 1, Vorzeichen in beide Richtungen, Rundung höchstens 0,5°, NaN/inf → 0, über ±127 geklemmt, kaputte Pakete verworfen. 28 Byte, alle 50 ms, unverändert. Modelle ohne bewegliche Kamerateile (Studio-Teile ohne `tilt`/`pan`) lesen die Werte nicht. Kodierung jetzt in `rig::encodePose` / `rig::decodePose`, die `online.h` selbst benutzt.
+
+# Kamerasteuerung, Body Assist, Return, Horizon (ab 1.4.0-alpha.4)
+Reine Mathematik in `rig.h` (Abschnitt "alpha.4"), nativ geprüft mit `sh tools/cam_test.sh [Ordner für CSV]` (62 Checks, Daten in `/mnt/project-files/fpvdrone/alpha4/`). `drone.h` ruft dieselben Funktionen auf (`camStep` pro Bild nach dem Körper).
+
+## Camera Control
+- `cc_manual` (freier Flug) und `cc_auto` (Watch/Follow): 0 Fixed, 1 Free Look, 2 Target Lock. G / R3 + Y schaltet weiter: freier Flug Fixed → Free Look → Target Lock → Fixed; Watch/Follow Target Lock → Free Look → Fixed → Target Lock. `cinema` wird nur noch gespiegelt (an bei Free Look/Target Lock), damit ein Downgrade auf 1.3.2 weiter geht.
+- **Fixed:** Kamera starr am Körper, Pan läuft mit `exp(-8 dt)` auf 0. Watch/Follow: Körper = Blick des Followers wie 1.3.2 (`assistSpring(exact)`), Neigung vom Follower.
+- **Free Look:** Pan bis `pan_limit` (45°), Stick = Rate (Hold) bzw. Winkel (Spring) bzw. Rate mit Rückkehr nach Verzögerung (Smooth Return). Gleiche Mathematik wie alpha.3 (`freeLook`, bis auf Float-Rundung 1,2e-6 rad geprüft).
+- **Target Lock:** manuell: Fadenkreuz-Fahrer beim Einschalten, D-Pad wählt den nächsten/vorigen (nach Rennposition), >4 s verloren = kein Ziel (Hinweis "NO RIDER SELECTED", das Fadenkreuz wählt neu). Der Tracker (`rig::Tracker`) ist die Feder des Followers (tau = `locksmooth`). Der rechte Stick verschiebt nur den Bildausschnitt (Framing, innerhalb des Bildes), nie das Tracking. Pan-Grenze `lock_limit` (90°, einstellbar 15–120°), Anzeige PAN LIMIT, wenn mehr als die Grenze + 2° länger als 0,25 s nötig ist.
+- **Neigung:** Manuell und Free Look 1,25 rad/s wie 1.3.2; Watch/Follow `tilt_speed`; Target Lock folgt dem Ziel plus Framing.
+
+## Body Assist (O3)
+Nur Watch und Follow. Körper = bevorzugter Kurs + Assist `a`. Bevorzugter Kurs: Follow = Bewegungsrichtung (steht die Drohne, wandert er zum Blick), Watch = Kurs beim Start. `a` folgt dem Überschuss über der Grenze (Grenze 90°: nötig 60 → Assist 0; 90 → 0; 120 → 30; 150 → 60; gemessen exakt). Kritisch gedämpfte Feder (w = 8 1/s) mit Vorsteuerung durch die Zielgeschwindigkeit, höchstens 120°/s. Der nötige Winkel wird fortlaufend gezählt (kein Sprung bei ±180°); die Wahl der ganzen Umdrehung ändert sich nur, wenn eine andere um 60° näher liegt (Hysterese), also keine Richtungswechsel bei einem Ziel genau hinten. Zurück zum bevorzugten Kurs von selbst, wenn der Überschuss weg ist. Manuell (Stabilized) bleibt die Kamera nur geklemmt, kein Assist.
+
+## Return Behavior (O12)
+Je Zustand ein Wert (`ret_*`): Hold / Spring / Smooth Return. Standard: Stabilized Free Look Hold, Manual Target Lock Hold Framing, Follow Free Look Smooth Return, Follow Target Lock Smooth Return, Watch Free Look Hold, Watch Target Lock Hold Framing. In Target Lock betrifft die Rückkehr nur den Framing-Versatz, das Tracking wird nie unterbrochen. Smooth Return: `return_delay` (1 s), `return_speed` (60°/s); startet auf das Bild genau zur Verzögerung, in 30/60/144 FPS gleich (Prüfung: nach 2,5 s 15,00° in allen drei).
+
+## Horizon Stabilization
+`hz_stab` / `hz_follow` / `hz_watch` / `hz_action` / `hz_acro` in Prozent. 0 % = Roll wie bisher (Stabilized: kleine Seitenneigung `bank`; Acro: Lage des Rahmens, Matrix bitgleich), 100 % = waagerecht. Neue Profile: 50 / 50 / 100 / 0 / 0; eine vorhandene Datei ohne diese Schlüssel bekommt 0 (sieht aus wie bisher). `horizon_lock` bleibt gespeichert, wird aber nie gelesen. Beeinflusst weder Physik noch Körper noch Bewegungsrichtung. Nahe senkrecht (Blick zwischen 64° und 82°) blendet die Korrektur aus, die Kamera kippt nie um.
+
+## Action Camera Gimbal
+`action_gimbal` an: eigener Zustand (Pan/Neigung, Framing, Return), Grenze ±90°, in Target Lock verfolgt sie dasselbe Ziel mit eigenem Framing; die aktive Ansicht bekommt den Stick. Aus: wie 1.3.2 (Körperkurs, Neigung = Blickneigung).
+
+## Absichtliche Änderungen gegenüber alpha.3 / 1.3.2
+- Follow/Watch mit Target Lock (Standard `cc_auto`=2): der Körper zeigt nicht mehr auf den Fahrer, sondern in Bewegungsrichtung bzw. Startkurs plus Assist; das FPV-Bild ist innerhalb der Grenze gleich. Die **Action-Ansicht ohne Gimbal zeigt dort die Körperrichtung** (1.3.2: Blickrichtung). Die 3. Ansicht hängt in Target Lock hinter der Kamerarichtung.
+- Rückkehr-Standard Follow: Smooth Return (1.3.2: Feder zurück). Die alten Schlüssel `return_manual`, `return_auto`, `horizon_lock` werden gespeichert, aber nicht mehr ausgewertet.
+- `cc_manual` ist der lebende Schalter (alpha.3: `cinema`). Kompass in der OSD zeigt die Kamerarichtung.
+- Das D-Pad wählt in manuellem Target Lock den Fahrer (statt Follow zu starten).

@@ -20,7 +20,7 @@ struct State{
     FlightMode fm=FlightMode::Stabilized;Autopilot ap=Autopilot::Manual;CameraControl cc=CameraControl::Fixed;BodyHeading bh=BodyHeading::MovementDirection;
     CameraView cv=CameraView::Fpv;ControlLayout cl=ControlLayout::Game;ReturnBehavior rb=ReturnBehavior::Hold;bool actionGimbal=false;
 };
-// Stored settings of the camera axes (tune hidden parameters, cfg_ver 2). 1.3.2 only knows `cinema`, which stays the live switch.
+// Stored settings of the camera axes (tune parameters, cfg_ver 2). alpha.4: cc_manual / cc_auto are the live camera control (1.3.2's `cinema` only mirrors cc_manual).
 struct Settings{int ccManual=0,ccAuto=2,bodyHeading=0,returnManual=0,returnAuto=1;bool actionGimbal=false;};
 
 inline State derive(const Legacy& l,const Settings& s){
@@ -34,7 +34,9 @@ inline State derive(const Legacy& l,const Settings& s){
     o.actionGimbal=s.actionGimbal;
     // Camera Control: manual flight = the cinema switch (Free Look) - only in Stabilized, acro cameras are fixed; Watch / Follow = the
     // automatic setting (Target Lock, what the follower's look is today); Land fixed.
-    if(o.ap==Autopilot::Manual)o.cc=(l.cinema&&!l.acroActive&&o.fm==FlightMode::Stabilized)?CameraControl::FreeLook:CameraControl::Fixed;
+    // alpha.4: the stored cc_manual (0 Fixed, 1 Free Look, 2 Target Lock) is the live value (Legacy::cinema is no longer read); acro cameras are fixed
+    if(o.ap==Autopilot::Manual){int cm=s.ccManual<0?0:s.ccManual>2?2:s.ccManual;
+        o.cc=(!l.acroActive&&o.fm==FlightMode::Stabilized)?CameraControl(cm):CameraControl::Fixed;}
     else if(o.ap==Autopilot::Land)o.cc=CameraControl::Fixed;
     else o.cc=CameraControl(s.ccAuto<0?0:s.ccAuto>2?2:s.ccAuto);
     return o;

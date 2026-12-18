@@ -79,17 +79,23 @@ int main(){
     {int n=0,invalid=0;
      for(int cm=0;cm<3;cm++)for(int landing=0;landing<2;landing++)for(int fl=0;fl<2;fl++)for(int ac=0;ac<2;ac++)for(int fm=0;fm<5;fm++)for(int view=0;view<4;view++)for(int cin=0;cin<2;cin++)for(int lay=0;lay<2;lay++){
         state::Legacy l;l.chaseMode=cm;l.landing=landing;l.freeLand=fl;l.acroActive=ac;l.fmode=fm;l.view=view;l.layout=lay;l.cinema=cin;
-        state::Settings s;auto st=state::derive(l,s);n++;
+        state::Settings s;s.ccManual=cin;auto st=state::derive(l,s);n++;   // (alpha.4: the stored cc_manual is the live value, 1 = Free Look; Legacy::cinema is no longer read)
         CHECK(int(st.fm)==fm&&int(st.cv)==view&&int(st.cl)==lay);
         CHECK((cm==2)==(st.ap==state::Autopilot::Follow)&&(cm==1)==(st.ap==state::Autopilot::Watch));
         if(cm==0&&!landing&&!fl)CHECK(st.ap==state::Autopilot::Manual);
         if(st.ap==state::Autopilot::Land)CHECK(st.cc==state::CameraControl::Fixed);
         if(cm>0)CHECK(st.cc==state::CameraControl::TargetLock);                                           // default cc_auto
         if(cm==0&&!landing&&!fl)CHECK((st.cc==state::CameraControl::FreeLook)==(cin&&!ac&&fm==0));
+        if(cm==0&&!landing&&!fl){state::Settings t;t.ccManual=2;auto st2=state::derive(l,t);CHECK((st2.cc==state::CameraControl::TargetLock)==(!ac&&fm==0));if(ac||fm!=0)CHECK(st2.cc==state::CameraControl::Fixed);}   // Target Lock only in Stabilized, acro cameras are fixed
         // 1.3.2 switches acro off when a rider is locked: acro + Watch / Follow is the only invalid pair
         if(!state::valid(st,ac))invalid++;
         CHECK(state::valid(st,ac)==!(ac&&cm>0));}
      printf("%d state combinations, %d flagged invalid (acro + Watch/Follow)\n",n,invalid);}
+    // --- alpha.4: horizon stabilization defaults: a new profile gets the suggested values, an existing file without the keys keeps its look (0 %)
+    {CHECK(cfg::horizonDefault(false,false,50.f)==50.f);          // no file: suggested value
+     CHECK(cfg::horizonDefault(true,false,50.f)==0.f);            // file of 1.3.x / alpha.2 / alpha.3: no such key -> 0 %, the inactive horizon_lock=1 is not read
+     CHECK(cfg::horizonDefault(true,true,50.f)==50.f);            // the key is there: the caller reads its value
+     auto d=cfg::parse(v132(1,0,0));auto r=cfg::migrate(d,true);CHECK(r.migrated&&cfg::find(d,"horizon_lock")&&!cfg::find(d,"hz_stab")&&!cfg::find(d,"hz_follow"));}   // migration adds the old inactive key, never an hz_* key
     // out-of-range stored values are clamped
     {state::Legacy l;l.chaseMode=2;state::Settings s;s.ccAuto=9;s.returnManual=-4;auto st=state::derive(l,s);CHECK(int(st.cc)==2&&int(st.rb)==0);l.fmode=77;l.view=-3;st=state::derive(l,s);CHECK(int(st.fm)==4);}
     printf("%d checks, %d failed\n",checks,bad);printf(bad?"FAILED\n":"cfg test ok\n");return bad!=0;

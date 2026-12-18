@@ -513,6 +513,8 @@ Getrennt, falls O9 ja: MXB-UI API 4 im mxb-ui-Repo, eigenes Preview vor alpha.6.
 | R-A | Fokusverlust und Pad-Trennung wirken heute wie Loslassen gehaltener Tasten. 1.4: aktive Detektoren ausdrücklich abbrechen statt synthetische Release-Aktionen; betroffene Tasten müssen erst neutral werden, bevor neue Aktionen gelten (kein ungewollter Viewpoint-, Flugmodus-, Ansichtswechsel, keine Landung, nichts beim Fokus-Rückkehr). Gleiches bei Pad-Trennung und Wechsel der Eingabe-Hoheit (MXB-UI). | alpha.5 (Eingabe/Belegung), Eingabe-Hoheit MXB-UI in alpha.6 |
 | R-B | `tune.h::load()`: unterscheiden zwischen Datei fehlt / nicht zu öffnen / nur teilweise gelesen / zu groß. Nach fehlgeschlagenem oder unvollständigem Lesen nie mit Standards überschreiben, Schreiben sperren bis sichere Wiederherstellung. Regressionstests. | eigener Sonnet-Wartungsauftrag vor dem ersten öffentlichen 1.4-Preview |
 | R-C | `cfg_ver` größer als unterstützt (`cfg.h::migrate()`, `tune.h::save()`): kein Downgrade, kein zerstörendes Neuschreiben; bevorzugt nur lesen mit klarer Meldung, solange Erhalt nicht garantiert ist. Regressionstest mit künftigem `cfg_ver`. | zusammen mit R-B |
+| R-D | Rearm-Schwellen (0,25 / 0,15) gegen die effektive physische Stick-Auslenkung nach der Deadzone (17 % roh, Kurve in `input::axis`) prüfen. | später, kein Blocker (Dominik 18.12.) |
+| R-E | Optional lokale Interpolation der empfangenen Kamera-Pan/Tilt-Werte fremder Drohnen (O14), ohne zusätzlichen Netzverkehr. | später, kein Blocker (Dominik 18.12.) |
 
 ## 18. Prüfliste
 ### 18.1 Regression (muss wie 1.3.2 laufen)
