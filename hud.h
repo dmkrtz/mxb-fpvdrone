@@ -44,7 +44,11 @@ static Hint soundHint(){
     if(!tune::soundOn)return {L"M",L"Sound OFF",RGB(150,154,160)};
     return {L"M",L"Sound "+std::to_wstring(int(tune::soundVol*100+.5f))+L" %"};
 }
-static Hint cinemaHint(){bool on=tune::g("cinema")>.5f;return {L"G / R3+Y",on?(chase::mode?L"Cinema ON (RS X pans)":L"Cinema ON (R3 + RS X pans)"):L"Cinema mode"};}
+static Hint cinemaHint(){   // Camera control (alpha.4): the live one for this flight state
+    static const wchar_t* n[]={L"Camera: Fixed",L"Camera: Free Look",L"Camera: Target Lock"};
+    const int c=std::clamp(int(tune::g(chase::mode?"cc_auto":"cc_manual")+.5f),0,2);
+    std::wstring t=n[c];if(c==1)t+=chase::mode?L" (RS X pans)":L" (R3 + RS X pans)";else if(c==2)t+=chase::mode?L" (RS moves framing)":L" (D-pad: rider, R3 + RS: framing)";
+    return {L"G / R3+Y",t};}
 static Hint zoomHint(){return {L"R3+RB/LB",L"Zoom in / out (PgUp / PgDn)"};}
 static std::vector<Hint> hints(){
     if(chase::mode==0&&acro::active){

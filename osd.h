@@ -211,6 +211,9 @@ static void draw(const GLint* vp){
     if(drone::crt>.01f){if(!tex)build();crtStatic(W,Hh,drone::crt);
         glViewport(vp[0],vp[1],vp[2],vp[3]);glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();}
     const float panelA=.62f;
+    // ---- camera control notes (alpha.4): Target Lock without a rider / the rider needs more than the pan limit ----
+    if(!AC){const wchar_t* m=drone::noTarget()?L"TARGET LOCK  -  NO RIDER SELECTED  (D-PAD: PICK, OR AIM)":drone::panLimitOn?L"PAN LIMIT":nullptr;
+        if(m){track=3*u;textC(m,cx,Hh-150*u,22*u,1,.78f,.2f,.95f);track=0;}}
     // ---- top left plate ----
     {col(.06f,.08f,.1f,panelA+.1f);quad(62*u,26*u,272*u,26*u,256*u,84*u,46*u,84*u);
      track=5*u;float tw=width(L"/  DRONE MODE",22*u);track=0;float e=286*u+tw+64*u;
@@ -220,7 +223,7 @@ static void draw(const GLint* vp){
      track=5*u;text(L"/  DRONE MODE",286*u,42*u,22*u,1,1,1,.88f);track=0;
      col(OR,OG,OB,1);thick(e-46*u,74*u,e-34*u,36*u,6*u);thick(e-31*u,74*u,e-19*u,36*u,6*u);}
     // ---- compass tape ----
-    {float hd=(AC?atan2f(acro::R[2][0],acro::R[2][2]):drone::body.yaw)*57.29578f;if(hd<0)hd+=360;
+    {float hd=(AC?atan2f(acro::R[2][0],acro::R[2][2]):drone::camYaw())*57.29578f;if(hd<0)hd+=360;
      float span=62,k=4.6f*u;
      static const wchar_t* nm[]={L"N",L"NE",L"E",L"SE",L"S",L"SW",L"W",L"NW"};
      int d0=int(floorf((hd-span)/5))*5;

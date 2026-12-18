@@ -193,6 +193,7 @@ static void frameInner(HDC dc){
     memcpy(drone::drawnView,drone::glView,sizeof drone::drawnView);   // what is on screen now
     memcpy(drone::drawn,drone::eye,12);drone::drawn[3]=drone::body.yaw;drone::drawn[4]=drone::bank;drone::drawn[5]=drone::bodyTilt;
     drone::drawnCam[0]=drone::gim.pan/rig::DEG;drone::drawnCam[1]=rig::modelTilt(acro::active,tune::g("uptilt"),drone::pitch,drone::bodyTilt);
+    drone::drawnActOn=tune::g("action_gimbal")>.5f&&!acro::active;drone::drawnAct[0]=drone::act.g.pan/rig::DEG;drone::drawnAct[1]=rig::modelTilt(false,0.f,drone::act.pitch,drone::bodyTilt);
     memcpy(drone::drawnBody,acro::R,sizeof drone::drawnBody);drone::drawnAcro=acro::active;
     online::sceneSeen=H->camera->gameValid||drone::enabled;   // (drone::frame clears gameValid while the drone is off)
     drone::frame(dc);

@@ -146,4 +146,180 @@ inline bool decodePose(const uint8_t* b,size_t n,int& id,float* p6,float* cam2,b
     id=b[1]|(b[2]<<8);std::memcpy(p6,b+3,24);
     for(int i=0;i<6;i++)if(!std::isfinite(p6[i])||std::fabs(p6[i])>1e6f)return false;
     hasCam=unpackCam(b+27,b[29],cam2[0],cam2[1]);if(!hasCam)cam2[0]=cam2[1]=0;return true;}
+
+// ================================================================ alpha.4: Camera Control (concept 5, 6; decisions O3, O12)
+// Fixed / Free Look / Target Lock of the FPV camera (and, optionally, of the Action camera), body assist for Follow and Watch,
+// return behaviour, horizon stabilization. Pure maths like everything above: tools/cam_test.cpp runs it natively, drone.h calls the
+// same functions.
+enum class CC{Fixed=0,FreeLook=1,TargetLock=2};
+enum class Ret{Hold=0,Spring=1,Smooth=2};
+
+// ---------------------------------------------------------------- Target tracker (manual flight)
+// The world direction to a target, smoothed like the follower's look (critically damped spring, `tau` = look time). Used for Target
+// Lock in manual flight; Follow / Watch take the same direction from chase.h (which has its own spring, unchanged since 1.3.2).
+struct Tracker{float yaw=0,pitch=0,vy=0,vp=0,lastPan=0;bool init=false;};
+inline void resetTracker(Tracker& t){t=Tracker{};}
+inline void trackerStep(Tracker& t,float dx,float dy,float dz,float tau,float dt){
+    Aim a=solve(dx,dy,dz,0.f,t.lastPan);t.lastPan=a.pan;
+    if(!t.init){t.yaw=a.pan;t.pitch=a.elev;t.vy=t.vp=0;t.init=true;return;}
+    const float w=2.f/std::max(.02f,tau);
+    spring(t.yaw,t.vy,a.pan,w,dt,true);spring(t.pitch,t.vp,a.elev,w,dt,false);
+}
+
+// ---------------------------------------------------------------- Preferred body heading in Follow (concept 6.3)
+// Moving: the movement direction (6.1). Standing (below 0.8 m/s): towards the target, so the camera is not left at the limit.
+inline void followBase(Body& b,float vx,float vz,float lookYaw,bool haveLook,float dt){
+    movementDirection(b,vx,vz,dt,false);
+    if(!b.moving&&haveLook&&dt>0){float e=wrap(lookYaw-b.yaw),lim=MAX_RATE*dt;b.yaw=wrap(b.yaw+std::clamp(e*(1-std::exp(-K*dt)),-lim,lim));}
+}
+
+// ---------------------------------------------------------------- Body assist (decision O3)
+// The body points where the preferred heading says (`base`: Follow = movement direction, Watch = the heading it started with). The
+// camera turns on its gimbal up to `lim`. Only when the needed camera angle is bigger than the limit, the body turns - by the excess:
+//   needed 60 -> assist 0, camera 60 | 90 -> 0, 90 | 120 -> 30, 90 | 150 -> 60, 90      (limit 90)
+// body = base + a. The needed angle is counted continuously (r: it follows the camera, never jumps at +-180), so a target that passes
+// behind the drone is followed in the same sense of rotation, and the camera never flips. a follows the excess with a critically
+// damped spring plus the target's speed as feed-forward (a moving target does not leave the picture) and at most MAX_ASSIST rad/s;
+// it goes back to the preferred heading by itself when the excess is gone. The preferred heading is the nearest whole turn of the
+// body: the choice changes only when another turn is nearer by ASSIST_HYS, so a target wobbling around "directly behind" cannot make
+// the body change its direction of turning.
+constexpr float ASSIST_W=8.f,ASSIST_HYS=60.f*DEG,MAX_ASSIST=120.f*DEG,PAN_SLEW=TAU,PAN_CAPTURE=PI;   // rad/s
+struct Assist{float a=0,v=0,tdot=0,lastT=0;int hk=0;bool have=false;float r=0;};   // r: the needed angle, counted continuously (log / tests)
+inline void resetAssist(Assist& s){s=Assist{};}
+// cam: where the camera is now relative to `base`, unwrapped (a + pan). Returns the target of `a`.
+inline float assistTarget(Assist& s,float req,float cam,float lim){
+    const float r=cam+wrap(req-cam);s.r=r;
+    auto cost=[&](int k){float h=TAU*k,T=std::clamp(h,r-lim,r+lim);return std::fabs(T-h);};
+    int kc=int(std::lround(r/TAU)),best=kc;float bc=cost(kc);
+    for(int k=kc-2;k<=kc+2;k++){float c=cost(k);if(c<bc){bc=c;best=k;}}
+    if(best!=s.hk&&bc+ASSIST_HYS<cost(s.hk))s.hk=best;
+    return std::clamp(TAU*s.hk,r-lim,r+lim);
+}
+// exact: the whole turn is the body's (Fixed camera in Follow / Watch = 1.3.2: the body looks at the target).
+inline void assistSpring(Assist& s,float T,float dt,bool exact){
+    if(exact){s.a=T;s.v=s.tdot=0;s.lastT=T;s.have=true;}
+    else{
+        if(!s.have){s.lastT=T;s.have=true;}
+        if(dt>0){float d=std::clamp((T-s.lastT)/dt,-3.f,3.f);s.tdot+=(d-s.tdot)*(1-std::exp(-20.f*dt));}
+        s.lastT=T;
+        int n=substeps(dt);if(n){float h=dt/n;
+            for(int k=0;k<n;k++){s.v+=(ASSIST_W*ASSIST_W*(T-s.a)-2*ASSIST_W*(s.v-s.tdot))*h;s.v=std::clamp(s.v,-MAX_ASSIST,MAX_ASSIST);s.a+=s.v*h;}}
+    }
+    int n=int(std::lround(s.a/TAU));if(n){s.a-=n*TAU;s.hk-=n;s.lastT-=n*TAU;s.r-=n*TAU;}   // whole turns are only counted (the numbers stay small)
+}
+
+// ---------------------------------------------------------------- Return behaviour (decision O12)
+// One axis (pan, tilt, framing offset). Hold: the stick is a rate, the value stays. Spring: the stick is the angle up to the limit
+// and the value springs back. Smooth Return: a rate, and after `delay` s without input it eases back to 0 (at most `speed`).
+constexpr float RET_K=4.f,SPRING_K=8.f;
+inline float easeToZero(float x,float speed,float dt){
+    float m=std::fabs(x);if(m<1e-6f)return 0;
+    float step=std::min(speed*dt,m*(1-std::exp(-RET_K*dt)));m-=step;if(m<.05f*DEG)m=0;return x<0?-m:m;}
+struct Axis{float idle=0;};
+// Adds dt to the idle time; returns how much of this frame lies behind the delay (so the return starts at the exact moment, at any frame rate).
+inline float afterDelay(float& idle,float delay,float dt){idle=std::min(idle+dt,1e6f);return idle>=delay?std::min(dt,idle-delay):0.f;}
+inline void axisStep(float& x,Axis& ax,Ret r,float in,float rate,float lim,float delay,float speed,float dt){
+    const bool active=std::fabs(in)>.05f;
+    if(r==Ret::Spring){x+=((active?in:0.f)*lim-x)*(1-std::exp(-SPRING_K*dt));ax.idle=0;}
+    else{if(active){x=std::clamp(x+in*rate*dt,-lim,lim);ax.idle=0;}
+         else{float rd=afterDelay(ax.idle,delay,dt);if(r==Ret::Smooth&&rd>0)x=easeToZero(x,speed,rd);}}
+}
+
+// ---------------------------------------------------------------- the camera of one gimbal, one frame
+struct CamState{
+    Gimbal g;Assist as;Axis axPan,axTilt,axFx,axFy;
+    float pitch=0,tr=0;          // look pitch (rad), smoothed tilt rate
+    float fx=0,fy=0;             // framing offset in Target Lock: the camera turns right / up by it (rad)
+    float panOut=0;bool havePan=false,captured=false;
+    float overT=0,underT=0;bool panLimit=false;
+};
+struct CamIn{
+    CC cc=CC::Fixed;
+    bool autopilot=false;        // Follow / Watch: Fixed takes the tracked tilt
+    bool assist=false;           // body assist allowed (Follow / Watch, O3); manual Stabilized never
+    bool target=false;float lookYaw=0,lookPitch=0;   // the tracked world direction (Target Lock; Fixed in Follow / Watch)
+    float base=0;                // preferred body heading
+    float panIn=0,tiltIn=0;      // -1..1
+    float limFree=45*DEG,limLock=90*DEG;
+    Ret ret=Ret::Hold;float delay=1.f,retSpeed=60*DEG,panSpeed=90*DEG,tiltRate=1.25f,tiltLim=1.43f;
+    float fxLim=.6f,fyLim=.38f;
+    bool centre=false;           // magnetic centre of Free Look (only where the body does not turn by itself)
+};
+struct CamOut{float body=0,pan=0,pitch=0,need=0;bool panLimit=false;};
+// st.g.pan is the camera relative to the BODY of this frame (out.body); the caller hands out.body to everything that draws.
+inline void cameraStep(CamState& s,const CamIn& in,float dt,CamOut& o){
+    const bool lock=in.cc==CC::TargetLock,free_=in.cc==CC::FreeLook;
+    // --- framing offset (Target Lock): the stick moves it, the return behaviour brings it back; it never touches the tracking
+    if(lock){
+        axisStep(s.fx,s.axFx,in.ret,in.panIn,in.panSpeed,in.fxLim,in.delay,in.retSpeed,dt);
+        axisStep(s.fy,s.axFy,in.ret,in.tiltIn,in.panSpeed,in.fyLim,in.delay,in.retSpeed,dt);
+    }else{s.fx=s.fy=0;s.axFx=s.axFy=Axis{};}
+    // --- body = preferred heading + assist
+    const bool tracking=in.target&&(lock||(in.autopilot&&in.cc==CC::Fixed));
+    float need=0;
+    if(tracking){
+        const float lim=in.cc==CC::Fixed?0.f:in.limLock;
+        const float req=wrap(in.lookYaw+(lock?s.fx:0.f)-in.base);
+        const float T=assistTarget(s.as,req,s.as.a+s.g.pan,lim);
+        need=s.as.r-s.as.a;
+        if(in.assist)assistSpring(s.as,T,dt,in.cc==CC::Fixed);else assistSpring(s.as,0.f,dt,false);
+    }else assistSpring(s.as,0.f,dt,false);   // not tracking: the assist goes back to the preferred heading
+    o.body=wrap(in.base+s.as.a);
+    // --- pan
+    if(lock&&in.target){
+        need=s.as.r-s.as.a;   // (after the assist step of this frame)
+        const float want=std::clamp(need,-in.limLock,in.limLock);
+        if(!s.havePan){s.panOut=s.g.pan;s.havePan=true;s.captured=false;}
+        if(!s.captured&&std::fabs(want-s.panOut)<2*DEG)s.captured=true;   // first approach to the target slower (180 deg/s), then only a flip is limited (360 deg/s)
+        const float slew=(s.captured?PAN_SLEW:PAN_CAPTURE)*dt;
+        s.panOut+=std::clamp(want-s.panOut,-slew,slew);
+        setPan(s.g,o.body,s.panOut);o.need=need;
+        // PAN LIMIT: the needed pan is over the limit by > 2 deg for 0.25 s; gone once it is 2 deg inside
+        if(std::fabs(need)>in.limLock+2*DEG){s.overT+=dt;s.underT=0;if(s.overT>=.25f)s.panLimit=true;}
+        else if(std::fabs(need)<in.limLock-2*DEG){s.overT=0;s.underT+=dt;if(s.underT>=.25f)s.panLimit=false;}
+        else s.overT=0;
+    }else{
+        s.havePan=false;s.overT=0;s.panLimit=false;o.need=0;
+        if(free_&&in.ret==Ret::Spring)setPan(s.g,o.body,s.g.pan+(in.panIn*in.limFree-s.g.pan)*(1-std::exp(-SPRING_K*dt)));
+        else if(free_||lock){   // (Target Lock without a target: the camera stays where it is)
+            freeLook(s.g,o.body,free_?in.panIn*in.panSpeed:0.f,in.limFree,dt,in.centre&&free_);
+            if(free_&&in.ret==Ret::Smooth){
+                if(std::fabs(in.panIn)>.05f)s.axPan.idle=0;
+                else{float rd=afterDelay(s.axPan.idle,in.delay,dt);if(rd>0)setPan(s.g,o.body,easeToZero(s.g.pan,in.retSpeed,rd));}}
+        }else{float p=s.g.pan*std::exp(-8.f*dt);if(std::fabs(p)<.05f*DEG)p=0;setPan(s.g,o.body,p);}   // Fixed: back to 0 (1.3.2)
+        s.panOut=s.g.pan;
+    }
+    o.pan=s.g.pan;
+    // --- tilt
+    if(lock&&in.target)s.pitch=std::clamp(in.lookPitch+s.fy,-in.tiltLim,in.tiltLim);
+    else if(in.autopilot&&in.cc==CC::Fixed&&in.target)s.pitch=std::clamp(in.lookPitch,-in.tiltLim,in.tiltLim);
+    else if(lock){/* no target: stays */}
+    else if(free_&&in.ret==Ret::Spring)s.pitch+=(in.tiltIn*in.tiltLim-s.pitch)*(1-std::exp(-SPRING_K*dt));
+    else{   // Fixed (manual) and Free Look: the stick tilts the camera (1.3.2: rate 1.25 rad/s with a 12/s response)
+        s.tr+=(in.tiltIn*in.tiltRate-s.tr)*(1-std::exp(-12.f*dt));
+        s.pitch=std::clamp(s.pitch+dt*s.tr,-in.tiltLim,in.tiltLim);
+        if(free_&&in.ret==Ret::Smooth){
+            if(std::fabs(in.tiltIn)>.05f)s.axTilt.idle=0;else{float rd=afterDelay(s.axTilt.idle,in.delay,dt);if(rd>0)s.pitch=easeToZero(s.pitch,in.retSpeed,rd);}}
+    }
+    o.pitch=s.pitch;o.panLimit=s.panLimit;
+}
+
+// ---------------------------------------------------------------- Horizon stabilization (concept 5.3, decision of 18.12.)
+// 0 = the camera keeps the roll it has today (Stabilized: the small lean `bank`; acro: the attitude of the frame), 100 = fully level.
+// Never touches flight, body or movement. Near vertical the roll against the horizon is undefined: the correction fades out
+// between 64 and 82 degrees of look pitch, so a camera pointing straight up / down never flips.
+inline float stabWeight(float zy){float a=std::fabs(zy);if(a<=.90f)return 1.f;if(a>=.99f)return 0.f;float t=(.99f-a)/.09f;return t*t*(3-2*t);}
+// Stabilized: the roll left over after the stabilization (rad). pct 0..100.
+inline float stabilizedBank(float bank,float pct){return bank*(1.f-std::clamp(pct,0.f,100.f)*.01f);}
+// Roll of a camera basis against the horizon (x right, z forward; rad, + = right side up). 0 for a vertical z.
+inline float rollOf(const float* x,const float* z){
+    float h=std::hypot(z[0],z[2]);if(h<1e-4f)return 0;
+    float r[3]={z[2]/h,0,-z[0]/h},u[3]={z[1]*r[2],z[2]*r[0]-z[0]*r[2],-z[1]*r[0]};
+    return std::atan2(x[0]*u[0]+x[1]*u[1]+x[2]*u[2],x[0]*r[0]+x[1]*r[1]+x[2]*r[2]);}
+// Acro (a camera with a full attitude): cb / sb for `camera[i*4]=x*cb+y*sb; camera[i*4+1]=y*cb-x*sb` that take pct % of the roll
+// out. pct 0 gives cb 1, sb 0 (the matrix of today).
+inline void stabilizeAttitude(const float* x,const float* z,float pct,float& cb,float& sb){
+    float p=std::clamp(pct,0.f,100.f)*.01f*stabWeight(z[1]);
+    if(p<=0){cb=1;sb=0;return;}
+    float a=-p*rollOf(x,z);cb=std::cos(a);sb=std::sin(a);}
 }

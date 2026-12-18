@@ -15,3 +15,6 @@ Getrennte Achsen: Flugmodus, Autopilot (Manual/Watch/Follow/Land), Camera Contro
 - `info_seen` bleibt in alpha.2 unverändert (der Hinweis "Controls changed (1.4)" kommt mit der neuen Belegung).
 
 Tests: `sh tools/rig_test.sh` (Bewegungsbezug, Körperkurs, Kamera-Rig, ab alpha.3), `sh tools/cfg_test.sh` (Migration, Backup, atomares Schreiben, Zustandskombinationen), `sh tools/input_test.sh` (Eingabeschicht).
+
+## Neue Schlüssel ab alpha.4 (Kamerasteuerung, `docs/RIG.md`)
+`pan_limit` (45), `lock_limit` (90), `ret_stab_free` / `ret_stab_lock` / `ret_follow_free` / `ret_follow_lock` / `ret_watch_free` / `ret_watch_lock` (0 Hold, 1 Spring, 2 Smooth Return), `hz_stab` / `hz_follow` / `hz_watch` / `hz_action` / `hz_acro` (0–100 %). Eine vorhandene Datei ohne `hz_*` bekommt 0 (Aussehen wie bisher), ein neues Profil 50 / 50 / 100 / 0 / 0. `cc_manual` / `cc_auto` wirken jetzt, `cinema` spiegelt `cc_manual` (für ein Downgrade). `return_manual`, `return_auto`, `horizon_lock` bleiben gespeichert und werden nicht mehr gelesen (`return_delay`, `return_speed`, `pan_speed`, `tilt_speed`, `action_gimbal` wirken ab alpha.4).
