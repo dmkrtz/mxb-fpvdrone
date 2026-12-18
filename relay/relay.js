@@ -14,7 +14,27 @@ const BASE = process.env.FPV_BASE || "/relay";            // path prefix as seen
 const MAX_CONNS = 400, MAX_PER_IP = 6, MAX_ROOM = 32, MAX_MSG = 4096;
 const POSE_RATE = 40, CTRL_RATE = 10;                      // messages per second and sender
 const MAX_MODEL_BYTES = 65536, MAX_PARTS = 700, MAX_STORE_FILES = 5000, UPLOADS_PER_HOUR = 20;
-const IDLE_MS = 15000;
+const IDLE_MS = 15000, TOKEN_GRACE_MS = 60000;
+// Room tokens come from servers.mxb-mods.com (POST /api/voice/join with "scope":"fpv"): base64url(json{room:"fpv:<addr>",guid,num,exp}) + "." +
+// base64url(HMAC-SHA256(KEY, "room|guid|num|exp")), KEY = HMAC-SHA256(VOICE_TOKEN_SECRET, "mxb-fpv-relay-v1") (FPV_RELAY_KEY, hex, from the env file).
+// A voice token is signed with another key and has no "fpv:" room, so it never passes. FPV_REQUIRE_TOKEN=0 (default) still lets old
+// token-less clients in (rooms "open:<name>", never mixed with token rooms); =1 makes the token mandatory.
+const KEY = /^[0-9a-f]{64}$/i.test(process.env.FPV_RELAY_KEY || "") ? Buffer.from(process.env.FPV_RELAY_KEY, "hex") : Buffer.alloc(0);
+const REQUIRE_TOKEN = process.env.FPV_REQUIRE_TOKEN === "1";
+function verifyToken(token, now) {
+  try {
+    if (!KEY.length) return { error: "token" };
+    if (typeof token !== "string" || token.length > 600) return { error: "token" };
+    const [body, sig] = token.split(".");
+    const d = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    const want = crypto.createHmac("sha256", KEY).update([d.room, d.guid, d.num, d.exp].join("|")).digest();
+    const got = Buffer.from(sig || "", "base64url");
+    if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return { error: "token" };
+    if (typeof d.room !== "string" || !d.room.startsWith("fpv:") || d.room.length > 90 || typeof d.guid !== "string") return { error: "token" };
+    if (!(Number(d.exp) * 1000 > now)) return { error: "expired" };
+    return { room: d.room, guid: d.guid, exp: Number(d.exp) * 1000 };
+  } catch (e) { return { error: "token" }; }
+}
 
 fs.mkdirSync(STORE, { recursive: true });
 
@@ -75,11 +95,16 @@ function onText(c, s) {
   if (!m || typeof m !== "object") return c.err("json");
   if (m.t === "hello") {
     if (c.room) return c.err("state");
-    const room = String(m.room || "").slice(0, 80), name = String(m.name || "").replace(/[\u0000-\u001f<>]/g, "").slice(0, 24);
-    if (!room || m.v !== 1) return c.err("hello");
+    let tk;
+    if (m.token !== undefined || REQUIRE_TOKEN) { tk = verifyToken(m.token, Date.now()); if (tk.error) { c.err(tk.error); c.close(); return; } }
+    else tk = { room: "open:" + String(m.room || "").slice(0, 80), guid: "", exp: Infinity };   // legacy, only while FPV_REQUIRE_TOKEN=0
+    const room = tk.room, name = String(m.name || "").replace(/[\u0000-\u001f<>]/g, "").slice(0, 24);
+    if (m.v !== 1 || room === "open:") return c.err("hello");
+    if (tk.guid) for (const o of conns) if (o !== c && o.guid === tk.guid && o.room) { o.err("replaced"); o.close(); }   // one connection per Steam ID
     const model = HASH.test(m.model || "") ? m.model : "";
     let r = rooms.get(room); if (!r) rooms.set(room, r = new Map());
     if (r.size >= MAX_ROOM) return c.err("full");
+    c.guid = tk.guid; c.exp = tk.exp;
     c.room = room; c.name = name || "Pilot"; c.model = model; r.set(c.id, c);
     const peers = []; for (const [i, p] of r) if (i !== c.id) peers.push({ id: i, name: p.name, model: p.model });
     c.send({ t: "welcome", id: c.id, peers });
@@ -88,6 +113,10 @@ function onText(c, s) {
     if (!c.room) return c.err("state");
     c.model = HASH.test(m.model || "") ? m.model : "";
     roomSend(c.room, c.id, textFrame({ t: "model", id: c.id, model: c.model }));
+  } else if (m.t === "refresh") {   // a newer token of the same room and rider keeps the connection valid
+    const tk = verifyToken(m.token, Date.now());
+    if (tk.error || !c.room || tk.room !== c.room || tk.guid !== c.guid) return c.err(tk.error || "token");
+    c.exp = Math.max(c.exp, tk.exp);
   } else if (m.t === "ping") c.send({ t: "pong" });
 }
 // binary pose: [0x01][x y z f32][heading pitch bank f32][followed i16][flags u8] = 28 bytes -> forwarded as [0x01][id u16][27 bytes] = 30
@@ -144,7 +173,7 @@ server.on("upgrade", (req, sock) => {
   perIp.set(ip, (perIp.get(ip) || 0) + 1);
   sock.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n");
   sock.setNoDelay(true);
-  const c = { id: nextId++, room: null, name: "", model: "", last: Date.now(), buf: Buffer.alloc(0), poses: 0, ctrls: 0, second: 0,
+  const c = { id: nextId++, room: null, guid: "", exp: 0, name: "", model: "", last: Date.now(), buf: Buffer.alloc(0), poses: 0, ctrls: 0, second: 0,
     raw: (f) => { if (sock.destroyed) return; if (sock.writableLength > 262144) { sock.destroy(); return; } sock.write(f); },
     send: (o) => c.raw(textFrame(o)), err: (e) => c.send({ t: "error", error: e }),
     close: () => { try { sock.end(frame(0x8, Buffer.alloc(0))); } catch (e) {} setTimeout(() => sock.destroy(), 1000); } };
@@ -173,6 +202,6 @@ server.on("upgrade", (req, sock) => {
   sock.on("end", () => sock.destroy()); sock.on("close", done); sock.on("error", done);
   conns.add(c);
 });
-setInterval(() => { const now = Date.now(); for (const c of conns) { if (now - c.last > IDLE_MS) c.close(); else c.raw(frame(0x9, Buffer.alloc(0))); } for (const [ip, l] of uploads) if (!l.some((t) => now - t < 3600e3)) uploads.delete(ip); }, 5000).unref();
+setInterval(() => { const now = Date.now(); for (const c of conns) { if (now - c.last > IDLE_MS || (c.room && now > c.exp + TOKEN_GRACE_MS)) c.close(); else c.raw(frame(0x9, Buffer.alloc(0))); } for (const [ip, l] of uploads) if (!l.some((t) => now - t < 3600e3)) uploads.delete(ip); }, 5000).unref();
 if (require.main === module) server.listen(PORT, HOST, () => console.log("fpv relay on " + HOST + ":" + PORT + BASE));
 module.exports = { cleanModel, hashOf };
