@@ -172,25 +172,38 @@ static void importModel(bool fromFile){
         if(t.empty()){ioPage="design";setMsg("Not loaded: the clipboard holds no drone file (use Load drone, or copy the file text from MXB FPV Studio).");return;}
         applyModelText(t,"from the clipboard");return;}
     applyModelText(readFile(file.parent_path()/L"fpvdrone_import_model.json",rtmodel::MAX_BYTES+1),"from fpvdrone_import_model.json");}
-// "Load drone": the Windows file dialog runs on its own short-lived thread (a modal dialog on the game
-// thread would freeze the game); tick() takes the chosen file over.
-static volatile LONG pickState=0;static std::wstring pickPath;
+// File dialogs (Load drone, import / export a settings page): they run on their own short-lived thread (a modal
+// dialog on the game thread would freeze the game); tick() takes the result over.
+// kind: 0 = open a drone file, 1 = open a settings code file for pickPage, 2 = save the settings code of pickPage.
+static bool pendingChanged=false;   // a settings import finished in the dialog thread's result: tick() treats it as a change
+static volatile LONG pickState=0;static std::wstring pickPath;static int pickKind=0;static char pickPage[16];
 static DWORD WINAPI pickThread(LPVOID){
     wchar_t buf[MAX_PATH]{};OPENFILENAMEW o{};o.lStructSize=sizeof o;o.hwndOwner=GetForegroundWindow();
-    o.lpstrFilter=L"MXB FPV Studio drone (*.json)\0*.json\0All files\0*.*\0";o.lpstrFile=buf;o.nMaxFile=MAX_PATH;
-    o.lpstrTitle=L"Choose a drone file from MXB FPV Studio";
-    o.Flags=OFN_EXPLORER|OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_HIDEREADONLY;
-    if(GetOpenFileNameW(&o))pickPath=buf;else pickPath.clear();
+    o.lpstrFile=buf;o.nMaxFile=MAX_PATH;bool ok;
+    if(pickKind==0){o.lpstrFilter=L"MXB FPV Studio drone (*.json)\0*.json\0All files\0*.*\0";o.lpstrTitle=L"Choose a drone file from MXB FPV Studio";}
+    else{o.lpstrFilter=L"Settings code (*.txt)\0*.txt\0All files\0*.*\0";o.lpstrTitle=pickKind==1?L"Choose a settings code file":L"Save this settings page as a file";}
+    if(pickKind==2){std::wstring n=L"fpvdrone_";for(const char* c=pickPage;*c;c++)n+=wchar_t(*c);n+=L".txt";wcsncpy_s(buf,n.c_str(),_TRUNCATE);
+        o.Flags=OFN_EXPLORER|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_OVERWRITEPROMPT|OFN_HIDEREADONLY;o.lpstrDefExt=L"txt";ok=GetSaveFileNameW(&o)!=0;}
+    else{o.Flags=OFN_EXPLORER|OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_HIDEREADONLY;ok=GetOpenFileNameW(&o)!=0;}
+    if(ok)pickPath=buf;else pickPath.clear();
     InterlockedExchange(&pickState,2);return 0;}
-static void startPick(){
-    if(InterlockedCompareExchange(&pickState,1,0)!=0){ioPage="design";setMsg("The file dialog is already open (it may be behind the game window).");return;}
+static void startPick(int kind,const char* page){
+    if(InterlockedCompareExchange(&pickState,1,0)!=0){ioPage=page&&*page?page:"design";setMsg("The file dialog is already open (it may be behind the game window: Alt+Tab).");return;}
+    pickKind=kind;strncpy_s(pickPage,page?page:"",_TRUNCATE);ioPage=kind==0?"design":pickPage;
     HANDLE h=CreateThread(nullptr,0,pickThread,nullptr,0,nullptr);
-    if(h)CloseHandle(h);else{InterlockedExchange(&pickState,0);ioPage="design";setMsg("Could not open the file dialog. Use Open folder and Import from file instead.");return;}
-    ioPage="design";setMsg("Choose the Studio drone file in the dialog (if you do not see it, it is behind the game window: Alt+Tab).");}
-static bool takePick(){   // true when a chosen file was loaded (or failed) and the page should be refreshed
+    if(h)CloseHandle(h);else{InterlockedExchange(&pickState,0);setMsg("Could not open the file dialog. Use the clipboard buttons instead.");return;}
+    setMsg("Choose the file in the dialog (if you do not see it, it is behind the game window: Alt+Tab).");}
+static bool takePick(){   // true when a result arrived and the page should be refreshed
     if(pickState!=2)return false;InterlockedExchange(&pickState,0);
-    if(pickPath.empty()){ioPage="design";setMsg("No file chosen.");return true;}
-    applyModelText(readFile(pickPath,rtmodel::MAX_BYTES+1),"from the chosen file");return true;}
+    ioPage=pickKind==0?"design":pickPage;
+    if(pickPath.empty()){setMsg("No file chosen.");return true;}
+    if(pickKind==0){applyModelText(readFile(pickPath,rtmodel::MAX_BYTES+1),"from the chosen file");return true;}
+    if(pickKind==1){auto r=shareImport(pickPage,readFile(pickPath));setMsg((r.ok?"Imported: ":"Not imported: ")+r.msg);
+        if(r.ok){const char* cam[]={"follow","jumps","look","free"};for(auto c:cam)if(!strcmp(c,pickPage))preset=3;
+            if(!strcmp(pickPage,"acro"))pilot=5;if(pilot==5&&fmode>0)snapCustom();pendingChanged=true;}
+        return true;}
+    bool wrote=false;if(auto h=_wfopen(pickPath.c_str(),L"w")){fputs(shareExport(pickPage).c_str(),h);fputc('\n',h);fclose(h);wrote=true;}
+    setMsg(wrote?"Saved the settings page to the chosen file.":"The file could not be written.");return true;}
 static void clearModel(){rtmodel::clear();_wremove(modelPath().c_str());ioPage="design";setMsg("Built-in quad restored.");}
 static void openModelFolder(){
     std::wstring cmd=L"explorer.exe \""+file.parent_path().wstring()+L"\"";
@@ -218,10 +231,11 @@ static std::string shareItems(const char* page,bool lead){
     std::string s=lead?",":"";
     s+="{\"type\":\"heading\",\"label\":\"Share this page\"}";
     if(ioPage==page&&!ioMsg.empty())s+=",{\"type\":\"note\",\"text\":\""+ioMsg+"\"}";
-    else s+=",{\"type\":\"note\",\"text\":\"Export copies this page as a short text code (and saves it to a file) that you can send to someone. Import loads such a code from the clipboard or from a file (fpvdrone_import.txt in the drone folder); values are checked and limited to the allowed range.\"}";
+    else s+=",{\"type\":\"note\",\"text\":\"Export copies this page as a short text code (and saves it to a file) that you can send to someone. Import loads such a code from the clipboard or from a file you choose; values are checked and limited to the allowed range.\"}";
     s+=std::string(",{\"type\":\"button\",\"id\":\"exp_")+page+"\",\"label\":\"Export page (copy code)\"}";
     s+=std::string(",{\"type\":\"button\",\"id\":\"imp_")+page+"\",\"label\":\"Import page (from clipboard)\"}";
-    s+=std::string(",{\"type\":\"button\",\"id\":\"impf_")+page+"\",\"label\":\"Import page (from file)\"}";
+    s+=std::string(",{\"type\":\"button\",\"id\":\"impf_")+page+"\",\"label\":\"Import page (choose file)\"}";
+    s+=std::string(",{\"type\":\"button\",\"id\":\"savf_")+page+"\",\"label\":\"Export page (save as file)\"}";
     s+=std::string(",{\"type\":\"button\",\"id\":\"opn_")+page+"\",\"label\":\"Open folder (export / import file)\"}";
     return s;}
 static std::string json(){
@@ -277,7 +291,7 @@ static void tick(){
     if(!ui){static ULONGLONG next;auto now=GetTickCount64();if(now<next)return;next=now+2000;
         if((ui=MXBUI_Load())){handle=ui->Register("fpvdrone","MXB FPV Drone",FPV_VERSION,"");if(handle<=0){ui=nullptr;return;}ui->Publish(handle,json().c_str());}else return;}
     char e[512];bool changed=false;
-    if(takePick())ui->Publish(handle,json().c_str());
+    if(takePick()){if(pendingChanged){pendingChanged=false;changed=true;}else ui->Publish(handle,json().c_str());}
     while(ui->Poll(handle,e,sizeof e)>0){
         if(strstr(e,"\"type\":\"set\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
             if(!strcmp(id,"sound_on")){soundOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
@@ -298,10 +312,11 @@ static void tick(){
         else if(strstr(e,"\"type\":\"press\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
             if(!strncmp(id,"exp_",4)&&sharePage(id+4)){exportPage(id+4);ui->Publish(handle,json().c_str());}
             else if(!strncmp(id,"imp_",4)&&sharePage(id+4)){if(importPage(id+4,false))changed=true;else ui->Publish(handle,json().c_str());}
-            else if(!strncmp(id,"impf_",5)&&sharePage(id+5)){if(importPage(id+5,true))changed=true;else ui->Publish(handle,json().c_str());}
+            else if(!strncmp(id,"impf_",5)&&sharePage(id+5)){startPick(1,id+5);ui->Publish(handle,json().c_str());}
+            else if(!strncmp(id,"savf_",5)&&sharePage(id+5)){startPick(2,id+5);ui->Publish(handle,json().c_str());}
             else if(!strncmp(id,"opn_",4)&&sharePage(id+4)){openFolder(id+4);ui->Publish(handle,json().c_str());}
             else if(!strcmp(id,"mdl_imp")){importModel(false);ui->Publish(handle,json().c_str());}
-            else if(!strcmp(id,"mdl_pick")){startPick();ui->Publish(handle,json().c_str());}
+            else if(!strcmp(id,"mdl_pick")){startPick(0,"");ui->Publish(handle,json().c_str());}
             else if(!strcmp(id,"mdl_open")){openModelFolder();ui->Publish(handle,json().c_str());}
             else if(!strcmp(id,"mdl_clear")){clearModel();ui->Publish(handle,json().c_str());}}
         else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
