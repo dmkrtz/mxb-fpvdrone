@@ -1,0 +1,86 @@
+#pragma once
+// Settings file handling (1.4 alpha.2): tolerant parsing, versioned migration, unknown keys kept, backup, atomic write.
+// Pure C++17, no Windows: tools/cfg_test.cpp runs it natively. tune.h applies the lines to its parameters.
+#include <string>
+#include <algorithm>
+#include <vector>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cmath>
+#include <filesystem>
+#include <system_error>
+namespace cfg {
+static constexpr int VERSION=2;            // 1 (no cfg_ver) = plugin 1.3.x and older
+struct Line{std::string key,val,raw;};
+struct Doc{std::vector<Line> lines;};
+// Every line "key=value"; blank lines, comments and lines without '=' are ignored, the rest is kept in file order
+// (a later line wins when the keys repeat, as before). Bytes after the first NUL and CR characters are dropped.
+inline Doc parse(const std::string& text){
+    Doc d;size_t i=0,n=text.size();
+    while(i<n){
+        size_t e=text.find('\n',i);if(e==std::string::npos)e=n;
+        std::string l=text.substr(i,e-i);i=e+1;
+        l.erase(std::remove(l.begin(),l.end(),'\r'),l.end());
+        size_t z=l.find('\0');if(z!=std::string::npos)l.resize(z);
+        if(l.empty()||l[0]=='#'||l[0]==';')continue;
+        size_t q=l.find('=');if(q==std::string::npos||q==0||q>63)continue;
+        Line x;x.key=l.substr(0,q);x.val=l.substr(q+1);x.raw=l;d.lines.push_back(std::move(x));
+    }
+    return d;
+}
+inline const Line* find(const Doc& d,const char* key){const Line* r=nullptr;for(auto& l:d.lines)if(l.key==key)r=&l;return r;}   // the last one wins
+inline bool number(const std::string& v,float& out){   // same reading as 1.3.2 (sscanf %f: a numeric prefix), but never inf / nan
+    float f;if(sscanf(v.c_str(),"%f",&f)!=1||!std::isfinite(f))return false;out=f;return true;}
+// Version of the file: cfg_ver, 0 when absent or unreadable (a file of plugin 1.3.x and older).
+inline int version(const Doc& d){auto l=find(d,"cfg_ver");float f;if(!l||!number(l->val,f)||f<0||f>1000)return 0;return int(f);}
+inline void set(Doc& d,const char* key,const std::string& val){
+    for(auto& l:d.lines)if(l.key==key){l.val=val;l.raw=std::string(key)+"="+val;return;}
+    Line x;x.key=key;x.val=val;x.raw=std::string(key)+"="+val;d.lines.push_back(std::move(x));}
+// New keys of 1.4 with their defaults (concept section 5.3 / 14). None of them changes anything yet: they are read by later milestones.
+struct Def{const char* key;const char* val;};
+static const Def NEW_KEYS[]={{"body_heading","0"},{"cc_auto","2"},{"return_manual","0"},{"return_auto","1"},{"return_delay","1"},{"return_speed","60"},
+    {"pan_speed","90"},{"tilt_speed","90"},{"horizon_lock","1"},{"action_gimbal","0"},{"key_menu","0"}};
+struct Result{int from=0;bool migrated=false;bool fresh=false;};
+// Brings a parsed settings file to VERSION. Repeatable: a file that is already at VERSION is not touched. Only adds keys that are
+// missing (a value the file has stays); cc_manual is derived from the 1.3.2 cinema switch (on = Free Look, off = Fixed). `fresh`: the
+// file did not exist / had no lines, nothing to migrate.
+inline Result migrate(Doc& d,bool existed){
+    Result r;r.from=version(d);
+    if(!existed||d.lines.empty()){r.fresh=true;return r;}
+    if(r.from>=VERSION)return r;
+    float cin=0;if(auto l=find(d,"cinema"))number(l->val,cin);
+    if(!find(d,"cc_manual"))set(d,"cc_manual",cin>.5f?"1":"0");
+    for(auto& k:NEW_KEYS)if(!find(d,k.key))set(d,k.key,k.val);
+    set(d,"cfg_ver",std::to_string(VERSION));
+    r.migrated=true;return r;
+}
+// Lines whose key the plugin does not know (a newer version wrote them): kept and written back, so a downgrade-upgrade
+// round trip loses nothing. At most 200 lines; a repeated key keeps its last value.
+template<class Known>inline std::vector<std::string> unknown(const Doc& d,Known known){
+    std::vector<Line> keep;
+    for(auto& l:d.lines){if(known(l.key.c_str())||l.key=="cfg_ver")continue;
+        bool dup=false;for(auto& k:keep)if(k.key==l.key){k=l;dup=true;break;}if(!dup&&keep.size()<200&&l.raw.size()<=120)keep.push_back(l);}
+    std::vector<std::string> out;for(auto& k:keep)out.push_back(k.raw);return out;}
+// Copy of the file before the first write of a new format: never overwrites an existing backup. Returns true when a backup exists afterwards.
+inline bool backupOnce(const std::filesystem::path& src,const char* suffix){
+    std::error_code ec;auto dst=src;dst+=suffix;
+    if(std::filesystem::exists(dst,ec))return true;
+    std::filesystem::copy_file(src,dst,std::filesystem::copy_options::none,ec);
+    return !ec&&std::filesystem::exists(dst,ec);
+}
+// Write to a temporary file in the same folder, then replace: a crash or a full disk never leaves a half file.
+inline bool writeAtomic(const std::filesystem::path& dst,const std::string& text){
+    std::error_code ec;auto tmp=dst;tmp+=".tmp";
+    {FILE* f=
+#ifdef _WIN32
+        _wfopen(tmp.c_str(),L"wb")
+#else
+        fopen(tmp.c_str(),"wb")
+#endif
+        ;if(!f)return false;bool ok=fwrite(text.data(),1,text.size(),f)==text.size();ok=(fclose(f)==0)&&ok;if(!ok){std::filesystem::remove(tmp,ec);return false;}}
+    std::filesystem::rename(tmp,dst,ec);
+    if(ec){std::filesystem::remove(tmp,ec);return false;}
+    return true;
+}
+}
