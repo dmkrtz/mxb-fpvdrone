@@ -10,6 +10,7 @@
 #include <cmath>
 #include <algorithm>
 #include <commdlg.h>
+#include "i18n.h"      // tr(): the English text is the key of lang\<code>.json (docs/I18N.md)
 #include "rtmodel.h"   // global namespace rtmodel (must come before namespace tune)
 #include "cfg.h"        // settings file: parse, migration, backup, atomic write
 #include <algorithm>
@@ -84,7 +85,7 @@ static P ps[]={
  {"hz_action","Horizon: Action camera","cam",0,0,100,5,"%.0f %%",{0,0,0},true},
  {"hz_acro","Horizon: Acro FPV","cam",0,0,100,5,"%.0f %%",{0,0,0},true},
 };
-static const char* presetNames[]={"Smooth","Balanced","Aggressive","Custom"};
+static const char* presetNames[]={TRK("Smooth"),TRK("Balanced"),TRK("Aggressive"),TRK("Custom")};
 static int preset=1;
 // Drone sound (buzz.h): outside the presets, kept as set.
 static bool soundOn=true;static float soundVol=.35f;
@@ -131,7 +132,7 @@ static const Level levels[5]={
  {3,false,170,560,150,350,.35f,20,50,40},
  {1,false,200,670,180,450,.35f,25,55,35},
  {1,false,220,900,200,500,.30f,30,55,35}};
-static const char* fmodeNames[]={"Stabilized","Acro","Angle","Horizon","Acro Trainer"};
+static const char* fmodeNames[]={"Stabilized","Acro","Angle","Horizon","Acro Trainer"};   // (log lines only: the F8 texts are in json())
 static constexpr int NMODES=5;
 // Custom: the pilot's own acro set-up from F8 (mode, assists, rates, camera), kept
 // apart so LB / RB can step to the plain modes and back to CUSTOM without losing it.
@@ -209,7 +210,7 @@ static void load(const fs::path& root){
 // Export / import of a page: the code goes to the clipboard and to fpvdrone_export_<page>.txt
 // (next to the settings); import reads the clipboard, else fpvdrone_import.txt.
 static std::string ioMsg,ioPage;
-static void setMsg(std::string m){for(auto&c:m)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';if(m.size()>240)m.resize(240);ioMsg=m;}
+static void setMsg(std::string m){for(auto&c:m)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';if(m.size()>600){size_t n=600;while(n>0&&((unsigned char)m[n]&0xC0)==0x80)n--;m.resize(n);}ioMsg=m;}   // (whole UTF-8 characters: a translation is longer than the English text)
 static bool clipPut(const std::string& s){
     if(!OpenClipboard(nullptr))return false;EmptyClipboard();bool ok=false;
     if(HGLOBAL h=GlobalAlloc(GMEM_MOVEABLE,s.size()+1)){if(auto p=(char*)GlobalLock(h)){memcpy(p,s.c_str(),s.size()+1);GlobalUnlock(h);
@@ -220,19 +221,38 @@ static std::string clipGet(size_t cap=20000){
     if(HANDLE h=GetClipboardData(CF_TEXT)){if(auto p=(const char*)GlobalLock(h)){size_t n=GlobalSize(h);s.assign(p,strnlen(p,std::min<size_t>(n,cap)));GlobalUnlock(h);}}
     CloseClipboard();return s;}
 static std::string readFile(const fs::path& f,size_t cap=20000){std::string s;if(auto h=_wfopen(f.c_str(),L"rb")){char b[512];size_t n;while(s.size()<cap&&(n=fread(b,1,sizeof b,h))>0)s.append(b,n);fclose(h);}return s;}
+// ---- language (docs/I18N.md): MXB-UI tells its interface language ({"type":"lang","code":"de"}); lang\<code>.json next to the
+// settings holds { "English text": "translation" }. The code is remembered in fpvdrone_lang.txt, so the OSD is right from the first
+// frame of the next session and after a core reload (MXB-UI asks again only when the page loads). No file = English.
+static unsigned langSentGen;   // generation of the language whose texts went to MXB-UI with the description (json() sends them once)
+static fs::path langDir(){return file.parent_path()/L"lang";}
+static fs::path langMemo(){return file.parent_path()/L"fpvdrone_lang.txt";}
+static void setLanguage(const std::string& code,bool remember){
+    std::string text;
+    if(i18n::validCode(code)&&code!="en")text=readFile(langDir()/(std::wstring(code.begin(),code.end())+L".json"),512*1024);
+    i18n::set(code,text);langSentGen=0;
+    fx::note("language: %s (%u texts)\n",i18n::code().empty()?"en":i18n::code().c_str(),unsigned(i18n::count()));
+    if(remember&&i18n::validCode(code)&&readFile(langMemo(),16)!=code){if(auto h=_wfopen(langMemo().c_str(),L"wb")){fwrite(code.data(),1,code.size(),h);fclose(h);}}
+}
+static void loadLanguage(){   // at start: the language of the last session (MXB-UI confirms or changes it when it connects)
+    std::string c=readFile(langMemo(),16);while(!c.empty()&&(unsigned char)c.back()<=32)c.pop_back();
+    if(i18n::validCode(c))setLanguage(c,false);
+}
 static void exportPage(const char* page){
     std::string code=shareExport(page);bool clip=clipPut(code);
     fs::path f=file.parent_path()/(std::wstring(L"fpvdrone_export_")+fs::path(page).wstring()+L".txt");bool wrote=false;
     if(auto h=_wfopen(f.c_str(),L"w")){fputs(code.c_str(),h);fputc('\n',h);fclose(h);wrote=true;}
-    ioPage=page;setMsg(std::string("Exported: ")+(clip?"copied to the clipboard":"clipboard failed")+(wrote?"; saved to fpvdrone_export_"+std::string(page)+".txt in the drone folder.":"; the file could not be written."));}
+    ioPage=page;std::string fn="fpvdrone_export_"+std::string(page)+".txt";
+    setMsg(clip?(wrote?i18n::tr("Exported: copied to the clipboard; saved to {0} in the drone folder.",{fn}):i18n::tr("Exported: copied to the clipboard; the file could not be written."))
+               :(wrote?i18n::tr("Exported: clipboard failed; saved to {0} in the drone folder.",{fn}):i18n::tr("Exported: clipboard failed; the file could not be written.")));}
 static bool importPage(const char* page,bool fromFile){
     ShareResult r;
     if(!fromFile)r=shareImport(page,clipGet());
     else{const wchar_t* names[2]={L"fpvdrone_import.txt",nullptr};std::wstring ex=std::wstring(L"fpvdrone_export_")+fs::path(page).wstring()+L".txt";names[1]=ex.c_str();
         std::string t;int k=0;for(;k<2;k++){t=readFile(file.parent_path()/names[k]);if(t.find("FPVD1")!=std::string::npos)break;}
-        r=k<2?shareImport(page,t):ShareResult{false,"No file with a code found: put it into the drone folder as fpvdrone_import.txt (Open folder)."};
-        if(r.ok)r.msg+=k==0?" (from fpvdrone_import.txt)":" (from the export file)";}
-    ioPage=page;setMsg((r.ok?"Imported: ":"Not imported: ")+r.msg);
+        r=k<2?shareImport(page,t):ShareResult{false,i18n::tr("No file with a code found: put it into the drone folder as fpvdrone_import.txt (Open folder).")};
+        if(r.ok)r.msg=i18n::tr(k==0?"{0} (from fpvdrone_import.txt)":"{0} (from the export file)",{r.msg});}
+    ioPage=page;setMsg(i18n::tr(r.ok?"Imported: {0}":"Not imported: {0}",{r.msg}));
     if(r.ok){const char* cam[]={"follow","jumps","look","free"};for(auto c:cam)if(!strcmp(c,page))preset=3;
         if(!strcmp(page,"acro"))pilot=5;
         if(pilot==5&&fmode>0)snapCustom();}
@@ -242,18 +262,18 @@ static bool importPage(const char* page,bool fromFile){
 static fs::path modelPath(){return file.parent_path()/L"fpvdrone_model.json";}
 static void loadModelFile(){auto t=readFile(modelPath(),rtmodel::MAX_BYTES+1);if(t.empty())return;if(!rtmodel::set(t).ok)rtmodel::clear();}
 static void applyModelText(const std::string& t,const std::string& src){
-    rtmodel::Result r{false,"The file is empty or could not be read."};
+    rtmodel::Result r{false,i18n::tr("The file is empty or could not be read.")};
     if(!t.empty()){r=rtmodel::set(t);
         if(r.ok){if(auto h=_wfopen(modelPath().c_str(),L"wb")){fwrite(t.data(),1,t.size(),h);fclose(h);}
-            r.msg=(rtmodel::cur.name.empty()?std::string("Drone"):rtmodel::cur.name)+": "+r.msg+" ("+src+").";}}
-    ioPage="design";setMsg((r.ok?"Drone loaded - ":"Not loaded: ")+r.msg);}
+            r.msg=i18n::tr("{0}: {1} ({2}).",{rtmodel::cur.name.empty()?i18n::tr("Drone"):rtmodel::cur.name,r.msg,src});}}
+    ioPage="design";setMsg(i18n::tr(r.ok?"Drone loaded - {0}":"Not loaded: {0}",{r.msg}));}
 static void forgetSrc();static void rememberSrc(const std::wstring& p);
 static void importModel(bool fromFile){
     forgetSrc();
     if(!fromFile){auto t=clipGet(rtmodel::MAX_BYTES);
-        if(t.empty()){ioPage="design";setMsg("Not loaded: the clipboard holds no drone file (use Load drone, or copy the file text from MXB FPV Studio).");return;}
-        applyModelText(t,"from the clipboard");return;}
-    applyModelText(readFile(file.parent_path()/L"fpvdrone_import_model.json",rtmodel::MAX_BYTES+1),"from fpvdrone_import_model.json");}
+        if(t.empty()){ioPage="design";setMsg(i18n::tr("Not loaded: the clipboard holds no drone file (use Load drone, or copy the file text from MXB FPV Studio)."));return;}
+        applyModelText(t,i18n::tr("from the clipboard"));return;}
+    applyModelText(readFile(file.parent_path()/L"fpvdrone_import_model.json",rtmodel::MAX_BYTES+1),i18n::tr("from fpvdrone_import_model.json"));}
 // File dialogs (Load drone, import / export a settings page): they run on their own short-lived thread (a modal
 // dialog on the game thread would freeze the game); tick() takes the result over.
 // kind: 0 = open a drone file, 1 = open a settings code file for pickPage, 2 = save the settings code of pickPage.
@@ -270,22 +290,22 @@ static DWORD WINAPI pickThread(LPVOID){
     if(ok)pickPath=buf;else pickPath.clear();
     InterlockedExchange(&pickState,2);return 0;}
 static void startPick(int kind,const char* page){
-    if(InterlockedCompareExchange(&pickState,1,0)!=0){ioPage=page&&*page?page:"design";setMsg("The file dialog is already open (it may be behind the game window: Alt+Tab).");return;}
+    if(InterlockedCompareExchange(&pickState,1,0)!=0){ioPage=page&&*page?page:"design";setMsg(i18n::tr("The file dialog is already open (it may be behind the game window: Alt+Tab)."));return;}
     pickKind=kind;strncpy_s(pickPage,page?page:"",_TRUNCATE);ioPage=kind==0?"design":pickPage;
     HANDLE h=CreateThread(nullptr,0,pickThread,nullptr,0,nullptr);
-    if(h)CloseHandle(h);else{InterlockedExchange(&pickState,0);setMsg("Could not open the file dialog. Use the clipboard buttons instead.");return;}
-    setMsg("Choose the file in the dialog (if you do not see it, it is behind the game window: Alt+Tab).");}
+    if(h)CloseHandle(h);else{InterlockedExchange(&pickState,0);setMsg(i18n::tr("Could not open the file dialog. Use the clipboard buttons instead."));return;}
+    setMsg(i18n::tr("Choose the file in the dialog (if you do not see it, it is behind the game window: Alt+Tab)."));}
 static bool takePick(){   // true when a result arrived and the page should be refreshed
     if(pickState!=2)return false;InterlockedExchange(&pickState,0);
     ioPage=pickKind==0?"design":pickPage;
-    if(pickPath.empty()){setMsg("No file chosen.");return true;}
-    if(pickKind==0){applyModelText(readFile(pickPath,rtmodel::MAX_BYTES+1),"from the chosen file");if(rtmodel::active&&rtmodel::curText==readFile(pickPath,rtmodel::MAX_BYTES+1))rememberSrc(pickPath);return true;}
-    if(pickKind==1){auto r=shareImport(pickPage,readFile(pickPath));setMsg((r.ok?"Imported: ":"Not imported: ")+r.msg);
+    if(pickPath.empty()){setMsg(i18n::tr("No file chosen."));return true;}
+    if(pickKind==0){applyModelText(readFile(pickPath,rtmodel::MAX_BYTES+1),i18n::tr("from the chosen file"));if(rtmodel::active&&rtmodel::curText==readFile(pickPath,rtmodel::MAX_BYTES+1))rememberSrc(pickPath);return true;}
+    if(pickKind==1){auto r=shareImport(pickPage,readFile(pickPath));setMsg(i18n::tr(r.ok?"Imported: {0}":"Not imported: {0}",{r.msg}));
         if(r.ok){const char* cam[]={"follow","jumps","look","free"};for(auto c:cam)if(!strcmp(c,pickPage))preset=3;
             if(!strcmp(pickPage,"acro"))pilot=5;if(pilot==5&&fmode>0)snapCustom();pendingChanged=true;}
         return true;}
     bool wrote=false;if(auto h=_wfopen(pickPath.c_str(),L"w")){fputs(shareExport(pickPage).c_str(),h);fputc('\n',h);fclose(h);wrote=true;}
-    setMsg(wrote?"Saved the settings page to the chosen file.":"The file could not be written.");return true;}
+    setMsg(i18n::tr(wrote?"Saved the settings page to the chosen file.":"The file could not be written."));return true;}
 // Live update: the file chosen with Load drone is remembered (fpvdrone_model.src). Every 2 s the plugin looks at it
 // and at newer downloads of the same name next to it ("fpv-viper-5 (1).json" - a browser does not overwrite);
 // a newer file with a valid, changed drone replaces the active one. Online then uploads it and the others see it.
@@ -319,18 +339,18 @@ static void watchModel(){
     if(t.empty()||t==rtmodel::curText)return;
     rtmodel::Model m;auto r=rtmodel::parse(t,m);if(!r.ok)return;   // (not a valid drone: the active one stays)
     {std::wstring fn=fs::path(best).filename().wstring();char u[400]{};WideCharToMultiByte(CP_UTF8,0,fn.c_str(),-1,u,sizeof u-1,nullptr,nullptr);
-     applyModelText(t,std::string("updated from ")+u);}rememberSrc(best);
+     applyModelText(t,i18n::tr("updated from {0}",{u}));}rememberSrc(best);
     modelReloaded=true;
     fx::note("design: drone file changed, reloaded\n");}
-static void clearModel(){forgetSrc();rtmodel::clear();_wremove(modelPath().c_str());ioPage="design";setMsg("Built-in quad restored.");}
+static void clearModel(){forgetSrc();rtmodel::clear();_wremove(modelPath().c_str());ioPage="design";setMsg(i18n::tr("Built-in quad restored."));}
 static void openModelFolder(){
     std::wstring cmd=L"explorer.exe \""+file.parent_path().wstring()+L"\"";
     STARTUPINFOW si{sizeof si};PROCESS_INFORMATION pi{};
     if(CreateProcessW(nullptr,cmd.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi)){CloseHandle(pi.hThread);CloseHandle(pi.hProcess);}
-    ioPage="design";setMsg("Opened the drone folder: put Studio drone files there if you like; Load drone (choose file) can pick them from anywhere.");}
+    ioPage="design";setMsg(i18n::tr("Opened the drone folder: put Studio drone files there if you like; Load drone (choose file) can pick them from anywhere."));}
 static std::string modelItems(){
     std::string s=",{\"type\":\"heading\",\"label\":\"Studio drone\"}";
-    std::string st=rtmodel::active?"Active: "+(rtmodel::cur.name.empty()?std::string("Studio drone"):rtmodel::cur.name)+" ("+std::to_string(rtmodel::cur.parts.size())+" parts). Its colours are set in Studio; the choices above only apply to the built-in quad.":"Built-in quad. Build a drone at fpv.mxb-mods.com, press Drone .json, then press Load drone here and choose the file. It replaces the built-in quad.";
+    std::string st=rtmodel::active?i18n::tr("Active: {0} ({1} parts). Its colours are set in Studio; the choices above only apply to the built-in quad.",{rtmodel::cur.name.empty()?i18n::tr("Studio drone"):rtmodel::cur.name,std::to_string(rtmodel::cur.parts.size())}):i18n::tr("Built-in quad. Build a drone at fpv.mxb-mods.com, press Drone .json, then press Load drone here and choose the file. It replaces the built-in quad.");
     s+=",{\"type\":\"note\",\"text\":\""+st+"\"}";
     if(rtmodel::active&&!modelSrc.empty())s+=",{\"type\":\"note\",\"text\":\"Live: export the drone again from Studio (same name, same folder) and it is reloaded here within seconds.\"}";
     s+=",{\"type\":\"button\",\"id\":\"mdl_pick\",\"label\":\"Load drone (choose file)\"}";
@@ -344,7 +364,7 @@ static void openFolder(const char* page){
     std::wstring cmd=fs::exists(f)?L"explorer.exe /select,\""+f.wstring()+L"\"":L"explorer.exe \""+file.parent_path().wstring()+L"\"";
     STARTUPINFOW si{sizeof si};PROCESS_INFORMATION pi{};
     if(CreateProcessW(nullptr,cmd.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi)){CloseHandle(pi.hThread);CloseHandle(pi.hProcess);}
-    ioPage=page;setMsg("Opened the drone folder: fpvdrone_export_"+std::string(page)+".txt is the export, put a received code there as fpvdrone_import.txt.");}
+    ioPage=page;setMsg(i18n::tr("Opened the drone folder: fpvdrone_export_{0}.txt is the export, put a received code there as fpvdrone_import.txt.",{page}));}
 // The share block at the end of a page: status line and the two buttons.
 static std::string shareItems(const char* page,bool lead){
     std::string s=lead?",":"";
@@ -357,6 +377,8 @@ static std::string shareItems(const char* page,bool lead){
     s+=std::string(",{\"type\":\"button\",\"id\":\"savf_")+page+"\",\"label\":\"Export page (save as file)\"}";
     s+=std::string(",{\"type\":\"button\",\"id\":\"opn_")+page+"\",\"label\":\"Open folder (export / import file)\"}";
     return s;}
+// The online status line: "text" or "text\x1f<argument>" (online.h keeps the English text, the page shows the translation).
+static std::string statusText(const std::string& st){auto k=st.find('\x1f');return k==std::string::npos?i18n::tr(st):i18n::tr(st.substr(0,k),{st.substr(k+1)});}
 static std::string json(){
     std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"}};
     for(int i=0;i<6;i++){
@@ -444,15 +466,17 @@ static std::string json(){
         "{\"type\":\"number\",\"id\":\"sound_vol\",\"label\":\"Volume\",\"value\":%g,\"min\":0,\"max\":100,\"step\":5,\"text\":\"%.0f %%\",\"slider\":true},"
         "{\"type\":\"note\",\"text\":\"Four motors with tri-blade 5-inch props, synthesised live. Follows the game's sound volume.\"}",
         soundOn?"true":"false",double(roundf(soundVol*100)),double(soundVol*100));s+=b;s+=shareItems("sound",true);s+="]}";}
-    {std::string st=onlineMsg;for(auto& c:st)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';
+    {std::string st=statusText(onlineMsg);for(auto& c:st)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';
      s+=",{\"id\":\"online\",\"label\":\"Online\",\"items\":["
         "{\"type\":\"note\",\"text\":\"See the drones of other players on the same server (also while you ride), and let them see yours. Off until you switch it on. When you change your Studio drone, the others get the new one right away.\"},"
         "{\"type\":\"toggle\",\"id\":\"online\",\"label\":\"Yes: other players see my drone and I see theirs\",\"value\":"+std::string(onlineOn?"true":"false")+"},"
-        "{\"type\":\"note\",\"text\":\"Status: "+st+"\"},"
+        "{\"type\":\"note\",\"text\":\""+i18n::tr("Status: {0}",{st})+"\"},"
         "{\"type\":\"note\",\"text\":\"What is sent while it is on: to servers.mxb-mods.com your rider name, Steam ID, race number, server, its address and track (for a room ticket, like TrackTalk); to fpv.mxb-mods.com the ticket, your rider name, your drone's position about 20 times a second while it flies, and your Studio drone (if you loaded one). Only players on the same server get it. Nothing is stored except the drone files (deleted after 7 days without use); no IP addresses are passed on. Other players' drones are kept in the drone folder (cache) and only ever shown at that player - you cannot use them yourself.\"}"
         "]}";}
     s+="],\"profiles\":{\"label\":\"Preset\",\"list\":[\"Smooth\",\"Balanced\",\"Aggressive\",\"Custom\"],\"active\":"+std::to_string(preset)+"},";
-    s+="\"actions\":[{\"id\":\"reset\",\"label\":\"Reset to preset\"}],\"status\":\"Preset: "+std::string(presetNames[preset])+"\"}";
+    s+="\"actions\":[{\"id\":\"reset\",\"label\":\"Reset to preset\"}],\"status\":\""+i18n::tr("Preset: {0}",{i18n::tr(presetNames[preset])})+"\"";
+    if(!i18n::code().empty()&&langSentGen!=i18n::generation()){langSentGen=i18n::generation();s+=",\"lang\":{\""+i18n::code()+"\":"+i18n::jsonFor()+"}";}   // our translations for MXB-UI, once (it keeps them)
+    s+="}";
     return s;
 }
 static float num(const char* e,const char* key){auto p=strstr(e,key);return p?float(atof(p+strlen(key))):0;}
@@ -495,6 +519,8 @@ static void tick(){
             else if(!strcmp(id,"mdl_open")){openModelFolder();ui->Publish(handle,json().c_str());}
             else if(!strcmp(id,"mdl_clear")){clearModel();ui->Publish(handle,json().c_str());}}
         else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
+        else if(strstr(e,"\"type\":\"lang\"")){std::string c;if(auto q=strstr(e,"\"code\":\"")){for(q+=8;*q>='a'&&*q<='z'&&c.size()<9;q++)c+=*q;}
+            if(i18n::validCode(c)){setLanguage(c,true);ui->Publish(handle,json().c_str());}}
         else if(strstr(e,"\"type\":\"open\"")){ui->Publish(handle,json().c_str());}
         if(strstr(e,"\"type\":\"open\"")||strstr(e,"\"type\":\"page\"")||strstr(e,"\"type\":\"preview\""))
             designPage=strstr(e,"\"page\":\"design\"")&&!strstr(e,"\"on\":false");
@@ -530,7 +556,7 @@ static void nextMode(){fmode=(fmode+1)%NMODES;pilot=5;save();if(ui&&handle>0)ui-
 static void set(const char* id,float v,bool final){for(auto&p:ps)if(!strcmp(p.id,id))p.v=std::clamp(v,p.mn,p.mx);if(final){save();if(ui&&handle>0)ui->Publish(handle,json().c_str());}}
 // Camera control (alpha.4): G / R3 + Y steps through the three modes. Free flight: Fixed -> Free Look -> Target Lock -> Fixed;
 // Follow / Watch: Target Lock -> Free Look -> Fixed -> Target Lock (concept 15.2). Saved and shown in MXB-UI.
-static const char* ccNames[]={"Fixed","Free Look","Target Lock"};
+static const char* ccNames[]={"Fixed","Free Look","Target Lock"};   // (not shown to the player)
 static int stepCc(bool autopilot){
     const char* id=autopilot?"cc_auto":"cc_manual";int c=std::clamp(int(g(id)+.5f),0,2);
     c=autopilot?(c==2?1:c==1?0:2):(c+1)%3;

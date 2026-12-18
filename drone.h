@@ -1,4 +1,5 @@
 #pragma once
+#include "i18n.h"
 #include "input.h"
 #include "spatial.h"
 #include "ground.h"
@@ -16,8 +17,8 @@ static bool enabled,init,hideHud,thirdPerson,wpOn;
 // Views: 0 FPV, 1 3rd (chase camera behind the quad), 2 Action (a bit higher, own tilt, no OSD),
 // 3 Top Down (from above, for landing: Angle self-level + altitude hold). thirdPerson = the quad is drawn (views 1 and 3).
 static int view;static bool tdHad,panUsed;static ULONGLONG infoUntil;static bool infoPending;   // infoUntil: show the "controls changed" note until then
-static const wchar_t* viewShort(int v){static const wchar_t* n[]={L"1ST",L"3RD",L"ACT",L"TOP"};return n[v&3];}
-static const wchar_t* viewName(int v){static const wchar_t* n[]={L"FPV",L"3rd person",L"Action cam",L"Top down"};return n[v&3];}
+static const wchar_t* viewShort(int v){static const wchar_t* n[]={TWK(L"1ST"),TWK(L"3RD"),TWK(L"ACT"),TWK(L"TOP")};return n[v&3];}   // English keys: translate with i18n::tw() where shown
+static const wchar_t* viewName(int v){static const wchar_t* n[]={TWK(L"FPV"),TWK(L"3rd person"),TWK(L"Action cam"),TWK(L"Top down")};return n[v&3];}
 
 static bool landing;static int landPh;static float landPos[3];   // "land here" (Select hold / T) in acro
 static float fovK=1;static float fovView[4]={1,1,1,1};   // every view keeps its own zoom
