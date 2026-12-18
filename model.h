@@ -114,8 +114,48 @@ static void aimCross(){
     bar(ax,az,L,W/2,1,.45f,.05f,.95f*fade);bar(az,ax,L,W/2,1,.45f,.05f,.95f*fade);
     glDisable(GL_POLYGON_OFFSET_FILL);glDepthMask(GL_TRUE);
 }
+// A drone from MXB FPV Studio (rtmodel.h): the parts list, then the spinning props.
+static void rtDraw(){
+    const rtmodel::Model& m=rtmodel::cur;
+    glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
+    alpha=1;const float mm=.001f;
+    for(auto& p:m.parts){
+        float keepU[3][3],keepO[3];
+        if(p.tilt){   // tilt about the x axis through (0,y,z): camera / antenna mounts
+            memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
+            const float t=p.deg*.017453293f,ct=cosf(t),st=sinf(t);
+            for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*p.ty+keepU[2][i]*p.tz)*mm*S;
+                U[1][i]=keepU[1][i]*ct-keepU[2][i]*st;U[2][i]=keepU[2][i]*ct+keepU[1][i]*st;}}
+        mat(p.col[0],p.col[1],p.col[2],p.spec,p.shin);
+        const float* a=p.a;
+        if(p.kind=='b')box(a[0]*mm,a[1]*mm,a[2]*mm,a[3]*mm,a[4]*mm,a[5]*mm);
+        else if(p.kind=='c')cyl(a[0]*mm,a[1]*mm,a[2]*mm,a[3]*mm,a[4]*mm,a[5]*mm,p.n);
+        else arm(a[0]*mm,a[1]*mm,a[2]*mm,a[3]*mm,a[4]*mm,a[5]*mm,a[6]*mm,a[7]*mm);
+        if(p.tilt){memcpy(U,keepU,sizeof U);memcpy(O,keepO,sizeof O);}
+    }
+    // Spinning props: faint smoked disc, three blurred blades; solid blades as they slow down.
+    glEnable(GL_BLEND);glDepthMask(GL_FALSE);
+    static float spin,rpm=.9f;rpm+=((acro::active&&!acro::armed?0.f:.9f)-rpm)*.025f;spin+=rpm;
+    const float R=m.R*mm,py=m.py*mm;float blur=std::clamp(rpm/.5f,0.f,1.f);const float* pc=m.pc;
+    for(size_t i=0;i<m.hubs.size();i++){float x=m.hubs[i].x*mm,z=m.hubs[i].z*mm,dir=m.hubs[i].dir;
+        if(blur<.999f){float t=i*.7f+spin*dir;
+            glBegin(GL_TRIANGLES);
+            for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(pc[0],pc[1],pc[2],(1-blur)*.95f);vtx(x,py+.0005f,z);
+                vtx(x+R*cosf(u-.07f),py+.0005f,z+R*sinf(u-.07f));vtx(x+R*cosf(u+.09f),py+.0005f,z+R*sinf(u+.09f));}
+            glEnd();
+            if(blur<.01f)continue;}
+        glBegin(GL_TRIANGLE_FAN);glColor4f(pc[0],pc[1],pc[2],.03f*blur);vtx(x,py,z);
+        for(int k=0;k<=24;k++){float t=k*6.2831853f/24;glColor4f(pc[0]*1.1f,pc[1]*1.1f,pc[2]*1.1f,.16f*blur);vtx(x+R*cosf(t),py,z+R*sinf(t));}glEnd();
+        float t=spin*dir+i;
+        glBegin(GL_TRIANGLES);
+        for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(pc[0],pc[1],pc[2],.30f*blur);vtx(x,py+.0003f,z);
+            glColor4f(pc[0],pc[1],pc[2],.12f*blur);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
+        glEnd();}
+    glDepthMask(GL_TRUE);glDisable(GL_DEPTH_TEST);
+}
 // The quad itself (O, U, S, light set by the caller).
 static void parts(){
+    if(rtmodel::active){rtDraw();return;}   // a Studio drone replaces the built-in quad
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
     alpha=1;
     // Colours from the drone design (F8 "Drone design")

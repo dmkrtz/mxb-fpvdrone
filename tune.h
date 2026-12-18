@@ -122,6 +122,7 @@ static void load(const fs::path& root){
             else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
     if(pilot==5&&!haveCustom&&fmode>0){snapCustom();customOn=true;}   // an existing own set-up becomes CUSTOM
 }
+#include "rtmodel.h"
 #include "share.h"
 // Export / import of a page: the code goes to the clipboard and to fpvdrone_export_<page>.txt
 // (next to the settings); import reads the clipboard, else fpvdrone_import.txt.
@@ -132,11 +133,11 @@ static bool clipPut(const std::string& s){
     if(HGLOBAL h=GlobalAlloc(GMEM_MOVEABLE,s.size()+1)){if(auto p=(char*)GlobalLock(h)){memcpy(p,s.c_str(),s.size()+1);GlobalUnlock(h);
         if(SetClipboardData(CF_TEXT,h))ok=true;}if(!ok)GlobalFree(h);}
     CloseClipboard();return ok;}
-static std::string clipGet(){
+static std::string clipGet(size_t cap=20000){
     std::string s;if(!OpenClipboard(nullptr))return s;
-    if(HANDLE h=GetClipboardData(CF_TEXT)){if(auto p=(const char*)GlobalLock(h)){size_t n=GlobalSize(h);s.assign(p,strnlen(p,std::min<size_t>(n,20000)));GlobalUnlock(h);}}
+    if(HANDLE h=GetClipboardData(CF_TEXT)){if(auto p=(const char*)GlobalLock(h)){size_t n=GlobalSize(h);s.assign(p,strnlen(p,std::min<size_t>(n,cap)));GlobalUnlock(h);}}
     CloseClipboard();return s;}
-static std::string readFile(const fs::path& f){std::string s;if(auto h=_wfopen(f.c_str(),L"rb")){char b[512];size_t n;while(s.size()<20000&&(n=fread(b,1,sizeof b,h))>0)s.append(b,n);fclose(h);}return s;}
+static std::string readFile(const fs::path& f,size_t cap=20000){std::string s;if(auto h=_wfopen(f.c_str(),L"rb")){char b[512];size_t n;while(s.size()<cap&&(n=fread(b,1,sizeof b,h))>0)s.append(b,n);fclose(h);}return s;}
 static void exportPage(const char* page){
     std::string code=shareExport(page);bool clip=clipPut(code);
     fs::path f=file.parent_path()/(std::wstring(L"fpvdrone_export_")+fs::path(page).wstring()+L".txt");bool wrote=false;
@@ -154,6 +155,32 @@ static bool importPage(const char* page,bool fromFile){
         if(!strcmp(page,"acro"))pilot=5;
         if(pilot==5&&fmode>0)snapCustom();}
     return r.ok;}
+// A drone made in MXB FPV Studio (fpv.mxb-mods.com): a parts list (JSON, format mxbfpv1) that replaces the
+// built-in quad. The active one is kept as fpvdrone_model.json next to the settings and loaded at start.
+static fs::path modelPath(){return file.parent_path()/L"fpvdrone_model.json";}
+static void loadModelFile(){auto t=readFile(modelPath(),rtmodel::MAX_BYTES+1);if(t.empty())return;if(!rtmodel::set(t).ok)rtmodel::clear();}
+static void importModel(bool fromFile){
+    std::string t=fromFile?readFile(file.parent_path()/L"fpvdrone_import_model.json",rtmodel::MAX_BYTES+1):clipGet(rtmodel::MAX_BYTES);
+    rtmodel::Result r{false,fromFile?"No file found: put the Studio file into the drone folder as fpvdrone_import_model.json (Open folder).":"The clipboard holds no drone file (export one in MXB FPV Studio and copy its text)."};
+    if(!t.empty()){r=rtmodel::set(t);
+        if(r.ok){if(auto h=_wfopen(modelPath().c_str(),L"wb")){fwrite(t.data(),1,t.size(),h);fclose(h);}
+            r.msg=(rtmodel::cur.name.empty()?std::string("Drone"):rtmodel::cur.name)+": "+r.msg+(fromFile?" (from fpvdrone_import_model.json).":" (from the clipboard).");}}
+    ioPage="design";setMsg((r.ok?"Drone loaded - ":"Not loaded: ")+r.msg);}
+static void clearModel(){rtmodel::clear();_wremove(modelPath().c_str());ioPage="design";setMsg("Built-in quad restored.");}
+static void openModelFolder(){
+    std::wstring cmd=L"explorer.exe \""+file.parent_path().wstring()+L"\"";
+    STARTUPINFOW si{sizeof si};PROCESS_INFORMATION pi{};
+    if(CreateProcessW(nullptr,cmd.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi)){CloseHandle(pi.hThread);CloseHandle(pi.hProcess);}
+    ioPage="design";setMsg("Opened the drone folder: put a Studio drone file there as fpvdrone_import_model.json, then use Import from file.");}
+static std::string modelItems(){
+    std::string s=",{\"type\":\"heading\",\"label\":\"Studio drone\"}";
+    std::string st=rtmodel::active?"Active: "+(rtmodel::cur.name.empty()?std::string("Studio drone"):rtmodel::cur.name)+" ("+std::to_string(rtmodel::cur.parts.size())+" parts). Its colours are set in Studio; the choices above only apply to the built-in quad.":"Built-in quad. Build a drone at fpv.mxb-mods.com, press Drone .json, then import it here (clipboard or file). It replaces the built-in quad.";
+    s+=",{\"type\":\"note\",\"text\":\""+st+"\"}";
+    s+=",{\"type\":\"button\",\"id\":\"mdl_imp\",\"label\":\"Import drone (from clipboard)\"}";
+    s+=",{\"type\":\"button\",\"id\":\"mdl_impf\",\"label\":\"Import drone (from file)\"}";
+    s+=",{\"type\":\"button\",\"id\":\"mdl_open\",\"label\":\"Open folder (drone file)\"}";
+    if(rtmodel::active)s+=",{\"type\":\"button\",\"id\":\"mdl_clear\",\"label\":\"Back to the built-in quad\"}";
+    return s;}
 // Opens the drone folder in Explorer (the export file selected if it exists).
 static void openFolder(const char* page){
     fs::path f=file.parent_path()/(std::wstring(L"fpvdrone_export_")+fs::path(page).wstring()+L".txt");
@@ -184,7 +211,7 @@ static std::string json(){
             s+=ch("d_props","Props",dProps,colNames);
             s+=ch("d_tpu","TPU parts (mounts, antenna caps, strap)",dTpu,colNames);
             s+=ch("d_ant","Antenna",dAnt,"[\"None\",\"One\",\"Two (V)\",\"Two long whips\"]");
-            std::string last=ch("d_cam","Action camera",dCam,"[\"None\",\"GoPro\",\"Naked GoPro (small)\"]");last.pop_back();s+=last;first=false;}
+            std::string last=ch("d_cam","Action camera",dCam,"[\"None\",\"GoPro\",\"Naked GoPro (small)\"]");last.pop_back();s+=last;s+=modelItems();first=false;}
         if(i==4){
             auto B=[](bool b){return std::string(b?"true":"false");};
             auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"},";};
@@ -246,7 +273,11 @@ static void tick(){
             if(!strncmp(id,"exp_",4)&&sharePage(id+4)){exportPage(id+4);ui->Publish(handle,json().c_str());}
             else if(!strncmp(id,"imp_",4)&&sharePage(id+4)){if(importPage(id+4,false))changed=true;else ui->Publish(handle,json().c_str());}
             else if(!strncmp(id,"impf_",5)&&sharePage(id+5)){if(importPage(id+5,true))changed=true;else ui->Publish(handle,json().c_str());}
-            else if(!strncmp(id,"opn_",4)&&sharePage(id+4)){openFolder(id+4);ui->Publish(handle,json().c_str());}}
+            else if(!strncmp(id,"opn_",4)&&sharePage(id+4)){openFolder(id+4);ui->Publish(handle,json().c_str());}
+            else if(!strcmp(id,"mdl_imp")){importModel(false);ui->Publish(handle,json().c_str());}
+            else if(!strcmp(id,"mdl_impf")){importModel(true);ui->Publish(handle,json().c_str());}
+            else if(!strcmp(id,"mdl_open")){openModelFolder();ui->Publish(handle,json().c_str());}
+            else if(!strcmp(id,"mdl_clear")){clearModel();ui->Publish(handle,json().c_str());}}
         else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
         else if(strstr(e,"\"type\":\"open\"")){ui->Publish(handle,json().c_str());}
         if(strstr(e,"\"type\":\"open\"")||strstr(e,"\"type\":\"page\"")||strstr(e,"\"type\":\"preview\""))
