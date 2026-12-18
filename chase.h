@@ -425,7 +425,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             if(idleT-dt<=1.5f)orbitAng=atan2f(pos.x-p.x,pos.z-p.z);
             // Stick overrides the idle orbit: left/right flies round him, forward/back
             // changes the distance (offFar), LT/RT the height; auto-orbit resumes 3 s after.
-            if(fabsf(idleSide)>.1f){orbitAng+=idleSide*1.3f*dt;manualT=3.f;}
+            if(fabsf(idleSide)>.1f){orbitAng-=idleSide*1.3f*dt;manualT=3.f;}   // (orbitAng is the compass bearing rider -> drone; it grows clockwise seen from above, which is to the LEFT of the picture: stick right = fly round to the right, so it must shrink - 1.3.2 had this the wrong way round)
             // On its own: no flat circle - the pilot drifts round him, slowly pulls
             // out wide and up for a reveal, then sinks back in close and low.
             else if(manualT>0)manualT-=dt;else orbitAng+=.35f*(.75f+.35f*sinf(idleT*.13f))*dt;

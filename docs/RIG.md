@@ -63,3 +63,6 @@ Je Zustand ein Wert (`ret_*`): Hold / Spring / Smooth Return. Standard: Stabiliz
 - Rückkehr-Standard Follow: Smooth Return (1.3.2: Feder zurück). Die alten Schlüssel `return_manual`, `return_auto`, `horizon_lock` werden gespeichert, aber nicht mehr ausgewertet.
 - `cc_manual` ist der lebende Schalter (alpha.3: `cinema`). Kompass in der OSD zeigt die Kamerarichtung.
 - Das D-Pad wählt in manuellem Target Lock den Fahrer (statt Follow zu starten).
+- OSD (Spieltest 18.12.): Oben links unter dem Kopf steht immer `CAMERA FIXED / FREE LOOK / TARGET LOCK`; PAN LIMIT und "NO RIDER SELECTED" stehen unter dem Kompass (vorher unter dem Bedienfeld verdeckt).
+- Follow, stehender Fahrer: Der Orbit mit dem linken Stick war seit 1.3.x seitenverkehrt (Stick rechts flog nach links ums Bild). Vorzeichen in `chase.h` (`orbitAng`) korrigiert; die Auto-Umkreisung bleibt wie sie war.
+
