@@ -261,11 +261,11 @@ static void preview(int x,int y,int w,int h,int Hh){
     glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glEnable(GL_BLEND);
 }
 // Another player's drone (online.h): pose d = xyz, heading, bank, nose-down tilt like drone::drawn; m = their
-// Studio drone or nullptr (built-in quad). Drawn into the own drone's view, like the own model.
-static void drawRemote(const float* d,const rtmodel::Model* m){
-    if(!drone::init)return;
+// Studio drone or nullptr (built-in quad). view / eye: the camera of the image on screen (the own drone's, or the
+// game's own camera while riding or spectating).
+static void drawRemote(const float* d,const rtmodel::Model* m,const float* view,const float* eye){
     auto& f=*H->frame3d;if(!f.haveProj)return;
-    {float dx=d[0]-drone::camEye[0],dy=d[1]-drone::camEye[1],dz=d[2]-drone::camEye[2];if(dx*dx+dy*dy+dz*dz<.25f)return;}   // right in the lens: skip
+    {float dx=d[0]-eye[0],dy=d[1]-eye[1],dz=d[2]-eye[2];if(dx*dx+dy*dy+dz*dz<.25f)return;}   // right in the lens: skip
     float s=sinf(d[3]),c=cosf(d[3]),a=d[5],b=d[4]*1.6f;
     float f0[3]={s,0,c},r0[3]={c,0,-s};
     float fw[3],up[3];
@@ -275,12 +275,12 @@ static void drawRemote(const float* d,const rtmodel::Model* m){
     {float L[3]={.35f,.85f,.4f};if(shadow::sunOk)for(int i=0;i<3;i++)L[i]=shadow::sunW[i];
      if(L[1]<.15f)L[1]=.15f;
      float l=sqrtf(L[0]*L[0]+L[1]*L[1]+L[2]*L[2]);for(int i=0;i<3;i++)Ld[i]=L[i]/l;
-     float v[3];for(int i=0;i<3;i++)v[i]=drone::camEye[i]-d[i];
+     float v[3];for(int i=0;i<3;i++)v[i]=eye[i]-d[i];
      l=sqrtf(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);if(l<1e-4f){v[1]=1;l=1;}for(int i=0;i<3;i++)Vd[i]=v[i]/l;
      float h[3];for(int i=0;i<3;i++)h[i]=Ld[i]+Vd[i];
      l=sqrtf(h[0]*h[0]+h[1]*h[1]+h[2]*h[2]);if(l<1e-4f){h[1]=1;l=1;}for(int i=0;i<3;i++)Hd[i]=h[i]/l;}
     glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);
-    glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);
+    glMatrixMode(GL_MODELVIEW);glLoadMatrixf(view);
     if(m)rtDraw(*m);else{builtinOnly=true;parts();builtinOnly=false;}
 }
 }

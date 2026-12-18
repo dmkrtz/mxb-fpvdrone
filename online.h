@@ -29,7 +29,8 @@ static const wchar_t* RELAY_HOST=L"fpv.mxb-mods.com";
 #define FPV_VERSION_W FPV_VERSION_W1(FPV_VERSION)
 
 // ---- shared between the game thread and the network threads (all under mx) ----
-struct Want{bool on=false;std::string rider,server,track,trackId,guid;int num=-1;std::string modelText;unsigned modelVer=0;};
+struct Want{bool on=false;std::string rider,server,track,trackId,guid,addr;int num=-1,lanPort=0;bool ready=false;std::string modelText;unsigned modelVer=0;
+    std::string key()const{return server+"|"+track+"|"+std::to_string(num)+"|"+guid+"|"+addr;}};
 struct Sample{float p[6];ULONGLONG t;};
 struct Peer{std::string name,model;Sample s[8];int n=0;ULONGLONG seen=0;};
 static std::mutex mx;
@@ -78,7 +79,8 @@ static double jnum(const rtmodel::V& v,const char* k,double d=0){auto x=v.get(k)
 // ---- 1. room token ----
 static bool join(const Want& w){
     std::string body="{\"format\":1,\"install_id\":\""+iid+"\",\"client\":\"fpvdrone/" FPV_VERSION "\",\"scope\":\"fpv\",\"guid\":"+jesc(w.guid)+
-        ",\"name\":"+jesc(w.rider)+",\"num\":"+std::to_string(w.num)+",\"server\":{\"name\":"+jesc(w.server)+",\"track\":"+jesc(w.track)+",\"track_id\":"+jesc(w.trackId)+"}}";
+        ",\"name\":"+jesc(w.rider)+",\"num\":"+std::to_string(w.num)+",\"server\":{\"name\":"+jesc(w.server)+",\"track\":"+jesc(w.track)+",\"track_id\":"+jesc(w.trackId)+
+        ",\"addr\":"+(w.addr.empty()?std::string("null"):jesc(w.addr))+(w.lanPort>0?",\"lan_port\":"+std::to_string(w.lanPort):std::string())+"}}";
     std::string a;int st=https(API_HOST,L"POST",L"/api/voice/join",body,"",a,8192);
     rtmodel::Rd rd{a};rtmodel::V v=rd.val();
     if(st==200&&!rd.bad&&v.t=='o'&&!jstr(v,"token").empty()){
@@ -197,12 +199,13 @@ static DWORD WINAPI netLoop(LPVOID){
         if(w.server.empty()){setStatus("Waiting for a multiplayer server (online works on servers only).");Sleep(500);continue;}
         if(w.guid.empty()){setStatus("Waiting: the game gave no Steam ID.");Sleep(1000);continue;}
         if(w.num<=0){setStatus("Waiting for your race number (ride a moment on the track).");Sleep(500);continue;}
+        if(!w.ready){setStatus("Finding the server's address...");Sleep(500);continue;}
         setStatus("Joining the room...");
         if(!join(w)){for(int i=0;i<200&&!quit;i++)Sleep(100);continue;}
         std::string tok;{std::lock_guard<std::mutex> g(mx);tok=token;}
         std::string mid=w.modelText.empty()?std::string():uploadModel(w.modelText,tok);
         ownModelVer=w.modelVer;ownModelId=mid;
-        key=w.server+"|"+w.track+"|"+std::to_string(w.num)+"|"+w.guid;
+        key=w.key();
         setStatus("Connecting to the relay...");
         if(!wsOpen()){setStatus("Could not reach the relay at fpv.mxb-mods.com (retrying).");for(int i=0;i<100&&!quit;i++)Sleep(100);continue;}
         if(!wsText("{\"t\":\"hello\",\"v\":1,\"token\":"+jesc(tok)+",\"name\":"+jesc(w.rider.substr(0,24))+",\"model\":"+jesc(mid)+"}")){wsClose();continue;}
@@ -220,7 +223,7 @@ static DWORD WINAPI netLoop(LPVOID){
             if(type==WINHTTP_WEB_SOCKET_BINARY_MESSAGE_BUFFER_TYPE)onBinary(buf.data(),got);
             // the room changed (other server / track / number): reconnect
             Want w2;{std::lock_guard<std::mutex> g(mx);w2=want;}
-            if(!w2.on||w2.server+"|"+w2.track+"|"+std::to_string(w2.num)+"|"+w2.guid!=key)break;
+            if(!w2.on||w2.key()!=key)break;
         }
         // end of this connection: stop the sender, close, forget the room
         InterlockedExchange(&sendQuit,1);wsClose();
@@ -259,24 +262,59 @@ static void stop(){
     InterlockedExchange(&running,0);
     std::lock_guard<std::mutex> g(mx);peers.clear();
 }
+// The game server's address (loader ABI 8, netwatch.h): every 5 s the public destination with the most packets
+// (at least 5 in 5 s), as in TrackTalk. A server in the own network: its port (the API completes the address).
+static bool publicIp(unsigned nip,unsigned short port){
+    auto b=(const unsigned char*)&nip;unsigned a0=b[0],a1=b[1];
+    if((!a0&&!a1&&!b[2]&&!b[3])||a0==10||a0==127||a0==0||a0>=224||(a0==172&&a1>=16&&a1<32)||(a0==192&&a1==168)||(a0==169&&a1==254)||(a0==100&&a1>=64&&a1<128))return false;
+    return port!=53&&port!=54200;   // (DNS, the master server)
+}
+static std::string srvAddr;static int srvLan=0;
+static void watchAddr(bool inEvent){
+    auto net=H->abi>=8?H->net:nullptr;if(!net){srvAddr.clear();srvLan=0;return;}
+    static long prev[32];static ULONGLONG next;static bool had;
+    auto now=GetTickCount64();
+    if(InterlockedExchange(&net->reset,0)||inEvent!=had){had=inEvent;memset(prev,0,sizeof prev);next=now+5000;srvAddr.clear();srvLan=0;return;}
+    if(!inEvent||now<next)return;
+    next=now+5000;
+    long n=net->count<32?net->count:32,best=0,bestLan=0;int bi=-1;unsigned short lanPort=0;
+    for(int i=0;i<n;i++){long c=net->d[i].n,d=c-prev[i];prev[i]=c;
+        if(publicIp(net->d[i].ip,net->d[i].port)){if(d>best){best=d;bi=i;}}
+        else if(net->d[i].port!=53&&net->d[i].port!=54200&&d>bestLan){bestLan=d;lanPort=net->d[i].port;}}
+    if(bi<0&&bestLan>=2&&!srvLan){srvLan=lanPort;fx::note("online: the server is in the own network (port %u)\n",unsigned(lanPort));}
+    if(bi>=0&&best>=5){auto b=(const unsigned char*)&net->d[bi].ip;char t[32];
+        snprintf(t,sizeof t,"%u.%u.%u.%u:%u",b[0],b[1],b[2],b[3],unsigned(net->d[bi].port));
+        if(srvAddr!=t){srvAddr=t;fx::note("online: server address found\n");}}
+}
 static unsigned modelVer=1;static bool lastActive=false;static unsigned lastStamp=0;
 // Per frame: hand the room data and the own pose over, keep the threads running while Online is on.
 static void tick(){
     bool on=tune::onlineOn&&H->abi>=7&&H->event;
-    if(!on){if(running)stop();std::lock_guard<std::mutex> g(mx);want.on=false;status=H->abi>=7?"Off.":"Needs a game restart after the update (new loader).";}
-    else if(!running)start();
+    if(!on){if(running)stop();std::lock_guard<std::mutex> g(mx);want.on=false;status=H->abi>=7?"Off.":"Needs a game restart after the update (new loader).";srvAddr.clear();srvLan=0;}
+    else{if(!running)start();if(H->abi>=8&&H->netStart&&H->net&&!H->net->state)H->netStart();}
     // own Studio drone: a new version number when it changes
     if(rtmodel::active!=lastActive||rtmodel::curStamp!=lastStamp){lastActive=rtmodel::active;lastStamp=rtmodel::curStamp;modelVer++;}
     std::lock_guard<std::mutex> g(mx);
     want.on=on;
     if(on){auto& e=*H->event;
+        watchAddr(e.server[0]!=0);
+        // (waits up to 10 s for the address, then goes by the server name; a found address later moves to its room)
+        {static std::string base;static ULONGLONG since;std::string b=std::string(e.server)+"|"+e.track+"|"+std::to_string(e.ownNum)+"|"+e.guid;
+         if(b!=base){base=b;since=GetTickCount64();}
+         want.ready=!srvAddr.empty()||srvLan>0||H->abi<8||GetTickCount64()-since>=10000;}
         want.rider=e.rider;want.server=e.server;want.track=e.track;want.trackId=e.trackId;want.guid=e.guid;want.num=e.ownNum;
+        want.addr=srvAddr;want.lanPort=srvLan;
         if(want.modelVer!=modelVer){want.modelVer=modelVer;want.modelText=rtmodel::active?rtmodel::curText:std::string();}}
     // own pose: only while the drone flies
     if(on&&drone::enabled){memcpy(pose,drone::drawn,sizeof pose);poseFlags=(acro::active&&acro::armed)?1:0;poseFresh=true;}
     tune::onlineMsg=status;
 }
+// The game drew its 3D view this frame (camera hook main pass): set by the core before drone::frame clears it.
+static bool sceneSeen=false;
+// Something to draw while the drone is off (the core then runs its overlay for us).
+static bool wantsOverlay(){if(!running||!sceneSeen||H->abi<8)return false;std::lock_guard<std::mutex> g(mx);return !peers.empty();}
 // Draw the other drones (inside the overlay, after the own one): 100 ms in the past, linear between samples.
+// Always, also while riding or spectating without the drone: then from the game's own camera.
 static void draw(){
     if(!running)return;
     struct D{float p[6];std::shared_ptr<rtmodel::Model> m;bool custom;};
@@ -290,7 +328,18 @@ static void draw(){
         else memcpy(d.p,q.s[q.n-1].p,sizeof d.p);
         if(!q.model.empty()){auto it=models.find(q.model);if(it!=models.end()&&it->second){d.m=it->second;d.custom=true;}}
         list.push_back(d);}}
-    for(auto& d:list)try{model::drawRemote(d.p,d.custom?d.m.get():nullptr);}catch(...){}
+    if(list.empty())return;
+    // the camera of the image on screen: the own drone's, else the game's own (riding, spectating, replay)
+    float view[16],eye[3];
+    if(drone::enabled){if(!drone::init)return;memcpy(view,drone::drawnView,sizeof view);memcpy(eye,drone::camEye,sizeof eye);}
+    else{if(!sceneSeen||H->abi<8)return;const float* W=H->camera->game;
+        eye[0]=W[3];eye[1]=W[7];eye[2]=W[11];
+        for(float x:eye)if(!std::isfinite(x))return;
+        memset(view,0,sizeof view);view[15]=1;
+        for(int r=0;r<3;r++)for(int c=0;c<3;c++)view[r*4+c]=W[r*4+c];
+        for(int j=0;j<3;j++)for(int i=0;i<3;i++)view[12+j]-=view[i*4+j]*eye[i];
+        for(int c=0;c<4;c++)view[c*4+2]=-view[c*4+2];}
+    for(auto& d:list)try{model::drawRemote(d.p,d.custom?d.m.get():nullptr,view,eye);}catch(...){}
 }
 static int peerCount(){std::lock_guard<std::mutex> g(mx);return int(peers.size());}
 }

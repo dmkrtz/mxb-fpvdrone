@@ -4,7 +4,7 @@
 // outlive a reload: game hooks, the camera code hook, controller routing and the
 // race data from the plugin interface. Bump CORE_ABI on any change here.
 #include "race_feed.h"
-static constexpr unsigned CORE_ABI=7;   // 4: Frame3D::fovScale; 5: Camera raw copy + game FOV write (6: Host::spectate; 7: Host::event; a core also runs on loaders 3 / 4 / 5 with less)
+static constexpr unsigned CORE_ABI=8;   // 4: Frame3D::fovScale; 5: Camera raw copy + game FOV write (6: Host::spectate; 7: Host::event; 8: Host::net/netStart; a core also runs on loaders 3 / 4 / 5 with less)
 struct Camera {                 // shared with the camhook code hook (main pass)
     float world[16];            // drone camera world matrix, game layout
     float game[16];             // last game camera (written while not overriding)
@@ -42,6 +42,8 @@ struct Host {
     const volatile int* stage;  // 0 menu, 1 event (spectating / replay), 2 riding (RunStart..RunStop)
     race::Spectate* spectate;   // ABI 6: rider selected in the game's spectate list
     race::EventInfo* event;     // ABI 7: server, track, rider, GUID and own race number (online relay)
+    race::NetWatch* net;        // ABI 8: the game's UDP destinations (server address for the room)
+    void (*netStart)();         // ABI 8: start counting them (Online switched on)
 };
 struct Core {
     unsigned abi;

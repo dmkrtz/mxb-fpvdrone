@@ -55,6 +55,7 @@ static void note(const char* format,...){
 #include "core_api.h"
 #include "race_host.h"
 #include "camhook.h"
+#include "netwatch.h"
 namespace pad { int route(int enable); }
 
 // ---- GL imports of the game executable ----------------------------------
@@ -84,7 +85,7 @@ static void WINAPI onLoadMatrix(const GLfloat* m){
         else if(m[11]==-1){if(uiMasked){glColorMask(1,1,1,1);uiMasked=false;}sawFrustum=true;mark('P');}
     }
     // First perspective projection of the frame with the screen aspect = main pass.
-    if(!frameProj&&mode==GL_PROJECTION&&m&&m[11]==-1&&m[15]==0&&m[0]!=0&&fabsf(m[5]/m[0]-aspect)<.05f&&want()){
+    if(!frameProj&&mode==GL_PROJECTION&&m&&m[11]==-1&&m[15]==0&&m[0]!=0&&fabsf(m[5]/m[0]-aspect)<.05f){
         memcpy(frame3d.proj,m,sizeof frame3d.proj);frame3d.haveProj=frameProj=true;
     }
 }
@@ -103,7 +104,7 @@ static void WINAPI onFrustum(GLdouble l,GLdouble r,GLdouble b,GLdouble t,GLdoubl
     // Drone FOV: scale the views with the screen aspect (main view and its rider pass).
     {float k=frame3d.fovScale;if(k>.2f&&k<4.f&&k!=1.f&&want()&&t!=b&&fabs((r-l)/(t-b)-aspect)<.05){l*=k;r*=k;b*=k;t*=k;}}
     frustum(l,r,b,t,n,f);sawFrustum=true;mark('F');
-    if(frameProj||!want()||t==b||r==l||f<=n||fabs((r-l)/(t-b)-aspect)>.05)return;
+    if(frameProj||t==b||r==l||f<=n||fabs((r-l)/(t-b)-aspect)>.05)return;
     float* m=frame3d.proj;memset(m,0,sizeof frame3d.proj);
     m[0]=float(2*n/(r-l));m[5]=float(2*n/(t-b));m[8]=float((r+l)/(r-l));m[9]=float((t+b)/(t-b));
     m[10]=float(-(f+n)/(f-n));m[11]=-1;m[14]=float(-2*f*n/(f-n));
@@ -125,7 +126,7 @@ static fs::file_time_type coreStamp;
 static unsigned generation;
 static const Host host={
     CORE_ABI,nullptr,fx::write,readRace,riderName,pad::route,camhook::install,camhook::remove,
-    &camhook::cam,&frame3d,&persist,&stage,&race::spectate,&race::event
+    &camhook::cam,&frame3d,&persist,&stage,&race::spectate,&race::event,&netwatch::data,netwatch::start
 };
 static Host hostCopy;
 static void unloadCore(bool keepFlying){
@@ -251,9 +252,10 @@ API void Shutdown(){
     if(!live.exchange(false))return;
     unloadCore(false);
     camhook::remove();
+    netwatch::stop();
     for(auto& i:imports)if(i.slot)replace(i.slot,i.hook,*i.original);
 }
-API void EventInit(void* p,int size){eventInit(p,size);stage=1;}
+API void EventInit(void* p,int size){netwatch::reset();eventInit(p,size);stage=1;}
 API void EventDeinit(){race::reset(true);eventDeinit();stage=0;}
 API void RunInit(void*,int){}
 API void RunDeinit(){stage=1;}
