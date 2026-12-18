@@ -46,7 +46,7 @@ function setup(){
  ['Front motor spacing · ½','Rear motor spacing · ½','Wheelbase · ½','Propeller radius','Arm width · ½'].forEach((l,i)=>slider(i,l));
  html+='<h3>Equipment</h3>';
  function select(i,l,opts){html+='<label for=select'+i+'>'+l+'</label><select id=select'+i+' onchange="update('+i+',this.value)">'+opts.map((x,j)=>'<option value='+j+(d[i]===j?' selected':'')+'>'+x+'</option>').join('')+'</select>'}
- select(6,'Action camera',['None','Full','Naked']);slider(12,'Action camera angle (preview)');slider(5,'FPV camera tilt (preview)');html+='<label>Camera pan (preview, Cinema mode) <output id=vpan>'+(panSim>0?'+':'')+panSim+'°</output></label><input aria-label="Camera pan preview" type=range min=-45 max=45 value='+panSim+' oninput="panSim=+this.value;vpan.textContent=(panSim>0?\'+\':\'\')+panSim+\'°\';build()">';select(7,'Antenna',['None','Single','V pair','Long whip']);
+ select(6,'Action camera',['None','Full','Naked']);slider(12,'Action camera angle (preview)');slider(5,'FPV camera tilt (preview)');html+='<label>Camera pan (preview, FPV camera only) <output id=vpan>'+(panSim>0?'+':'')+panSim+'°</output></label><input aria-label="Camera pan preview" type=range min=-45 max=45 value='+panSim+' oninput="panSim=+this.value;vpan.textContent=(panSim>0?\'+\':\'\')+panSim+\'°\';build()">';select(7,'Antenna',['None','Single','V pair','Long whip']);
  html+='<h3>Accessories</h3>';
  select(13,'Landing gear',['None','Short feet','Tall skids']);
  select(14,'GPS module',['None','Top mounted']);
@@ -96,11 +96,11 @@ function arm(k,x,z,X,Z,w,W,y,h){
 }
 function box(k,x,y,z,w,h,l){emit(k,'box',x,y,z,w,h,l);for(let i=0;i<3;i++)for(let s of [-1,1])face(...[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{let v=[s,a,b];return [x,y,z].map((p,j)=>p+[w,h,l][j]*v[(j-i+3)%3])}))}
 function cyl(k,x,y,z,r,R,h,n=16){emit(k,'cyl',x,y,z,r,R,h,n);let p=(i,t)=>[x+cos(i*tau/n)*(t?R:r),y+t*h,z+sin(i*tau/n)*(t?R:r)];for(let i=0;i<n;i++){face(p(i,0),p(i,1),p(i+1,1),p(i+1,0));for(let t of [0,1])face([x,y+t*h,z],p(i,t),p(i+1,t))}}
-function tilt(y,z,deg,expr,pan,off){xf=[y,z,deg];xf.pan=!!pan;xf.pk=pan;xf.off=off||0;   // pan: 1 FPV camera, 2 action camera (live tilt / pan in the game; r then holds the offset)
+function tilt(y,z,deg,expr,pan,off){xf=[y,z,deg];xf.pan=pan===1;xf.pk=pan;xf.off=off||0;   // pan: 1 FPV camera, 2 action camera (live tilt / pan in the game; r then holds the offset)
  
- let t=deg*PI/180,P=pan?panSim*PI/180:0,ct=cos(t),st=sin(t),cs=cos(P),sn=sin(P);   // pan about the up axis first, then tilt (as in the plugin)
+ let t=deg*PI/180,P=pan===1?panSim*PI/180:0,ct=cos(t),st=sin(t),cs=cos(P),sn=sin(P);   // pan about the up axis first, then tilt (as in the plugin)
  tf=([x,a,b])=>[x*cs-a*st*sn+b*ct*sn,y+a*ct+b*st,z-x*sn-a*st*cs+b*ct*cs];
- code+=pan?'{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=('+expr+')*.017453293f,pn=tune::g("pan")*.017453293f,cq=cosf(pn),sq=sinf(pn);for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*'+(y/1000).toFixed(6)+'f+B[2][j]*'+(z/1000).toFixed(6)+'f);float r=B[0][j]*cq-B[2][j]*sq,f=B[2][j]*cq+B[0][j]*sq;U[0][j]=r;U[1][j]=B[1][j]*cosf(t)-f*sinf(t);U[2][j]=f*cosf(t)+B[1][j]*sinf(t);}\n':'{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=('+expr+')*.017453293f;for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*'+(y/1000).toFixed(6)+'f+B[2][j]*'+(z/1000).toFixed(6)+'f);U[1][j]=B[1][j]*cosf(t)-B[2][j]*sinf(t);U[2][j]=B[2][j]*cosf(t)+B[1][j]*sinf(t);}\n'
+ code+=pan===1?'{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=('+expr+')*.017453293f,pn=tune::g("pan")*.017453293f,cq=cosf(pn),sq=sinf(pn);for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*'+(y/1000).toFixed(6)+'f+B[2][j]*'+(z/1000).toFixed(6)+'f);float r=B[0][j]*cq-B[2][j]*sq,f=B[2][j]*cq+B[0][j]*sq;U[0][j]=r;U[1][j]=B[1][j]*cosf(t)-f*sinf(t);U[2][j]=f*cosf(t)+B[1][j]*sinf(t);}\n':'{float B[3][3],P[3];memcpy(B,U,sizeof U);memcpy(P,O,sizeof O);float t=('+expr+')*.017453293f;for(int j=0;j<3;j++){O[j]+=S*(B[1][j]*'+(y/1000).toFixed(6)+'f+B[2][j]*'+(z/1000).toFixed(6)+'f);U[1][j]=B[1][j]*cosf(t)-B[2][j]*sinf(t);U[2][j]=B[2][j]*cosf(t)+B[1][j]*sinf(t);}\n'
 }
 function end(){xf=null;tf=p=>p;code+='memcpy(U,B,sizeof U);memcpy(O,P,sizeof O);}\n'}
 function build(){

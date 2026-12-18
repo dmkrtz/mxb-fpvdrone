@@ -331,7 +331,7 @@ static void draw(const GLint* vp){
       sep(x+rw);x+=rw;
       swprintf(a,32,L"%+.0f\u00b0",roundf(drone::pitch*57.3f)+0.f);cellG(x,rw,7,L"PITCH",a,L"",drone::pitch/1.5708f,true,false,false);sep(x+rw);x+=rw;
       swprintf(a,32,L"%.1f",zoom);cellG(x,rw,8,L"ZOOM",a,L"x",(zoom-1)/9.f,false,false,false);sep(x+rw);x+=rw;
-      wcscpy(a,drone::viewShort(drone::view));cellG(x,rw,4,L"VIEW",a,L"",0,false,false,false);}}
+      {float pn=tune::g("pan");if(fabsf(pn)>=.5f)swprintf(a,32,L"%ls %+.0f\u00b0",drone::viewShort(drone::view),pn);else wcscpy(a,drone::viewShort(drone::view));}cellG(x,rw,4,L"VIEW",a,L"",0,false,false,false);}}
     // ---- state pill above the panel: what the drone does right now (ACRO / ANGLE /
     // HORIZON / TRAINER, FOLLOW, WATCH, FREE); beside it the other flight modes greyed,
     // or the followed rider ----

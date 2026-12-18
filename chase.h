@@ -152,7 +152,7 @@ static bool autoStart;static float autoWait;static long seenSpec;   // autoStart
 static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash,dbgBrake,debug;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng,idleSide,manualT,idleUp;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
-static float bearing,accel;
+static float bearing,accel;static bool riderCrashed;   // the followed rider is crashed (drone.h: Top Down keeps its heading)
 static double delayNow=.1;
 static float crashT,jumpAhead,tilt,yawSpeed,crashK,crashR;static V crashDir;   // seconds left of the fly-past after a sudden stop
 static ULONGLONG stamp;
@@ -391,7 +391,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // drone rises slowly to ~2.5 m and backs off to ~6 m on the side it is on,
         // keeping him and the crash site in frame; after he is back up it blends
         // into the normal follower within 1.5 s.
-        bool crashed=rider&&rider->crashed!=0;
+        bool crashed=rider&&rider->crashed!=0;riderCrashed=crashed;
         {static bool was;if(crashed&&!was){V d=pos-p;d.y=0;crashDir=d.len()>.5f?d.unit():back*-1.f;crashR=std::max(d.len(),3.5f);
             fx::note("chase: rider crashed - crash camera\n");}
          if(!crashed&&was)fx::note("chase: rider up again - back to the follower\n");was=crashed;}

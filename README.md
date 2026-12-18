@@ -25,9 +25,9 @@ Settings (flight mode, pilot level, follower tuning, drone design, sound) are in
 | A | L | Follow the rider under the crosshair / release |
 | Y | F | Watch him (aim only, the drone stays) / switch follow <-> watch |
 | D-pad ← → | , . | Previous / next rider (race order); with nothing locked: right = leader, left = last rider |
-| R3 + RB / R3 + LB | | Zoom in / out (up to 10x, never wider than the game) |
+| R3 + RB / R3 + LB | Page Up / Page Down | Zoom in / out (up to 10x, never wider than the game; every view keeps its own zoom). LB + RB (hover) always wins |
 | D-pad ↑ ↓ | Home / End | Camera tilt (Action cam: its own tilt, Top Down: height) |
-| R3 + Y | | Cinema drone mode on / off: the camera pans up to 45 deg off the flight direction while the drone flies straight on (not in acro). Free flight: D-pad ← →; follow / watch / locked on: right stick (springs back, rider stays in frame) |
+| R3 + Y | G | Cinema drone mode on / off (not in acro): the FPV camera pans up to 45 deg off the flight direction while the drone flies straight on. Free flight: hold R3 + right stick X (or J / K); follow / watch / locked on: right stick X (or J / K), springs back. The action camera stays locked (tilt only). The pan is shown on the OSD, kept when the view changes, and only visible in the FPV view |
 | X | C | Follower: centerline guidance on/off |
 | B | R | Follower: reset offset |
 | LS, LT/RT (follower) | | Side and distance / lower and higher (also while the rider stands: orbit him by hand) |
