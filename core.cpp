@@ -38,6 +38,7 @@ static void note(const char* format,...){
 #include "shadow.h"
 #include "model.h"
 #include "osd.h"
+#include "online.h"
 #include "buzz.h"
 
 // Another graphics plugin that replaces shadows (ray traced or shadow mapped)?
@@ -94,6 +95,7 @@ static void overlay(HDC dc){
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     if(drone::enabled){try{shadow::draw();}catch(...){}
     try{model::draw();}catch(...){}
+    try{online::draw();}catch(...){}
     try{model::aimCross();}catch(...){}}
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
@@ -109,6 +111,7 @@ static void overlay(HDC dc){
 static bool restorePending;
 #include "hwwatch.h"
 static void detach(){
+    online::stop();
     buzz::stop();
     fovmem::restore();
     zbuf::release();
@@ -149,6 +152,7 @@ static void frame(HDC dc){
     frameInner(dc);
     hwwatch::tick();
     tune::tick();
+    try{online::tick();}catch(...){}
     QueryPerformanceCounter(&b);QueryPerformanceFrequency(&f);
     static double spent,worst,since;static int n;
     double ms=double(b.QuadPart-a.QuadPart)*1000/f.QuadPart;spent+=ms;worst=std::max(worst,ms);n++;
@@ -194,12 +198,12 @@ static void frameInner(HDC dc){
     // (also for 0.7 s after the video signal was lost: the break-up fades out)
     if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage)overlay(dc);
 }
-static void shutdown(){fovmem::restore();drone::shutdown();buzz::stop();}
+static void shutdown(){online::stop();fovmem::restore();drone::shutdown();buzz::stop();}
 static bool enabled(){return drone::enabled;}
 static Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
-    if(!host||(host->abi!=CORE_ABI&&host->abi!=5&&host->abi!=4&&host->abi!=3))return nullptr;
-    core.abi=host->abi;   // an older loader keeps working: 5 without the spectate selection, 4 without the game FOV (frustum scaling), 3 without FOV control
+    if(!host||(host->abi!=CORE_ABI&&host->abi!=6&&host->abi!=5&&host->abi!=4&&host->abi!=3))return nullptr;
+    core.abi=host->abi;   // an older loader keeps working: 6 without online (no event data), 5 without the spectate selection, 4 without the game FOV (frustum scaling), 3 without FOV control
     H=host;root=host->root;tune::load(root);tune::loadModelFile();restorePending=true;ground::lineHeight=chase::lineHeight;
     fx::note("core %s build %s %s\n",FPV_VERSION,__DATE__,__TIME__);
     return &core;

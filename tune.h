@@ -51,6 +51,7 @@ static const char* presetNames[]={"Smooth","Balanced","Aggressive","Custom"};
 static int preset=1;
 // Drone sound (buzz.h): outside the presets, kept as set.
 static bool soundOn=true;static float soundVol=.35f;
+static bool onlineOn=false;static std::string onlineMsg="Off.";   // Online (online.h): the player's consent, status line
 // Flight mode (LB / RB, Z / X): 0 Cinematic (the smooth free flight), 1 Acro, 2 Angle.
 // Throttle input for Acro / Angle: 0 right trigger, 1 left stick (centre 50 %), 2 left stick (centre = hover).
 static int fmode=0,thrIn=2;
@@ -102,6 +103,7 @@ inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;retu
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
 static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\npilot=%d\nd_frame=%d\nd_accent=%d\nd_props=%d\nd_tpu=%d\nd_ant=%d\nd_cam=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn),pilot,dFrame,dAccent,dProps,dTpu,dAnt,dCam);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);
+    fprintf(f,"online=%d\n",int(onlineOn));
     fprintf(f,"c_have=%d\nc_on=%d\nc_fmode=%d\nc_alt=%d\nc_air=%d\n",int(haveCustom),int(customOn),cMode,int(cAlt),int(cAir));
     {int i=0;for(auto&p:ps){if(!strcmp(p.page,"acro")&&i<64)fprintf(f,"c_%s=%g\n",p.id,cVal[i]);i++;}}
     fclose(f);}}
@@ -118,7 +120,7 @@ static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
 static void load(const fs::path& root){
     file=root/L"fpvdrone_settings8.ini";apply(1);
     if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
-        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strncmp(k,"d_",2)){for(auto& o:dopts)if(!strcmp(o.id,k))*o.v=std::clamp(int(v),0,o.n-1);}else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;
+        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"online"))onlineOn=v!=0;else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strncmp(k,"d_",2)){for(auto& o:dopts)if(!strcmp(o.id,k))*o.v=std::clamp(int(v),0,o.n-1);}else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;
             else if(!strcmp(k,"c_have"))haveCustom=v!=0;else if(!strcmp(k,"c_on"))customOn=v!=0;else if(!strcmp(k,"c_fmode"))cMode=std::clamp(int(v),1,NMODES-1);
             else if(!strcmp(k,"c_alt"))cAlt=v!=0;else if(!strcmp(k,"c_air"))cAir=v!=0;
             else if(!strncmp(k,"c_",2)){int i=0;for(auto&p:ps){if(i<64&&!strcmp(p.id,k+2))cVal[i]=v;i++;}}
@@ -282,6 +284,13 @@ static std::string json(){
         "{\"type\":\"number\",\"id\":\"sound_vol\",\"label\":\"Volume\",\"value\":%g,\"min\":0,\"max\":100,\"step\":5,\"text\":\"%.0f %%\",\"slider\":true},"
         "{\"type\":\"note\",\"text\":\"Four motors with tri-blade 5-inch props, synthesised live. Follows the game's sound volume.\"}",
         soundOn?"true":"false",double(roundf(soundVol*100)),double(soundVol*100));s+=b;s+=shareItems("sound",true);s+="]}";}
+    {std::string st=onlineMsg;for(auto& c:st)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';
+     s+=",{\"id\":\"online\",\"label\":\"Online\",\"items\":["
+        "{\"type\":\"note\",\"text\":\"See the drones of other players on the same server, and let them see yours. Off until you switch it on.\"},"
+        "{\"type\":\"toggle\",\"id\":\"online\",\"label\":\"Yes: other players see my drone and I see theirs\",\"value\":"+std::string(onlineOn?"true":"false")+"},"
+        "{\"type\":\"note\",\"text\":\"Status: "+st+"\"},"
+        "{\"type\":\"note\",\"text\":\"What is sent while it is on: to servers.mxb-mods.com your rider name, Steam ID, race number, server and track (for a room ticket, like TrackTalk); to fpv.mxb-mods.com the ticket, your rider name, your drone's position about 20 times a second while it flies, and your Studio drone (if you loaded one). Only players on the same server get it. Nothing is stored except the drone files (deleted after 7 days without use); no IP addresses are passed on. Other players' drones are kept in the drone folder (cache) and only ever shown at that player - you cannot use them yourself.\"}"
+        "]}";}
     s+="],\"profiles\":{\"label\":\"Preset\",\"list\":[\"Smooth\",\"Balanced\",\"Aggressive\",\"Custom\"],\"active\":"+std::to_string(preset)+"},";
     s+="\"actions\":[{\"id\":\"reset\",\"label\":\"Reset to preset\"}],\"status\":\"Preset: "+std::string(presetNames[preset])+"\"}";
     return s;
@@ -294,6 +303,7 @@ static void tick(){
     if(takePick()){if(pendingChanged){pendingChanged=false;changed=true;}else ui->Publish(handle,json().c_str());}
     while(ui->Poll(handle,e,sizeof e)>0){
         if(strstr(e,"\"type\":\"set\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
+            if(!strcmp(id,"online")){onlineOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"sound_on")){soundOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"sound_vol")){soundVol=std::clamp(num(e,"\"value\":")/100.f,0.f,1.f);changed=true;}
             if(!strcmp(id,"preset")){int k=int(num(e,"\"value\":"));if(k>=0&&k<4){apply(k);changed=true;}}

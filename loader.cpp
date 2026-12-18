@@ -125,7 +125,7 @@ static fs::file_time_type coreStamp;
 static unsigned generation;
 static const Host host={
     CORE_ABI,nullptr,fx::write,readRace,riderName,pad::route,camhook::install,camhook::remove,
-    &camhook::cam,&frame3d,&persist,&stage,&race::spectate
+    &camhook::cam,&frame3d,&persist,&stage,&race::spectate,&race::event
 };
 static Host hostCopy;
 static void unloadCore(bool keepFlying){
@@ -253,8 +253,8 @@ API void Shutdown(){
     camhook::remove();
     for(auto& i:imports)if(i.slot)replace(i.slot,i.hook,*i.original);
 }
-API void EventInit(void*,int){stage=1;}
-API void EventDeinit(){race::reset(true);stage=0;}
+API void EventInit(void* p,int size){eventInit(p,size);stage=1;}
+API void EventDeinit(){race::reset(true);eventDeinit();stage=0;}
 API void RunInit(void*,int){}
 API void RunDeinit(){stage=1;}
 API void RunStart(){stage=2;}
