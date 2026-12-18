@@ -124,8 +124,10 @@ static void rtDraw(const rtmodel::Model& m){
         if(p.tilt){   // tilt about the x axis through (0,y,z): camera / antenna mounts
             memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
             const float t=p.deg*.017453293f,ct=cosf(t),st=sinf(t);
+            const float pn=p.pan?tune::g("pan")*.017453293f:0.f,cpn=cosf(pn),spn=sinf(pn);
             for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*p.ty+keepU[2][i]*p.tz)*mm*S;
-                U[1][i]=keepU[1][i]*ct-keepU[2][i]*st;U[2][i]=keepU[2][i]*ct+keepU[1][i]*st;}}
+                float r=keepU[0][i]*cpn-keepU[2][i]*spn,f=keepU[2][i]*cpn+keepU[0][i]*spn;
+                U[0][i]=r;U[1][i]=keepU[1][i]*ct-f*st;U[2][i]=f*ct+keepU[1][i]*st;}}
         mat(p.col[0],p.col[1],p.col[2],p.spec,p.shin);
         const float* a=p.a;
         if(p.kind=='b')box(a[0]*mm,a[1]*mm,a[2]*mm,a[3]*mm,a[4]*mm,a[5]*mm);
