@@ -1,0 +1,17 @@
+# Zustandsmodell und Konfiguration (ab 1.4.0-alpha.2)
+
+## Zustandsmodell (`state.h`)
+Getrennte Achsen: Flugmodus, Autopilot (Manual/Watch/Follow/Land), Camera Control (Fixed/Free Look/Target Lock), Body Heading, Ansicht, Layout, Return Behavior, Action Gimbal. In alpha.2 wird sie **nur abgeleitet** (`drone::syncState()`, einmal pro Bild, aus `chase::mode`, `landing`, `freeLand`, `acro::active`, `tune::fmode`, `cinema`, `view`) und bei Änderung als Zeile `state: fm .. ap .. cc .. view ..` ins Log geschrieben. Geflogen wird weiter mit den alten Variablen; spätere Meilensteine ziehen eine Achse nach der anderen auf das Modell um. `state::valid()` prüft die erlaubten Kombinationen (Konzept 3.2).
+
+## Einstellungsdatei (`cfg.h`, `tune.h`), `fpvdrone_settings8.ini`
+- **`cfg_ver=2`** wird mit jedem Speichern geschrieben. Fehlt es (Datei von 1.3.x oder älter), wird beim Laden migriert.
+- **Backup:** vor dem ersten Schreiben im neuen Format wird die Datei einmal als `fpvdrone_settings8.ini.bak_1_3_2` kopiert; ein vorhandenes Backup wird nie überschrieben. Schlägt das Backup fehl, bleibt die Datei unverändert (kein Speichern in dieser Sitzung, Log-Zeile `settings: migrating ... FAILED`).
+- **Migration** fügt nur fehlende Schlüssel hinzu, vorhandene Werte bleiben: `cc_manual` (aus `cinema`: an = Free Look, aus = Fixed), `cc_auto=2` (Target Lock), `body_heading=0`, `return_manual=0`, `return_auto=1`, `return_delay=1`, `return_speed=60`, `pan_speed=90`, `tilt_speed=90`, `horizon_lock=1`, `action_gimbal=0`, `key_menu=0`. Alle diese Werte haben in alpha.2 noch keine Wirkung. `cinema` bleibt der aktive Schalter; `cc_manual` spiegelt ihn.
+- **Wiederholbar:** eine Datei mit `cfg_ver>=2` wird nicht angefasst; erneuter Start gibt byte-identische Dateien.
+- **Unbekannte Schlüssel** (von einer neueren Version) bleiben erhalten und werden mitgeschrieben (max. 200 Zeilen).
+- **Schreiben** atomar (`.tmp` im selben Ordner, dann ersetzen): ein Absturz hinterlässt keine halbe Datei.
+- **Robust:** fehlende oder leere Datei = Standardwerte (neuer Nutzer: `info_seen=131`), unvollständige Datei ergänzt die Standards, Zeilen ohne Zahl, ohne `=`, `nan`/`inf` werden ignoriert.
+- Downgrade auf 1.3.2: läuft, schreibt die Datei ohne `cfg_ver` und ohne die 1.4-Werte neu; 1.4 migriert dann erneut (das erste Backup bleibt bestehen).
+- `info_seen` bleibt in alpha.2 unverändert (der Hinweis "Controls changed (1.4)" kommt mit der neuen Belegung).
+
+Tests: `sh tools/cfg_test.sh` (Migration, Backup, atomares Schreiben, Zustandskombinationen), `sh tools/input_test.sh` (Eingabeschicht).

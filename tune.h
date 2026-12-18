@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <commdlg.h>
 #include "rtmodel.h"   // global namespace rtmodel (must come before namespace tune)
+#include "cfg.h"        // settings file: parse, migration, backup, atomic write
 #include <algorithm>
 namespace tune {
 struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;const char* fmt;float def[3];bool keep;};   // keep: not part of the presets
@@ -50,6 +51,19 @@ static P ps[]={
  {"trainer","Acro Trainer: tilt limit","acro",35,10,80,1,"%.0f deg",{35,35,35},true},
  {"range","Range beyond the track (signal lost)","acro",150,30,800,10,"%.0f m",{150,150,150},true},
  {"landh","Landing height (fine tune)","acro",0,-10,15,1,"%+.0f cm",{0,0,0},true},
+ // 1.4 (cfg_ver 2): stored now, used by later milestones (no effect yet). cc_manual mirrors "cinema" (1.3.2 stays the live switch).
+ {"cc_manual","Camera control, manual flight","hidden",0,0,2,1,"%.0f",{0,0,0},true},
+ {"cc_auto","Camera control, Watch / Follow","hidden",2,0,2,1,"%.0f",{2,2,2},true},
+ {"body_heading","Body heading","hidden",0,0,1,1,"%.0f",{0,0,0},true},
+ {"return_manual","Return behavior, manual","hidden",0,0,2,1,"%.0f",{0,0,0},true},
+ {"return_auto","Return behavior, autopilot","hidden",1,0,2,1,"%.0f",{1,1,1},true},
+ {"return_delay","Return delay","hidden",1,0,5,.1f,"%.1f s",{1,1,1},true},
+ {"return_speed","Return speed","hidden",60,10,360,5,"%.0f deg/s",{60,60,60},true},
+ {"pan_speed","Pan speed","hidden",90,10,360,5,"%.0f deg/s",{90,90,90},true},
+ {"tilt_speed","Tilt speed","hidden",90,10,360,5,"%.0f deg/s",{90,90,90},true},
+ {"horizon_lock","Horizon lock","hidden",1,0,1,1,"%.0f",{1,1,1},true},
+ {"action_gimbal","Action camera gimbal","hidden",0,0,1,1,"%.0f",{0,0,0},true},
+ {"key_menu","Quick Menu key (0 = none)","hidden",0,0,255,1,"%.0f",{0,0,0},true},
 };
 static const char* presetNames[]={"Smooth","Balanced","Aggressive","Custom"};
 static int preset=1;
@@ -106,11 +120,20 @@ static bool haveCustom,customOn;static int cMode=1;static bool cAlt,cAir=true;st
 inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;return 0;}
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
-static void save(){if(auto f=_wfopen(file.c_str(),L"w")){fprintf(f,"preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\npilot=%d\nd_frame=%d\nd_accent=%d\nd_props=%d\nd_tpu=%d\nd_ant=%d\nd_cam=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn),pilot,dFrame,dAccent,dProps,dTpu,dAnt,dCam);for(auto&p:ps)fprintf(f,"%s=%g\n",p.id,p.v);
-    fprintf(f,"online=%d\ninfo_seen=%d\n",int(onlineOn),infoSeen);
-    fprintf(f,"c_have=%d\nc_on=%d\nc_fmode=%d\nc_alt=%d\nc_air=%d\n",int(haveCustom),int(customOn),cMode,int(cAlt),int(cAir));
-    {int i=0;for(auto&p:ps){if(!strcmp(p.page,"acro")&&i<64)fprintf(f,"c_%s=%g\n",p.id,cVal[i]);i++;}}
-    fclose(f);}}
+static std::vector<std::string> extraLines;   // keys of a newer plugin version: kept and written back
+static bool cfgWriteBlocked;                   // an old-format file could not be backed up: it stays as it is (no save)
+static void save(){
+    if(cfgWriteBlocked)return;
+    std::string o;auto P=[&](const char* fmt,auto... a){char b[640];snprintf(b,sizeof b,fmt,a...);o+=b;};
+    P("preset=%d\nsound_on=%d\nsound_vol=%g\nfmode=%d\nthr_in=%d\nlayout=%d\ninv_pitch=%d\nair_mode=%d\nalt_hold=%d\nturtle=%d\nosd=%d\npilot=%d\nd_frame=%d\nd_accent=%d\nd_props=%d\nd_tpu=%d\nd_ant=%d\nd_cam=%d\n",preset,int(soundOn),soundVol,fmode,thrIn,layout,int(invPitch),int(airMode),int(altHold),int(turtle),int(osdOn),pilot,dFrame,dAccent,dProps,dTpu,dAnt,dCam);
+    for(auto&p:ps){if(!strcmp(p.id,"cc_manual"))P("cc_manual=%d\n",g("cinema")>.5f?1:0);else P("%s=%g\n",p.id,p.v);}   // (cc_manual follows the cinema switch)
+    P("online=%d\ninfo_seen=%d\n",int(onlineOn),infoSeen);
+    P("c_have=%d\nc_on=%d\nc_fmode=%d\nc_alt=%d\nc_air=%d\n",int(haveCustom),int(customOn),cMode,int(cAlt),int(cAir));
+    {int i=0;for(auto&p:ps){if(!strcmp(p.page,"acro")&&i<64)P("c_%s=%g\n",p.id,cVal[i]);i++;}}
+    P("cfg_ver=%d\n",cfg::VERSION);
+    for(auto& l:extraLines)o+=l+"\n";
+    if(!cfg::writeAtomic(file,o))fx::note("settings: could not write %ls\n",file.c_str());
+}
 static void snapCustom(){haveCustom=true;if(fmode>0)cMode=fmode;cAlt=altHold;cAir=airMode;int i=0;for(auto&p:ps){if(i<64)cVal[i]=p.v;i++;}}
 static void loadCustom(){fmode=cMode;altHold=cAlt;airMode=cAir;int i=0;for(auto&p:ps){if(!strcmp(p.page,"acro")&&i<64)p.v=std::clamp(cVal[i],p.mn,p.mx);i++;}}
 static void setP(const char* id,float v){for(auto&p:ps)if(!strcmp(p.id,id))p.v=std::clamp(v,p.mn,p.mx);}
@@ -121,15 +144,37 @@ static void applyPilot(int k){
     setP("uptilt",L.uptilt);setP("maxtilt",L.maxtilt);setP("trainer",L.trainer);
 }
 static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
+// Is this key one the plugin handles itself? (everything else in the file belongs to another version and is kept)
+static bool knownKey(const char* k){
+    static const char* fixed[]={"preset","online","info_seen","sound_on","sound_vol","fmode","air_mode","alt_hold","turtle","osd","pilot","thr_in","layout","inv_pitch",
+        "c_have","c_on","c_fmode","c_alt","c_air"};
+    for(auto f:fixed)if(!strcmp(k,f))return true;
+    for(auto& o:dopts)if(!strcmp(k,o.id))return true;
+    for(auto& p:ps){if(!strcmp(p.id,k))return true;if(!strncmp(k,"c_",2)&&!strcmp(p.id,k+2))return true;}
+    return false;
+}
 static void load(const fs::path& root){
-    file=root/L"fpvdrone_settings8.ini";apply(1);
-    if(auto f=_wfopen(file.c_str(),L"r")){char l[128];while(fgets(l,sizeof l,f)){char k[64];float v;
-        if(sscanf(l,"%63[^=]=%f",k,&v)==2){if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"online"))onlineOn=v!=0;else if(!strcmp(k,"info_seen"))infoSeen=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strncmp(k,"d_",2)){for(auto& o:dopts)if(!strcmp(o.id,k))*o.v=std::clamp(int(v),0,o.n-1);}else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;
+    file=root/L"fpvdrone_settings8.ini";apply(1);extraLines.clear();cfgWriteBlocked=false;
+    std::string text;bool existed=false;
+    if(auto f=_wfopen(file.c_str(),L"rb")){existed=true;char b[1024];size_t n;while(text.size()<(1u<<20)&&(n=fread(b,1,sizeof b,f))>0)text.append(b,n);fclose(f);}
+    auto doc=cfg::parse(text);
+    auto mig=cfg::migrate(doc,existed);
+    if(mig.migrated){   // a file of 1.3.x (no cfg_ver): copy it once before the first write of the new format, then bring it up to date
+        bool ok=cfg::backupOnce(file,".bak_1_3_2");
+        fx::note("settings: migrating %ls from format %d to %d (backup %s)\n",file.c_str(),mig.from,cfg::VERSION,ok?"ok":"FAILED, file left as it is");
+        if(!ok)cfgWriteBlocked=true;}
+    for(auto& ln:doc.lines){
+        const char* k=ln.key.c_str();float v;
+        if(!cfg::number(ln.val,v))continue;   // (not a number: ignored, as before)
+        {if(!strcmp(k,"preset"))preset=int(v);else if(!strcmp(k,"online"))onlineOn=v!=0;else if(!strcmp(k,"info_seen"))infoSeen=int(v);else if(!strcmp(k,"sound_on"))soundOn=v!=0;else if(!strcmp(k,"sound_vol"))soundVol=std::clamp(v,0.f,1.f);else if(!strcmp(k,"fmode"))fmode=std::clamp(int(v),0,NMODES-1);else if(!strcmp(k,"air_mode"))airMode=v!=0;else if(!strcmp(k,"alt_hold"))altHold=v!=0;else if(!strcmp(k,"turtle"))turtle=v!=0;else if(!strcmp(k,"osd"))osdOn=v!=0;else if(!strcmp(k,"pilot"))pilot=std::clamp(int(v),0,5);else if(!strncmp(k,"d_",2)){for(auto& o:dopts)if(!strcmp(o.id,k))*o.v=std::clamp(int(v),0,o.n-1);}else if(!strcmp(k,"thr_in"))thrIn=std::clamp(int(v),0,2);else if(!strcmp(k,"layout"))layout=std::clamp(int(v),0,1);else if(!strcmp(k,"inv_pitch"))invPitch=v!=0;
             else if(!strcmp(k,"c_have"))haveCustom=v!=0;else if(!strcmp(k,"c_on"))customOn=v!=0;else if(!strcmp(k,"c_fmode"))cMode=std::clamp(int(v),1,NMODES-1);
             else if(!strcmp(k,"c_alt"))cAlt=v!=0;else if(!strcmp(k,"c_air"))cAir=v!=0;
             else if(!strncmp(k,"c_",2)){int i=0;for(auto&p:ps){if(i<64&&!strcmp(p.id,k+2))cVal[i]=v;i++;}}
-            else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}fclose(f);}
-    else infoSeen=131;   // no settings yet = a new user: nothing changed for them
+            else for(auto&p:ps)if(!strcmp(p.id,k))p.v=std::clamp(v,p.mn,p.mx);}}
+    // cinema is the live switch of this version (cc_manual mirrors it): a file that only has cc_manual (written by a later build) gives the switch
+    if(!cfg::find(doc,"cinema")&&cfg::find(doc,"cc_manual"))setP("cinema",g("cc_manual")==1?1.f:0.f);
+    extraLines=cfg::unknown(doc,knownKey);
+    if(!existed)infoSeen=131;   // no settings yet = a new user: nothing changed for them
     if(pilot==5&&!haveCustom&&fmode>0){snapCustom();customOn=true;}   // an existing own set-up becomes CUSTOM
 }
 #include "share.h"

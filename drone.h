@@ -6,6 +6,7 @@
 #include "acro.h"
 #include "fovmem.h"
 #include "replaycam.h"
+#include "state.h"
 // Free flight, lock and follower. The game renders the main pass from the drone
 // through camhook; this file only moves the drone and builds its camera matrix.
 namespace drone {
@@ -39,6 +40,7 @@ static int pad=-1;
 static bool down(int key){return (GetAsyncKeyState(key)&0x8000)!=0;}
 static float axis(SHORT value){return input::axis(value);}   // (the curve lives in the input layer)
 static float trigger(BYTE value){return input::trigger(value);}
+static state::State st;   // separate state axes (state.h), derived every frame from the variables below; informational in alpha.2
 static input::Layer inp;   // the input layer (input_core.h): bindings + detectors; everything below reads its Frame
 // Replays / spectating: the game's replay overlay is hidden with Space; do that
 // for the player when the drone starts there, and bring it back on exit.
@@ -106,6 +108,12 @@ static void landHere(){
     landDoneT=0;memcpy(landPos,p,12);fx::note("land here: %.0f %.0f %.0f (%.0f m)\n",p[0],p[1],p[2],sqrtf((p[0]-eye[0])*(p[0]-eye[0])+(p[2]-eye[2])*(p[2]-eye[2])));
     if(acro::active){landing=true;landPh=0;return;}
     wpPos[0]=p[0];wpPos[1]=p[1]+.65f;wpPos[2]=p[2];wpHead=heading;wpPitch=-.12f;wpOn=true;wpAt=0;freeLand=true;
+}
+static void syncState(){
+    state::Legacy l;l.chaseMode=chase::mode;l.landing=landing;l.freeLand=freeLand;l.acroActive=acro::active;l.fmode=tune::fmode;l.view=view;l.layout=tune::layout;l.cinema=tune::g("cinema")>.5f;
+    state::Settings s;s.ccManual=int(tune::g("cc_manual"));s.ccAuto=int(tune::g("cc_auto"));s.bodyHeading=int(tune::g("body_heading"));s.returnManual=int(tune::g("return_manual"));s.returnAuto=int(tune::g("return_auto"));s.actionGimbal=tune::g("action_gimbal")>.5f;
+    auto n=state::derive(l,s);
+    if(memcmp(&n,&st,sizeof n)){st=n;fx::note("state: fm %d ap %d cc %d view %d%s\n",int(st.fm),int(st.ap),int(st.cc),int(st.cv),state::valid(st,acro::active)?"":" INVALID");}
 }
 static void controls(HDC dc,bool track){
     static ULONGLONG scan;
@@ -295,6 +303,7 @@ static void controls(HDC dc,bool track){
          int n=std::max(1,int(ceilf(dt/.01f)));float h=dt/n;
          for(int k=0;k<n;k++)for(int i=0;i<3;i++){accel[i]+=(w*w*(target[i]-velocity[i])-2*z*w*accel[i])*h;velocity[i]+=accel[i]*h;}}
     }
+    syncState();
     // Riders are solid: the drone is pushed out of a 1.6 m bubble around each bike
     // (it flew straight through riders and bikes before).
     for(int i=0;i<chase::frame.count;i++){auto& r=chase::frame.riders[i];if(!chase::valid(r))continue;

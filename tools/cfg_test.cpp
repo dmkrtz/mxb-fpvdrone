@@ -1,0 +1,87 @@
+// Offline check of the settings migration (cfg.h) and the state model (state.h): no game, no Windows.   sh tools/cfg_test.sh
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <map>
+#include "../cfg.h"
+#include "../state.h"
+namespace fs=std::filesystem;
+static int bad=0,checks=0;
+#define CHECK(c) do{checks++;if(!(c)){bad++;printf("FAIL line %d: %s\n",__LINE__,#c);}}while(0)
+static std::string ser(const cfg::Doc& d){std::string s;for(auto& l:d.lines)s+=l.raw+"\n";return s;}
+static std::string readAll(const fs::path& p){std::ifstream f(p,std::ios::binary);std::stringstream s;s<<f.rdbuf();return s.str();}
+static void writeAll(const fs::path& p,const std::string& t){std::ofstream f(p,std::ios::binary);f<<t;}
+// a settings file as 1.3.2 writes it (all keys of save())
+static std::string v132(int cinema,int fmode,int custom){
+    std::string s="preset=1\nsound_on=1\nsound_vol=0.35\nfmode="+std::to_string(fmode)+"\nthr_in=2\nlayout=1\ninv_pitch=0\nair_mode=1\nalt_hold=0\nturtle=0\nosd=1\npilot=5\nd_frame=3\nd_accent=2\nd_props=0\nd_tpu=0\nd_ant=2\nd_cam=1\n";
+    const char* ps[]={"dist=1","height=1.25","chase=3.4","accel=10.5","maxspeed=75","manual=18","boost=45","crate=200","rate=670","uptilt=25","pan=0","atilt=35","tdh=8","landh=0"};
+    for(auto p:ps)s+=std::string(p)+"\n";s+="cinema="+std::to_string(cinema)+"\nonline=0\ninfo_seen=131\nc_have="+std::to_string(custom)+"\nc_on="+std::to_string(custom)+"\nc_fmode=1\nc_alt=0\nc_air=1\nc_uptilt=25\n";
+    return s;}
+static std::map<std::string,std::string> kv(const cfg::Doc& d){std::map<std::string,std::string> m;for(auto& l:d.lines)m[l.key]=l.val;return m;}
+
+int main(){
+    // --- migration of 1.3.2 files: every old value survives, new keys appear, cinema decides cc_manual
+    for(int cin=0;cin<2;cin++)for(int fm=0;fm<5;fm++)for(int cu=0;cu<2;cu++){
+        std::string text=v132(cin,fm,cu);auto d=cfg::parse(text);auto before=kv(d);
+        CHECK(cfg::version(d)==0);
+        auto r=cfg::migrate(d,true);CHECK(r.migrated&&r.from==0&&!r.fresh);
+        auto after=kv(d);
+        for(auto& e:before)CHECK(after[e.first]==e.second);                       // nothing changed or lost
+        CHECK(after["cfg_ver"]=="2");CHECK(after["cc_manual"]==(cin?"1":"0"));CHECK(after["cc_auto"]=="2");CHECK(after["body_heading"]=="0");
+        CHECK(after["return_manual"]=="0"&&after["return_auto"]=="1"&&after["action_gimbal"]=="0"&&after["key_menu"]=="0");
+        // repeat: a second migration (second start) changes nothing
+        std::string once=ser(d);auto r2=cfg::migrate(d,true);CHECK(!r2.migrated&&r2.from==2);CHECK(ser(d)==once);
+        // and parsing the written text again gives the same document
+        auto d2=cfg::parse(once);CHECK(ser(d2)==once);auto r3=cfg::migrate(d2,true);CHECK(!r3.migrated&&ser(d2)==once);}
+    // --- values the file already has are never overwritten by the migration
+    {auto d=cfg::parse(v132(1,1,1)+"cc_manual=2\nreturn_manual=2\nreturn_speed=120\n");cfg::migrate(d,true);auto m=kv(d);
+     CHECK(m["cc_manual"]=="2"&&m["return_manual"]=="2"&&m["return_speed"]=="120");}
+    // --- missing / empty / incomplete / invalid files
+    {cfg::Doc d;auto r=cfg::migrate(d,false);CHECK(r.fresh&&!r.migrated&&d.lines.empty());}                // no file
+    {auto d=cfg::parse("");auto r=cfg::migrate(d,true);CHECK(r.fresh&&!r.migrated);}                         // empty file
+    {auto d=cfg::parse("fmode=1\n");auto r=cfg::migrate(d,true);CHECK(r.migrated);auto m=kv(d);CHECK(m["fmode"]=="1"&&m["cfg_ver"]=="2"&&m["cc_manual"]=="0");}   // incomplete
+    {std::string junk;for(int i=0;i<3000;i++)junk+=char(i*7+13);auto d=cfg::parse(junk);auto r=cfg::migrate(d,true);
+     CHECK(r.fresh||r.migrated);for(auto& l:d.lines)CHECK(l.key.size()<=63);}                                // binary garbage: no crash, no huge keys
+    {auto d=cfg::parse("fmode=abc\nlayout=\nsound_vol=nan\nrate=inf\n=5\nnoequals\n# comment\n;x=1\r\ncfg_ver=zzz\nosd=1\r\n");
+     auto m=kv(d);CHECK(m.count("osd")&&!m.count("noequals")&&!m.count("")&&!m.count("# comment"));
+     float f;CHECK(!cfg::number(m["fmode"],f));CHECK(!cfg::number(m["layout"],f));CHECK(!cfg::number(m["sound_vol"],f));CHECK(!cfg::number(m["rate"],f));
+     CHECK(cfg::version(d)==0);CHECK(cfg::number("1.5abc",f)&&f==1.5f);}                                       // (numeric prefix as with sscanf in 1.3.2)
+    {auto d=cfg::parse("cfg_ver=2\nfmode=1\n");auto before=ser(d);auto r=cfg::migrate(d,true);CHECK(!r.migrated&&ser(d)==before);}   // already v2
+    {auto d=cfg::parse("cfg_ver=5\nfmode=1\n");auto before=ser(d);auto r=cfg::migrate(d,true);CHECK(!r.migrated&&ser(d)==before);}   // newer format: untouched
+    {auto d=cfg::parse("cfg_ver=-1\nfmode=1\n");CHECK(cfg::version(d)==0);}
+    // --- unknown keys survive (downgrade / upgrade round trip), duplicates collapse
+    {auto d=cfg::parse(v132(0,1,0)+"future_key=3\nfuture_key=4\nquick_menu_theme=dark\n");cfg::migrate(d,true);
+     auto known=[](const char* k){return !strncmp(k,"future",6)?false:!strcmp(k,"quick_menu_theme")?false:true;};
+     auto u=cfg::unknown(d,known);CHECK(u.size()==2&&u[0]=="future_key=4"&&u[1]=="quick_menu_theme=dark");}
+    // --- backup: created once, never overwritten, original untouched
+    {fs::path dir=fs::temp_directory_path()/"cfgtest";fs::remove_all(dir);fs::create_directories(dir);auto f=dir/"fpvdrone_settings8.ini";
+     writeAll(f,v132(1,2,1));std::string orig=readAll(f);
+     CHECK(cfg::backupOnce(f,".bak_1_3_2"));CHECK(readAll(dir/"fpvdrone_settings8.ini.bak_1_3_2")==orig);
+     writeAll(f,"changed\n");CHECK(cfg::backupOnce(f,".bak_1_3_2"));CHECK(readAll(dir/"fpvdrone_settings8.ini.bak_1_3_2")==orig);   // the first backup stays
+     CHECK(!cfg::backupOnce(dir/"nofile.ini",".bak_1_3_2"));                                               // nothing to copy: reported
+     // atomic write: replaces, no temp file left, an unwritable target leaves the old file
+     CHECK(cfg::writeAtomic(f,"new\n"));CHECK(readAll(f)=="new\n");CHECK(!fs::exists(dir/"fpvdrone_settings8.ini.tmp"));
+     CHECK(!cfg::writeAtomic(dir/"nodir"/"x.ini","a"));CHECK(readAll(f)=="new\n");
+     // full cycle on disk: migrate, write, read, migrate again -> byte-identical
+     writeAll(f,v132(1,1,1));auto d=cfg::parse(readAll(f));cfg::migrate(d,true);cfg::writeAtomic(f,ser(d));std::string s1=readAll(f);
+     auto d2=cfg::parse(s1);auto r=cfg::migrate(d2,true);CHECK(!r.migrated);cfg::writeAtomic(f,ser(d2));CHECK(readAll(f)==s1);
+     fs::remove_all(dir);}
+    // --- state model: every combination derives, and the table of concept 3.2 holds
+    {int n=0,invalid=0;
+     for(int cm=0;cm<3;cm++)for(int landing=0;landing<2;landing++)for(int fl=0;fl<2;fl++)for(int ac=0;ac<2;ac++)for(int fm=0;fm<5;fm++)for(int view=0;view<4;view++)for(int cin=0;cin<2;cin++)for(int lay=0;lay<2;lay++){
+        state::Legacy l;l.chaseMode=cm;l.landing=landing;l.freeLand=fl;l.acroActive=ac;l.fmode=fm;l.view=view;l.layout=lay;l.cinema=cin;
+        state::Settings s;auto st=state::derive(l,s);n++;
+        CHECK(int(st.fm)==fm&&int(st.cv)==view&&int(st.cl)==lay);
+        CHECK((cm==2)==(st.ap==state::Autopilot::Follow)&&(cm==1)==(st.ap==state::Autopilot::Watch));
+        if(cm==0&&!landing&&!fl)CHECK(st.ap==state::Autopilot::Manual);
+        if(st.ap==state::Autopilot::Land)CHECK(st.cc==state::CameraControl::Fixed);
+        if(cm>0)CHECK(st.cc==state::CameraControl::TargetLock);                                           // default cc_auto
+        if(cm==0&&!landing&&!fl)CHECK((st.cc==state::CameraControl::FreeLook)==(cin&&!ac&&fm==0));
+        // 1.3.2 switches acro off when a rider is locked: acro + Watch / Follow is the only invalid pair
+        if(!state::valid(st,ac))invalid++;
+        CHECK(state::valid(st,ac)==!(ac&&cm>0));}
+     printf("%d state combinations, %d flagged invalid (acro + Watch/Follow)\n",n,invalid);}
+    // out-of-range stored values are clamped
+    {state::Legacy l;l.chaseMode=2;state::Settings s;s.ccAuto=9;s.returnManual=-4;auto st=state::derive(l,s);CHECK(int(st.cc)==2&&int(st.rb)==0);l.fmode=77;l.view=-3;st=state::derive(l,s);CHECK(int(st.fm)==4);}
+    printf("%d checks, %d failed\n",checks,bad);printf(bad?"FAILED\n":"cfg test ok\n");return bad!=0;
+}
