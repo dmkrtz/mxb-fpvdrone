@@ -188,7 +188,7 @@ static void controls(HDC dc,bool track){
          if(GetTickCount64()>next){if(next)fx::note("fov check: %d jumps in %d frames, proj5 %.3f, zoom %.2f\n",flips,frames,lp,fovK);flips=frames=0;next=GetTickCount64()+5000;}}}
     {static bool heldL,heldR;bool l=g.wButtons&XINPUT_GAMEPAD_DPAD_LEFT,r=g.wButtons&XINPUT_GAMEPAD_DPAD_RIGHT;
      l=l||(kb&&down(VK_OEM_COMMA));r=r||(kb&&down(VK_OEM_PERIOD));
-     bool pan=chase::mode==0&&acro::active;   // acro: D-pad left / right pans the camera (+-25 deg), not rider picking
+     bool pan=chase::mode==0&&acro::active&&view==0;   // acro: D-pad left / right pans the camera (+-25 deg), not rider picking
      static bool panned;
      if(pan){float c=float(r)-float(l);float v=tune::g("pan");
         if(c!=0){tune::set("pan",v+c*40.f*dt,false);panned=true;}
@@ -247,7 +247,7 @@ static void controls(HDC dc,bool track){
         }
         if(view==3&&tune::layout==1){   // Top Down: centre = hold the height, up / down climb / sink
             float ls=acro::stick(g.sThumbLY);thr=ls<0?hv*(1+ls):hv+(1-hv)*ls;thr=std::clamp(thr+(1-hv)*trigger(g.bRightTrigger)-hv*trigger(g.bLeftTrigger),0.f,1.f);}
-        acro::forceAngle=acro::holdAlt=view==3;acro::panOn=view==0||view==2;
+        acro::forceAngle=acro::holdAlt=view==3;acro::panOn=view==0;   // the Action cam only tilts (locked)
         if(tune::invPitch)pit=-pit;
         // land here: fly over the spot, then sink onto it, level; any stick takes over
         if(landing){bool any=fabsf(acro::stk[0])>.35f||fabsf(acro::stk[2])>.35f||fabsf(acro::stk[3])>.35f||(tune::layout==0&&fabsf(acro::stk[1])>.35f)||trigger(g.bRightTrigger)>.3f||trigger(g.bLeftTrigger)>.3f;
