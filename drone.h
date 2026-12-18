@@ -54,6 +54,7 @@ static void tapSpace(){sendSpace(false);spaceUp=GetTickCount64()+100;}
 static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true);spaceUp=0;}}
 static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 static void toggle(bool on){
+    tune::set("pan",0.f,false);
     // Replay / spectate overlay: the game toggles it with Space. Until the loader's
     // UI hiding catches the overlay, press Space for it (as before).
     auto replayUi=[&](bool on_){
@@ -188,12 +189,20 @@ static void controls(HDC dc,bool track){
          if(GetTickCount64()>next){if(next)fx::note("fov check: %d jumps in %d frames, proj5 %.3f, zoom %.2f\n",flips,frames,lp,fovK);flips=frames=0;next=GetTickCount64()+5000;}}}
     {static bool heldL,heldR;bool l=g.wButtons&XINPUT_GAMEPAD_DPAD_LEFT,r=g.wButtons&XINPUT_GAMEPAD_DPAD_RIGHT;
      l=l||(kb&&down(VK_OEM_COMMA));r=r||(kb&&down(VK_OEM_PERIOD));
-     bool pan=chase::mode==0&&acro::active&&view==0;   // acro: D-pad left / right pans the camera (+-25 deg), not rider picking
-     static bool panned;
-     if(pan){float c=float(r)-float(l);float v=tune::g("pan");
-        if(c!=0){tune::set("pan",v+c*40.f*dt,false);panned=true;}
-        else if(panned){panned=false;v=tune::g("pan");tune::set("pan",fabsf(v)<2.f?0.f:roundf(v),true);fx::note("camera pan %.0f deg\n",tune::g("pan"));}}
-     else{if(l&&!heldL)chase::cycle=-1;if(r&&!heldR)chase::cycle=1;}
+     // Cinema drone mode (R3 + Y): the camera pans up to 45 deg off the flight direction while the drone
+     // flies straight on. Free flight: D-pad left / right (stays); follow / watch / locked on: right stick
+     // left / right (springs back; limited so the rider stays in frame). Never in acro (racing drone).
+     bool cine=tune::g("cinema")>.5f&&!acro::active;
+     static float panV;
+     if(cine){float lim=45.f;
+        if(chase::mode)lim=std::min(45.f,atanf(fovK/std::max(.3f,lens[0]))*57.3f*.8f);   // the rider stays in the picture
+        if(chase::mode){float tgt=axis(g.sThumbRX)*lim;panV+=(tgt-panV)*(1-expf(-8.f*dt));}
+        else{float c=float(r)-float(l);if(c!=0)panV+=c*60.f*dt;else if(fabsf(panV)<2.f&&panV!=0)panV=0;}
+        panV=std::clamp(panV,-lim,lim);
+        if(chase::mode){if(l&&!heldL)chase::cycle=-1;if(r&&!heldR)chase::cycle=1;}}
+     else{panV+=(0-panV)*(1-expf(-8.f*dt));if(fabsf(panV)<.05f)panV=0;
+        if(l&&!heldL)chase::cycle=-1;if(r&&!heldR)chase::cycle=1;}
+     tune::set("pan",panV,false);
      heldL=l;heldR=r;}
     // Viewpoints: R3 steps through them (overview over the middle of the track, then
     // the saved ones); keys 0 = overview, 1-4 = fly to a saved point, Ctrl+1-4 = save
@@ -205,7 +214,7 @@ static void controls(HDC dc,bool track){
         else{if(!saved[i].set)return;memcpy(wpPos,saved[i].p,12);wpHead=saved[i].h;wpPitch=saved[i].pt;}
         wpOn=true;wpAt=i;if(chase::mode==2)chase::mode=1;   // keep watching the rider from there
         fx::note("viewpoint %d: fly to %.0f %.0f %.0f\n",i,wpPos[0],wpPos[1],wpPos[2]);};
-     static bool zoomed;if(r3&&!hR)zoomed=false;if(r3&&(g.wButtons&(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_RIGHT_SHOULDER)))zoomed=true;
+     static bool zoomed;if(r3&&!hR)zoomed=false;if(r3&&(g.wButtons&(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_RIGHT_SHOULDER|XINPUT_GAMEPAD_Y)))zoomed=true;
      if(!r3&&hR&&!zoomed){int n=wpOn?wpAt:-1;for(int k=0;k<5;k++){n=(n+1)%5;if(n==0||saved[n].set)break;}go(n);}hR=r3;   // R3 tap (on release) = next viewpoint
      for(int i=0;i<5;i++){bool k=kb&&down('0'+i);
         if(k&&!hK[i]){if(i>0&&down(VK_CONTROL)){saved[i].set=true;memcpy(saved[i].p,eye,12);saved[i].h=heading;saved[i].pt=pitch;fx::note("viewpoint %d saved\n",i);}
@@ -218,10 +227,12 @@ static void controls(HDC dc,bool track){
     aimOk=chase::mode==0&&selHeld&&aimGround(aimPos);   // only while a landing is being aimed (Select held)
     {auto n=[](SHORT v){return std::clamp(v/32767.f,-1.f,1.f);};acro::stk[0]=n(g.sThumbLX);acro::stk[1]=n(g.sThumbLY);acro::stk[2]=n(g.sThumbRX);acro::stk[3]=n(g.sThumbRY);}   // OSD sticks, every mode
     if(!acro::active){signal=1;crt=0;}   // the video range applies to free acro flight
-    if(chase::update((g.wButtons&XINPUT_GAMEPAD_A)||(kb&&down('L')),
-        (g.wButtons&XINPUT_GAMEPAD_Y)||(kb&&down('F')),
-        (g.wButtons&XINPUT_GAMEPAD_X)||(kb&&down('C')),
-        (g.wButtons&XINPUT_GAMEPAD_B)||(kb&&down('R')),
+    // R3 + Y: Cinema drone mode on / off (the R3 combos do not reach the follower buttons)
+    {static bool hy;bool y=r3Held&&(g.wButtons&XINPUT_GAMEPAD_Y);if(y&&!hy){bool on=tune::g("cinema")<=.5f;tune::set("cinema",on?1.f:0.f,true);fx::note("cinema drone mode %s\n",on?"on":"off");}hy=y;}
+    if(chase::update(((g.wButtons&XINPUT_GAMEPAD_A)&&!r3Held)||(kb&&down('L')),
+        ((g.wButtons&XINPUT_GAMEPAD_Y)&&!r3Held)||(kb&&down('F')),
+        ((g.wButtons&XINPUT_GAMEPAD_X)&&!r3Held)||(kb&&down('C')),
+        ((g.wButtons&XINPUT_GAMEPAD_B)&&!r3Held)||(kb&&down('R')),
         strafe,forward,climb,dt,camera,lens,eye,velocity,heading,pitch,bank)){memset(accel,0,sizeof accel);ground::land=0;
         // follow / watch flies itself: acro is off (it restarts level when the rider is let go)
         if(acro::active){acro::active=false;bank=0;fx::note("acro: off (rider locked)\n");}
@@ -247,7 +258,7 @@ static void controls(HDC dc,bool track){
         }
         if(view==3&&tune::layout==1){   // Top Down: centre = hold the height, up / down climb / sink
             float ls=acro::stick(g.sThumbLY);thr=ls<0?hv*(1+ls):hv+(1-hv)*ls;thr=std::clamp(thr+(1-hv)*trigger(g.bRightTrigger)-hv*trigger(g.bLeftTrigger),0.f,1.f);}
-        acro::forceAngle=acro::holdAlt=view==3;acro::panOn=view==0;   // the Action cam only tilts (locked)
+        acro::forceAngle=acro::holdAlt=view==3;acro::panOn=view!=3;
         if(tune::invPitch)pit=-pit;
         // land here: fly over the spot, then sink onto it, level; any stick takes over
         if(landing){bool any=fabsf(acro::stk[0])>.35f||fabsf(acro::stk[2])>.35f||fabsf(acro::stk[3])>.35f||(tune::layout==0&&fabsf(acro::stk[1])>.35f)||trigger(g.bRightTrigger)>.3f||trigger(g.bLeftTrigger)>.3f;
@@ -378,7 +389,9 @@ static void frame(HDC dc){
         fx::note("drone state invalid, reset to game camera\n");init=false;memset(velocity,0,sizeof velocity);memset(accel,0,sizeof accel);chase::reset();return;}
     if(!std::isfinite(heading))heading=0;if(!std::isfinite(pitch))pitch=0;if(!std::isfinite(bank))bank=0;
     ground::constrain(eye,velocity);
-    float c=cosf(heading),s=sinf(heading),cp=cosf(pitch),sp=sinf(pitch);
+    // Cinema mode: the camera looks up to 45 deg off the flight direction (pan is 0 in acro)
+    float hc=acro::active?heading:heading+tune::g("pan")*.0174533f;
+    float c=cosf(hc),s=sinf(hc),cp=cosf(pitch),sp=sinf(pitch);
     float x[]={c,0,-s},y[]={-s*sp,cp,-c*sp},z[]={s*cp,sp,c*cp};
     if(acro::active)acro::camera(x,y,z,view==2?tune::g("atilt"):-1000.f);   // full attitude: upside down, flips
     float cb=acro::active?1.f:cosf(bank),sb=acro::active?0.f:sinf(bank);
