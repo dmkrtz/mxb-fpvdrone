@@ -150,7 +150,8 @@ struct Laps{int n;float last;bool seen;};
 static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
 static bool autoStart;static float autoWait;static long seenSpec;   // autoStart: F6 starts in follow
-static int aimId=-1,cycle;static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash,dbgBrake,debug;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
+static int aimId=-1,cycle,preferId=-1;   // preferId (alpha.5, Modern): the rider the pilot selected with the d-pad; A / Y take him instead of the one under the crosshair
+static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash,dbgBrake,debug;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng,idleSide,manualT,idleUp;
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;static bool riderCrashed;   // the followed rider is crashed (drone.h: Top Down keeps its heading)
@@ -243,7 +244,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // Free flight: A follows the rider under the crosshair, Y only watches him (aims,
     // the drone stays put). Locked: A lets go, Y switches between follow and watch.
     if(!mode&&(lock||follow)){
-        int i=pick(camera,proj);if(i<0){fx::note("chase no target\n");return false;}
+        int i=-1;if(preferId>=0)for(int k=0;k<frame.count;k++)if(frame.riders[k].id==preferId&&valid(frame.riders[k])){i=k;break;}
+        if(i<0)i=pick(camera,proj);if(i<0){fx::note("chase no target\n");return false;}
         auto& r=frame.riders[i];id=r.id;prev=point(r);stamp=frame.stamp;
         speed={};accel=0;bearing=heading;mode=lock?2:1;aim=point(r);baseY=lookY=aim.y;
         // The distance the pilot chose is the new base: following keeps it (also in

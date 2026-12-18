@@ -13,7 +13,7 @@
 using namespace input;
 
 // ---------- 1.3.2 reference ----------
-struct Ctx{int chaseMode=0;bool acro=false;int view=0;bool panUsed=false;bool camKeys=false;bool abi4=true;};
+struct TCtx{int chaseMode=0;bool acro=false;int view=0;bool panUsed=false;bool camKeys=false;bool abi4=true;};
 struct Out{std::vector<std::string> ev;float v[32]={};bool exited=false;
     void e(const char* s,int a=0){char b[64];snprintf(b,sizeof b,"%s:%d",s,a);ev.push_back(b);}};
 struct Legacy{
@@ -21,7 +21,7 @@ struct Legacy{
     bool vH=false,tH=false;bool hl=false,hr=false,both=false;float tl=0,tr=0;bool mH=false,dH=false;bool heldStart=true;
     bool heldL=false,heldR=false;bool gH=false;bool hy=false;bool hR=false,hK[5]={};bool zoomed=false;
     // returns false when the frame ended early (exit)
-    void frame(const Raw& st,const Raw& keysAll,float dt,const Ctx& c,Out& o,bool enabledAlready,bool& togg){
+    void frame(const Raw& st,const Raw& keysAll,float dt,const TCtx& c,Out& o,bool enabledAlready,bool& togg){
         bool focused=st.focused;
         auto down=[&](int k){return keysAll.key[k];};
         bool pressed=focused&&down(K_F6);togg=pressed&&!f6;f6=pressed;
@@ -79,8 +79,8 @@ struct Legacy{
 // ---------- the same through the new layer, consumed in the order drone.h does ----------
 struct Consumer{
     Layer L;
-    void frame(const Raw& raw,float dt,const Ctx& c,Out& o,bool& togg){
-        auto gl=L.global(raw);togg=gl.toggle;
+    void frame(const Raw& raw,float dt,const TCtx& c,Out& o,bool& togg){
+        auto gl=L.global(raw,dt);togg=gl.toggle;
         if(gl.esc){o.exited=true;o.e("esc");return;}
         Frame f=L.frame(raw,dt);
         if(f.hideHud&&c.view!=2)o.e("hud");
@@ -110,14 +110,27 @@ static void same(const char* tag,int fr,const Out& a,const Out& b){
         if(bad++<8){printf("MISMATCH %s frame %d\n old:",tag,fr);for(auto& s:a.ev)printf(" %s",s.c_str());printf("\n new:");for(auto& s:b.ev)printf(" %s",s.c_str());
             for(int i=0;i<32;i++)if(a.v[i]!=b.v[i])printf("\n  v[%d] old %g new %g",i,a.v[i],b.v[i]);printf("\n");}}
 }
+// The neutral gate of alpha.5a, written down independently of input_core.h: after the first frame and after the focus is back, what is held
+// (buttons, keys, right stick) must be let go before it counts. Both implementations below get the gated snapshot where the 1.3.2 one needs it.
+struct TGate{bool first=true,wasFocus=true,ax=false;uint16_t bb=0;bool bk[K_COUNT]={};
+    Raw apply(const Raw& in){
+        Raw r=in;
+        if(in.focused&&!wasFocus){bb=in.buttons;for(int k=0;k<K_COUNT;k++)bk[k]=in.key[k]&&k!=K_F6&&k!=K_ESC;ax=true;}
+        if(first){first=false;if(in.focused){bb|=in.buttons;ax=true;}}
+        wasFocus=in.focused;
+        bb&=in.focused?in.buttons:uint16_t(0);r.buttons&=uint16_t(~bb);
+        for(int k=0;k<K_COUNT;k++){if(bk[k]&&!in.key[k])bk[k]=false;if(bk[k])r.key[k]=false;}
+        if(ax){bool still=std::abs(int(in.rx))>=7000||std::abs(int(in.ry))>=7000;if(still||!in.focused)r.rx=r.ry=0;else ax=false;if(!in.focused)ax=true;}
+        return r;}
+};
 struct Run{
-    Legacy a;Consumer b;double last=0,now=0;int fr=0;
-    void reset(){a=Legacy();b=Consumer();last=0;}
+    Legacy a;Consumer b;TGate g;double last=0,now=0;int fr=0;
+    void reset(){a=Legacy();b=Consumer();g=TGate();last=0;}
     // one frame: both implementations get the same snapshot and the same dt (from the shared QPC clamp)
-    void step(const Raw& raw,double dtSec,const Ctx& c,const char* tag){
+    void step(const Raw& raw,double dtSec,const TCtx& c,const char* tag){
         now+=dtSec;float dt=frameDt(last,now);
         Out oa,ob;bool ta,tb;
-        a.frame(raw,raw,dt,c,oa,true,ta);b.frame(raw,dt,c,ob,tb);
+        {Raw gr=g.apply(raw);a.frame(gr,gr,dt,c,oa,true,ta);}b.frame(raw,dt,c,ob,tb);
         if(ta!=tb){bad++;printf("MISMATCH %s F6 toggle frame %d\n",tag,fr);}
         same(tag,fr++,oa,ob);
         if(oa.exited)reset();   // (after Esc / Start the drone is off; a new start begins with fresh detectors)
@@ -130,13 +143,13 @@ int main(){
     // 1) hand-made: Select tap / hold at several frame rates, and the thresholds
     const double fps[]={30,60,144};
     for(double f:fps)for(int ms=100;ms<=800;ms+=25){
-        Run r;Ctx c;Raw p;p.focused=true;double dt=1/f;
+        Run r;TCtx c;Raw p;p.focused=true;double dt=1/f;
         for(int i=0;i<10;i++)r.step(p,dt,c,"sel idle");
         p.buttons=P_BACK;for(double t=0;t<ms/1000.0;t+=dt)r.step(p,dt,c,"sel down");
         p.buttons=0;for(int i=0;i<10;i++)r.step(p,dt,c,"sel up");}
     // LB / RB taps of different length, both shoulders, either release order, with R3
     for(double f:fps)for(int ms=50;ms<=600;ms+=25)for(int mode=0;mode<6;mode++){
-        Run r;Ctx c;Raw p;p.focused=true;double dt=1/f;
+        Run r;TCtx c;Raw p;p.focused=true;double dt=1/f;
         uint16_t b1=(mode&1)?P_RB:P_LB,b2=P_LB|P_RB;
         auto hold=[&](uint16_t b,int msec){p.buttons=b;for(double t=0;t<msec/1000.0;t+=dt)r.step(p,dt,c,"shoulder");p.buttons=0;for(int i=0;i<6;i++)r.step(p,dt,c,"shoulder up");};
         if(mode<2)hold(b1,ms);
@@ -147,22 +160,22 @@ int main(){
     // 2) random sequences: pad + keyboard, mixed frame rates, stalls, focus loss, random contexts
     const uint16_t btns[]={P_UP,P_DOWN,P_LEFT,P_RIGHT,P_START,P_BACK,P_L3,P_R3,P_LB,P_RB,P_A,P_B,P_X,P_Y};
     for(int run=0;run<400;run++){
-        Run r;Raw p;p.focused=true;Ctx c;double base=1/(run%3==0?30.0:run%3==1?60.0:144.0);
+        Run r;Raw p;p.focused=true;TCtx c;double base=1/(run%3==0?30.0:run%3==1?60.0:144.0);
         for(int i=0;i<4000;i++){
             if(rnd()%12==0){uint16_t b=btns[rnd()%14];if(b!=P_START||rnd()%40==0)p.buttons^=b;}
             if(rnd()%10==0){int k=rnd()%K_COUNT;if(k!=K_ESC||rnd()%60==0)p.key[k]=!p.key[k];}
             if(rnd()%25==0){int16_t* ax[]={&p.lx,&p.ly,&p.rx,&p.ry};*ax[rnd()%4]=(int16_t)((int)(frand()*65535)-32768);if(rnd()%2)*ax[rnd()%4]=0;}
             if(rnd()%30==0){p.lt=rnd()%256;p.rt=rnd()%256;if(rnd()%2)p.lt=0;}
-            if(rnd()%200==0)p.focused=!p.focused;
+            if(rnd()%200==0){if(p.focused){p.buttons=0;memset(p.key,0,sizeof p.key);p.lx=p.ly=p.rx=p.ry=0;p.lt=p.rt=0;r.step(p,base,c,"neutral before focus loss");}p.focused=!p.focused;}
             if(rnd()%50==0){c.chaseMode=rnd()%3;c.acro=rnd()%2;c.view=rnd()%4;c.panUsed=rnd()%2;c.camKeys=rnd()%2;c.abi4=rnd()%8!=0;}
             double dt=rnd()%150==0?0.1:base*(0.8+0.4*frand());
             r.step(p,dt,c,"random");
         }
     }
     // 3) the first frame, a frame with dt = 0 and absurd dt
-    {Run r;Ctx c;Raw p;p.focused=true;p.buttons=P_BACK;r.step(p,0.0,c,"first");r.step(p,0.0,c,"zero");r.step(p,5.0,c,"huge");}
+    {Run r;TCtx c;Raw p;p.focused=true;p.buttons=0;r.step(p,0.0,c,"first");p.buttons=P_BACK;r.step(p,0.0,c,"zero");r.step(p,5.0,c,"huge");}
     // 4) the hold fires once at 0.6 s and a tap never follows it; tap < 0.6 s gives one view change
-    {Layer L;Raw p;p.focused=true;p.buttons=P_BACK;int holds=0,taps=0;
+    {Layer L;Raw p;p.focused=true;L.frame(p,1/144.f);p.buttons=P_BACK;int holds=0,taps=0;
      for(int i=0;i<200;i++){auto f=L.frame(p,1/144.f);holds+=f.selHold;taps+=f.selTap;}
      p.buttons=0;for(int i=0;i<20;i++){auto f=L.frame(p,1/144.f);holds+=f.selHold;taps+=f.selTap;}
      if(holds!=1||taps!=0){bad++;printf("hold: %d holds %d taps (want 1 / 0)\n",holds,taps);}
@@ -171,7 +184,7 @@ int main(){
      if(holds!=1||taps!=1){bad++;printf("tap: %d holds %d taps (want 1 / 1)\n",holds,taps);}}
     // 5) no focus: nothing from pad or keyboard gets through; F6 / Esc only with focus
     {Layer L;Raw p;p.focused=false;p.buttons=0xFFFF;p.lx=30000;p.key[K_F6]=true;p.key[K_ESC]=true;for(int k=0;k<K_COUNT;k++)p.key[k]=true;
-     auto g=L.global(p);Frame f=L.frame(p,.016f);
+     auto g=L.global(p,.016f);Frame f=L.frame(p,.016f);
      if(g.toggle||g.esc||f.btn||f.lx||f.climb||f.turn||f.hideHud||f.exitPad||f.riderNext||f.vp[0]){bad++;printf("focus leak\n");}}
     printf("%d frames compared, %d mismatches\n",frames,bad);
     printf(bad?"FAILED\n":"input test ok\n");
