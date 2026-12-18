@@ -198,9 +198,10 @@ static void parts(){
     // Action camera on a tilted mount (25 deg up) on top.
     if(tune::dCam>0){bool naked=tune::dCam==2;float sc=naked?.7f:1.f;
      float keepU[3][3],keepO[3];memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
-     const float t=.44f,ct=cosf(t),st=sinf(t);
+     const float t=.44f,ct=cosf(t),st=sinf(t),pn=tune::g("pan")*.0174533f,cpn=cosf(pn),spn=sinf(pn);
      for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*.026f+keepU[2][i]*.040f)*S;
-        U[1][i]=keepU[1][i]*ct-keepU[2][i]*st;U[2][i]=keepU[2][i]*ct+keepU[1][i]*st;}
+        float r=keepU[0][i]*cpn-keepU[2][i]*spn,f=keepU[2][i]*cpn+keepU[0][i]*spn;
+        U[0][i]=r;U[1][i]=keepU[1][i]*ct-f*st;U[2][i]=f*ct+keepU[1][i]*st;}
      tpu();box(0,.003f,0,.013f,.003f,.012f);               // mount
      if(naked){plastic();box(0,.003f+.0155f*sc,0,.021f*sc,.0155f*sc,.0105f*sc);mat(.08f,.3f,.1f,.3f,30);box(0,.003f+.0155f*sc,-.0105f*sc,.02f*sc,.014f*sc,.0006f);}   // bare board
      else{plastic();box(0,.022f,0,.021f,.0155f,.0105f);}  // camera body
