@@ -30,12 +30,13 @@ jobs:
         shell: powershell
         run: |
           $v=[regex]::Match((Get-Content version.h -Raw),'FPV_VERSION "([0-9.]+)"').Groups[1].Value
+          $l=[regex]::Match((Get-Content version.h -Raw),'FPV_BUILD_LABEL "([^"]+)"').Groups[1].Value
           $d='test-pkg/mxb_fpvdrone-test'
           New-Item -ItemType Directory -Force "$d/mxb_fpvdrone/prompts" | Out-Null
           Copy-Item build/Release/mxb_fpvdrone.dlo "$d/"
           Copy-Item build/Release/core/fpvdrone_core.dll "$d/mxb_fpvdrone/"
           Copy-Item assets/prompts/* "$d/mxb_fpvdrone/prompts/"
-          "TEST BUILD, not a release. FPV_VERSION $v, commit $env:GITHUB_SHA, branch $env:GITHUB_REF_NAME.`r`nUnsigned and not in the update channel: MXB-UI will not offer or install it.`r`nManual test only: unpack into a COPY of MX Bikes\plugins (game closed)." | Set-Content "$d/TEST-BUILD.txt"
+          "TEST BUILD $l, not a release. FPV_VERSION $v, commit $env:GITHUB_SHA, branch $env:GITHUB_REF_NAME.`r`nUnsigned and not in the update channel: MXB-UI will not offer or install it.`r`nManual test only: unpack into a COPY of MX Bikes\plugins (game closed)." | Set-Content "$d/TEST-BUILD.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: fpvdrone-test-${{ github.sha }}

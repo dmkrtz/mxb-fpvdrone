@@ -66,6 +66,15 @@ int main(){
      writeAll(f,v132(1,1,1));auto d=cfg::parse(readAll(f));cfg::migrate(d,true);cfg::writeAtomic(f,ser(d));std::string s1=readAll(f);
      auto d2=cfg::parse(s1);auto r=cfg::migrate(d2,true);CHECK(!r.migrated);cfg::writeAtomic(f,ser(d2));CHECK(readAll(f)==s1);
      fs::remove_all(dir);}
+    // --- backup that cannot be made (a folder is in the way): reported as failed, original untouched
+    {fs::path dir=fs::temp_directory_path()/"cfgtest2";fs::remove_all(dir);fs::create_directories(dir);auto f=dir/"fpvdrone_settings8.ini";
+     writeAll(f,v132(1,1,0));std::string orig=readAll(f);fs::create_directories(dir/"fpvdrone_settings8.ini.bak_1_3_2");
+     CHECK(!cfg::backupOnce(f,".bak_1_3_2"));CHECK(readAll(f)==orig);fs::remove_all(dir);}
+    // --- downgrade to 1.3.2 and upgrade again: 1.3.2 rewrites the file with its own keys only (no cfg_ver, no 1.4 keys, unknown keys gone)
+    {auto d=cfg::parse(v132(1,2,1));cfg::migrate(d,true);cfg::set(d,"cc_manual","2");cfg::set(d,"return_speed","200");
+     std::string v2=ser(d);CHECK(cfg::version(cfg::parse(v2))==2);
+     auto back=cfg::parse(v132(0,2,1));   // 1.3.2 saved the file again: cinema switched off meanwhile
+     auto r=cfg::migrate(back,true);CHECK(r.migrated);auto m=kv(back);CHECK(m["cc_manual"]=="0"&&m["return_speed"]=="60"&&m["cinema"]=="0"&&m["cfg_ver"]=="2");}
     // --- state model: every combination derives, and the table of concept 3.2 holds
     {int n=0,invalid=0;
      for(int cm=0;cm<3;cm++)for(int landing=0;landing<2;landing++)for(int fl=0;fl<2;fl++)for(int ac=0;ac<2;ac++)for(int fm=0;fm<5;fm++)for(int view=0;view<4;view++)for(int cin=0;cin<2;cin++)for(int lay=0;lay<2;lay++){

@@ -113,7 +113,10 @@ static void syncState(){
     state::Legacy l;l.chaseMode=chase::mode;l.landing=landing;l.freeLand=freeLand;l.acroActive=acro::active;l.fmode=tune::fmode;l.view=view;l.layout=tune::layout;l.cinema=tune::g("cinema")>.5f;
     state::Settings s;s.ccManual=int(tune::g("cc_manual"));s.ccAuto=int(tune::g("cc_auto"));s.bodyHeading=int(tune::g("body_heading"));s.returnManual=int(tune::g("return_manual"));s.returnAuto=int(tune::g("return_auto"));s.actionGimbal=tune::g("action_gimbal")>.5f;
     auto n=state::derive(l,s);
-    if(memcmp(&n,&st,sizeof n)){st=n;fx::note("state: fm %d ap %d cc %d view %d%s\n",int(st.fm),int(st.ap),int(st.cc),int(st.cv),state::valid(st,acro::active)?"":" INVALID");}
+    if(memcmp(&n,&st,sizeof n)){   // log a change, at most 4 lines a second (a flapping state must not flood the log)
+        static ULONGLONG nextLog;static int quiet;auto now=GetTickCount64();st=n;
+        if(now>=nextLog){nextLog=now+250;fx::note("state: fm %d ap %d cc %d view %d%s%s\n",int(st.fm),int(st.ap),int(st.cc),int(st.cv),state::valid(st,acro::active)?"":" INVALID",quiet?" (more changes skipped)":"");quiet=0;}
+        else quiet=1;}
 }
 static void controls(HDC dc,bool track){
     static ULONGLONG scan;

@@ -65,9 +65,9 @@ template<class Known>inline std::vector<std::string> unknown(const Doc& d,Known 
 // Copy of the file before the first write of a new format: never overwrites an existing backup. Returns true when a backup exists afterwards.
 inline bool backupOnce(const std::filesystem::path& src,const char* suffix){
     std::error_code ec;auto dst=src;dst+=suffix;
-    if(std::filesystem::exists(dst,ec))return true;
+    if(std::filesystem::is_regular_file(dst,ec))return true;   // (a folder with that name is no backup)
     std::filesystem::copy_file(src,dst,std::filesystem::copy_options::none,ec);
-    return !ec&&std::filesystem::exists(dst,ec);
+    return !ec&&std::filesystem::is_regular_file(dst,ec);
 }
 // Write to a temporary file in the same folder, then replace: a crash or a full disk never leaves a half file.
 inline bool writeAtomic(const std::filesystem::path& dst,const std::string& text){
