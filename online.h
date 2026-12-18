@@ -270,7 +270,23 @@ static bool publicIp(unsigned nip,unsigned short port){
     return port!=53&&port!=54200;   // (DNS, the master server)
 }
 static std::string srvAddr;static int srvLan=0;
+// TrackTalk in the game (plugin order MXB-UI > TrackTalk > FPV Drone): its API (TrackTalk_State, "server", 1.0.30+)
+// gives the address it found; the drone then never watches the packets itself. Older TrackTalk: room by name.
+typedef int(*TrackTalkState)(char*,int);
+static TrackTalkState trackTalk(){static HMODULE m;static TrackTalkState f;if(!m){m=GetModuleHandleW(L"mxb_tracktalk.dlo");if(m)f=(TrackTalkState)(void*)GetProcAddress(m,"TrackTalk_State");}return f;}
+static bool fromTrackTalk(bool inEvent){
+    if(!GetModuleHandleW(L"mxb_tracktalk.dlo"))return false;
+    static ULONGLONG next;auto now=GetTickCount64();if(now<next)return true;next=now+2000;
+    std::string a;int lp=0;
+    if(auto f=trackTalk();f&&inEvent){std::vector<char> b(8192);int n=f(b.data(),int(b.size()));
+        if(n>0){rtmodel::Rd rd{std::string(b.data(),size_t(n))};rtmodel::V v=rd.val();
+            if(!rd.bad&&v.t=='o')if(auto sv=v.get("server");sv&&sv->t=='o'){a=jstr(*sv,"addr");lp=int(jnum(*sv,"lan_port"));}}}
+    if(a.size()>40)a.clear();
+    if(a!=srvAddr&&!a.empty())fx::note("online: server address from TrackTalk\n");
+    srvAddr=a;srvLan=lp>0&&lp<65536?lp:0;return true;
+}
 static void watchAddr(bool inEvent){
+    if(fromTrackTalk(inEvent))return;
     auto net=H->abi>=8?H->net:nullptr;if(!net){srvAddr.clear();srvLan=0;return;}
     static long prev[32];static ULONGLONG next;static bool had;
     auto now=GetTickCount64();
@@ -291,7 +307,7 @@ static unsigned modelVer=1;static bool lastActive=false;static unsigned lastStam
 static void tick(){
     bool on=tune::onlineOn&&H->abi>=7&&H->event;
     if(!on){if(running)stop();std::lock_guard<std::mutex> g(mx);want.on=false;status=H->abi>=7?"Off.":"Needs a game restart after the update (new loader).";srvAddr.clear();srvLan=0;}
-    else{if(!running)start();if(H->abi>=8&&H->netStart&&H->net&&!H->net->state)H->netStart();}
+    else{if(!running)start();if(H->abi>=8&&H->netStart&&H->net&&!H->net->state&&!GetModuleHandleW(L"mxb_tracktalk.dlo"))H->netStart();}
     // own Studio drone: a new version number when it changes
     if(rtmodel::active!=lastActive||rtmodel::curStamp!=lastStamp){lastActive=rtmodel::active;lastStamp=rtmodel::curStamp;modelVer++;}
     std::lock_guard<std::mutex> g(mx);

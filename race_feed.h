@@ -19,6 +19,6 @@ struct EventInfo { char rider[100],trackId[100],track[100],server[64],guid[20]; 
 // core asks for it): the busiest public destination is the game server - its address picks the room, as in TrackTalk.
 // ip as in memory (network order). reset is raised at every EventInit (the server browser's pings filled the table).
 struct NetDest { volatile unsigned ip; volatile unsigned short port; volatile long n; };
-struct NetWatch { NetDest d[32]; volatile long count,reset,state; };   // state: 0 not asked, 1 watching, -1 import not found
+struct NetWatch { NetDest d[32]; volatile long count,reset,state; };   // state: 0 not asked, 1 watching, -1 import not found, -2 left to TrackTalk
 using Read=bool(*)(Frame*,Segment*,unsigned,int);
 }
