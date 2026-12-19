@@ -75,6 +75,31 @@ inline Rows wrapRows(const std::vector<Item>& it,float avail,float gap,int maxRo
     return r;
 }
 
+// alpha.6.1: the control hints in two rows (Full / Full + list). Items by priority while the wrap of the chosen ones (original order, scale minK, gap minGap) still fits two
+// rows; when something is left out the last element of the second row is the route to the rest ("Menu > Controls", width moreW). rows hold indices into `it`
+// (an index == it.size() is that route); k = the common scale (minK..1) of all rows. Nothing is ever cut: every row fits `avail` at scale k.
+struct Plan2{std::vector<std::vector<int>> rows;std::vector<int> show;int hidden=0;bool route=false;float k=1;};
+inline Plan2 planTwoRows(const std::vector<Item>& it,float avail,float minGap,float moreW,float minK){
+    Plan2 p;const int n=int(it.size());if(n==0||avail<=0)return p;
+    std::vector<int> ord(n);for(int i=0;i<n;i++)ord[i]=i;
+    std::stable_sort(ord.begin(),ord.end(),[&](int a,int b){return it[a].prio<it[b].prio;});
+    auto fits=[&](std::vector<int> take,bool route,std::vector<std::vector<int>>* out){
+        std::sort(take.begin(),take.end());std::vector<Item> sub;for(int i:take){Item x=it[i];x.w=std::min(x.w*minK,avail);sub.push_back(x);}
+        if(route){Item x;x.w=moreW;sub.push_back(x);}
+        Rows r=wrapRows(sub,avail,minGap,2);if(r.hidden>0)return false;
+        if(out){out->clear();for(auto& row:r.rows){std::vector<int> o;for(int q:row)o.push_back(q<int(take.size())?take[q]:n);out->push_back(o);}}
+        return true;};
+    std::vector<int> take;
+    for(int idx:ord){std::vector<int> t=take;t.push_back(idx);const bool more=int(t.size())<n;if(!fits(t,more,nullptr))break;take=t;}
+    if(take.empty())return p;
+    p.route=int(take.size())<n;fits(take,p.route,&p.rows);
+    std::sort(take.begin(),take.end());p.show=take;p.hidden=n-int(take.size());
+    float k=1;
+    for(auto& row:p.rows){float sum=0;int cnt=int(row.size());for(int q:row)sum+=q<n?it[q].w:moreW;
+        k=std::min(k,std::clamp((avail-minGap*std::max(0,cnt-1))/std::max(sum,1e-3f),minK,1.f));}
+    p.k=k;return p;
+}
+
 // A text that must fit `maxW`: the characters that fit, then "..." (the three dots count). Returns the number of characters kept; keep == n means untouched.
 inline size_t elideCount(const std::wstring& t,float maxW,const std::function<float(const std::wstring&)>& width,bool& cut){
     cut=false;if(width(t)<=maxW)return t.size();
@@ -94,6 +119,7 @@ struct Env{
     bool tipOn=false;                // acro mode tip showing (cy + 170)
     float pillW=0,stripW=0;          // state pill and the other modes beside it (natural widths, px)
     int hintMode=HINT_CONTEXTUAL;
+    int hintRows=1;                  // alpha.6.1: 2 = the panel is 40 px (x u) taller: two rows of control hints
     int extraRows=0;float extraW=0;  // Extended: rows and the widest row of the extra plate (px)
 };
 struct Frame{
@@ -105,7 +131,8 @@ struct Frame{
 // Rectangles of every element for the given widths. osd.h and tools/layout_test.cpp both call this.
 inline Frame frame(const Env& e){
     Frame f;const float W=e.W,H=e.H,u=H/1080.f,cx=W/2,cy=H/2;
-    const float P0=H-164*u,P1=H-12*u,Dy=H-70*u,NT=P0-26*u,L0=14*u,R0=W-14*u;
+    const float X=e.hintRows>1?40*u:0.f;   // (two hint rows: the telemetry part moves up, the hint zone grows)
+    const float P0=H-164*u-X,P1=H-12*u,Dy=H-70*u-X,NT=P0-26*u,L0=14*u,R0=W-14*u;
     // top left plate (FPV icon + optional "/ DRONE MODE"), compass tape, signal plate
     const float eFull=286*u+e.subW+64*u,eShort=296*u;
     const float sigX0=W-262*u,compassWant=285*u;
