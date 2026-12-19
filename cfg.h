@@ -11,7 +11,7 @@
 #include <filesystem>
 #include <system_error>
 namespace cfg {
-static constexpr int VERSION=3;            // 1 (no cfg_ver) = plugin 1.3.x and older, 2 = alpha.2 to alpha.4, 3 = alpha.5
+static constexpr int VERSION=4;            // 1 (no cfg_ver) = plugin 1.3.x and older, 2 = alpha.2 to alpha.4, 3 = alpha.5a to 5c, 4 = alpha.5e and later
 struct Line{std::string key,val,raw;};
 struct Doc{std::vector<Line> lines;};
 // Every line "key=value"; blank lines, comments and lines without '=' are ignored, the rest is kept in file order
@@ -49,6 +49,9 @@ inline float horizonDefault(bool fileExisted,bool hasKey,float freshDefault){ret
 //   tl_track_auto 0 = Full Tracking (Follow / Watch default) / 1 Horizontal Only; tl_move 0 Subject Relative / 1 alpha.4 reference;
 //   follow_style 0 Consistent / 1 Dynamic.
 static const Def NEW_KEYS_3[]={{"ctrl_scheme","0"},{"tl_track_manual","1"},{"tl_track_auto","0"},{"tl_move","0"},{"follow_style","0"}};
+// alpha.5e (cfg_ver 4): altitude control (alt_ctrl 0 Stable / 1 Terrain Follow / 2 Dynamic). A file that chose the Dynamic follow style keeps the
+// height behaviour it had (Dynamic); every other file gets Terrain Follow, a constant height at every speed. Added only where missing.
+inline const char* altCtrlFor(const Doc& d){auto f=find(d,"follow_style");float v=0;return(f&&number(f->val,v)&&v>.5f)?"2":"1";}
 struct Result{int from=0;bool migrated=false;bool fresh=false;bool future=false;};
 // Brings a parsed settings file to VERSION. Repeatable: a file that is already at VERSION is not touched. Only adds keys that are
 // missing (a value the file has stays); cc_manual is derived from the 1.3.2 cinema switch (on = Free Look, off = Fixed). `fresh`: the
@@ -64,6 +67,7 @@ inline Result migrate(Doc& d,bool existed){
         for(auto& k:NEW_KEYS)if(!find(d,k.key))set(d,k.key,k.val);
     }
     for(auto& k:NEW_KEYS_3)if(!find(d,k.key))set(d,k.key,k.val);
+    if(!find(d,"alt_ctrl"))set(d,"alt_ctrl",altCtrlFor(d));
     set(d,"cfg_ver",std::to_string(VERSION));
     r.migrated=true;return r;
 }

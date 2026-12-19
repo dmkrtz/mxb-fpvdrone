@@ -118,3 +118,35 @@ D-pad switch: the camera spring turns to the new rider in about 0.9 s (easing ba
 **Fremde Drohnen:** der Pan/Tilt der FPV-Kamera wird wie die Position zwischen zwei Paketen interpoliert (nur beim Zeichnen; keine neuen Daten auf dem Draht, Paketgröße und Rate unverändert, kein Action-Gimbal).
 
 Test: `sh tools/follow_test.sh [Ordner]` (118 Prüfungen). Teil A prüft den Produktionscode gegen den alten, Teil B den Produktionscode des stabilen Ziels, Teil C ist ein **vereinfachtes Modell** (Punktmasse mit dem Federgesetz von chase.h, ohne Terrain, Blase und Bremsregeln; Rampe/Luft/Kurve aus dem Pfad abgeleitet): es zeigt, was die Formation tut, nicht wie es sich im Spiel anfühlt. Szenarien 17–19 (Respawn, Fahrerwechsel, Zielverlust) haben im Modell keine „rider warped"-Logik des echten Followers; geprüft wird nur, dass alles endlich bleibt.
+
+## Alpha 5E: Höhe, manuelles Neupositionieren, Fahrerwechsel, Telemetrie
+
+Auslöser: Rückmeldung eines externen Testers (Follow bewegt sich über Whoops auf und ab, Zoom/Fisheye-Eindruck bei MRP3-Klick, Wunsch nach unabhängigem Verschieben der Kameradrohne). Alle Zahlen unten stammen aus **vereinfachten Modellen** (`tools/*_test.cpp`, gleiche Header wie im Plugin, aber kein Spiel, kein Terrain-Look-ahead, keine Kollisionsblase). Sie belegen Richtung und Größenordnung, nicht das Spielgefühl.
+
+### Vertikale Architektur (Review von `chase.h`)
+`riderGround` (Bodenhöhe unter dem Fahrer) → `hBase` (Grundhöhe, in 5C geschwindigkeitsabhängig: der Grund, warum Consistent die Höhe trotzdem änderte) → `hWant` + `formClimb` → `air` (Sprung-Regel) → `baseY`-Filter → `goal.y`. Neu in `altitude.h`:
+
+| `alt_ctrl` | Name | Referenz | Wann |
+|---|---|---|---|
+| 0 | Stable | τ 1,2 s, max. 1,5 m Abstand, Höhenänderung ≤ 2,5 m/s | Broadcast |
+| 1 | Terrain Follow | τ 0,3 s, max. 0,8 m | Hybrid FPV, Standard bei Consistent |
+| 2 | Dynamic | roher Boden, 5C-Formel | Standard bei Dynamic (bit-nah 5C) |
+
+Stable nimmt in der Luft nie ein tieferes Ziel als `bikeY + 1,5 m`. `vtrack` (0–100 %) skaliert, wie stark der Blick der Höhe des Fahrers folgt (Referenz 1,2 s). Modell: Whoops 0,25 m / 2,4 Hz: Referenz-RMS Stable 0,010 m, Terrain 0,038 m, Dynamic 0,177 m (roh 0,177 m). Rhythmusabschnitt: Höhen-Wippen Broadcast 0,00 m gegenüber 0,32 m (5C-Standard). Kamerawinkelgeschwindigkeit (95 %) 32 °/s bei vtrack 100 → 19,9 °/s bei 60 %, Framing-Maximum 5,5° (vs. 3,9°). Deshalb ist **Broadcast vtrack = 60**.
+
+### Manuelles Neupositionieren (`manual_form.h`, `man_indep` = 1)
+In 5C bewegte der Stick nur das Ziel; die Drohne folgte über dieselbe Aufhol-Feder (Verzug = Tempo / catch-up). Jetzt gibt es einen eigenen Regler (Orbit, Distanz, Höhe) mit Geschwindigkeits- **und** Beschleunigungs-Vorsteuerung (nur mit Beschleunigungs-Vorsteuerung ist der manuelle Anteil exakt; reine Geschwindigkeits-Vorsteuerung überschwingt wegen der Nullstelle bei −catch-up). Standardwerte: Orbit 90 °/s, Orbit-Beschleunigung 270 °/s², Distanz 8 m/s, Höhe 6 m/s, Boost ×2 (L3, optional Umschalten `man_toggle`). Begrenzung: Tangentialtempo ≤ 22 m/s, Querbeschleunigung ≤ 14 m/s² (Boost +½ des Faktors), Verzugs-Ausblendung 2,5 → 7,5 m. Automatisches Verfolgen (catch-up, accel, max speed) bleibt davon unabhängig.
+
+Modell (`manual_reposition.csv`, 60 fps, 2 s voller Stick, Gerade 12 m/s): Latenz bis 0,25 m 0,20–0,22 s für 5C-Standard **und** Tester-Einstellungen (5C-Offset: 0,22 / 0,43 s); 90°-Orbit bei 5/10/15/25 m: 1,27/1,72/2,12/2,73 s (Tester); Überschwingen ≤ 0,07 m bei ≤ 10 m; maximaler Radiusfehler ≤ 0,1 m (5C-Offset: 9,9 m bei 5 m); Beruhigung 0,13–0,65 s. Grenzen: bei 25 m nur 43 °/s (Tangentialgrenze). In Kurven bleibt ein Rückwärtsanteil, weil das automatische Verfolgen weiterarbeitet (kein Fehler des Reglers); Radiusfehler dort 0,3–2,4 m bei Tester-Einstellungen. Verhalten mit anderen Fahrer-Bewegungen: `manual_traces.csv`, Plot `manual_orbit_R10.svg`.
+
+### Shot-Presets (`shots.h`, F8 Follower)
+Broadcast (Consistent, Auto-Kamera 2, Stable, Abstand 1,5, Höhe 4 m, accel 4, max 45 m/s, vtrack 60) und Hybrid FPV (Terrain Follow, Abstand 1,05, Höhe 1,4 m, accel 6, max 60, vtrack 100). Wer einen Preset-Wert ändert, landet bei „Custom“.
+
+### Fahrerwechsel (`switch_plan.h`, `sw_smooth` = 1)
+Vektor-Planer mit Ruck-/Beschleunigungsgrenze, Geschwindigkeitsband nach Distanz (3/6/12/26/40 m/s bei 0/10/30/100/300 m), gedrosseltes Steigen/Sinken. Modell (`switch_compare.csv`): relative Spitzengeschwindigkeit 13–25 m/s statt 40–60 m/s, Spitzenkraft ≈ 9–15 m/s² statt 59,9 (Sättigung), Ruck ≈ 100 statt 3447 m/s³. Preis: längere Dauer (60 m: ≈ 8 s statt 4,3 s; 150 m: ≈ 12,6 s statt 5,9 s). Schalter `sw_smooth` 0 = altes Verhalten.
+
+### Telemetrie-Puffer (`tele_filter.h`)
+Ankunftszeit-basierter Jitterpuffer: Verzögerung = Lücke + 3·Abweichung + 30 ms (0,1–0,6 s), kubische Hermite-Interpolation, begrenzte Extrapolation (≤ 0,25 s Weg), Aufhol-Limit (Fahrertempo + 40 m/s) statt Sprung nach Aussetzern; Warp nur bei > 6 m **und** > 150 m/s (5C: jeder Sprung > 6 m, ein 70-m/s-Fahrer auf 10 Hz wurde als Warp gewertet: Modellfehler 5,6 m → 0,79 m). **Kein Protokoll, keine neuen Daten.** Modell (`tele_compare.csv`): gesunde Ströme ≈ gleichauf mit 5C (lokal 100 Hz rms 0,197 vs. 0,169 m, also etwas schlechter), bessere Sprünge (Spitzen-Stream Sprung 8,05 → 1,98 m, 500-ms-Loch 10,49 → 1,98 m, 25 % Verlust 0,88 → 0,65 m, Wiederholungen acc95 939 → 279), dafür bei Aussetzern höhere Verzögerung (bis 0,36 s) und bei Spitzen/Loch größerer RMS-Fehler (3,0 vs. 2,9 m bzw. 2,0 vs. 1,8 m): geglättet, nicht genauer. Echte Latenzen im Spiel nicht gemessen.
+
+### Offen / nicht belegt
+„Fisheye“ bei MRP3-Klick: Ursache nicht verifiziert (Hypothese: Kamera-Moduswechsel des Spiels bei Spectate-Auswahl); Diagnose über `fovdiag`/`holdExternalCamera`, braucht Spielbelege. Terrain-Abstand (Hügel) ist im Modell nicht abgebildet; die realen Regeln in `chase.h` bleiben aktiv.

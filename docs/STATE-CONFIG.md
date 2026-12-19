@@ -25,3 +25,6 @@ Tests: `sh tools/rig_test.sh` (Bewegungsbezug, Körperkurs, Kamera-Rig, ab alpha
 - `cfg::readFile` unterscheidet Ok / Missing / OpenFailed / ReadFailed / TooLarge (> 1 MiB). Nur `Missing` ist ein neuer Spieler; bei allen anderen Fehlern, bei einer Datei mit höherem `cfg_ver` (neueres Plugin) und bei fehlgeschlagenem Backup wird die Datei **nie** neu geschrieben (`cfgWriteBlocked`, Logzeile), die Standardwerte gelten nur im Speicher.
 - Backups vor der ersten Migration: `.bak_1_3_2` (aus 1.3.x) bzw. `.bak_alpha4` (aus cfg_ver 2); ein vorhandenes Backup wird nie überschrieben.
 - Tests: `sh tools/cfg_test.sh` (Migration aus 1.3.2 und alpha.4, Idempotenz, explizite Wahl bleibt, readFile-Zustände, Zukunftsversion, Backups).
+
+## Alpha 5E: cfg_ver 4
+`cfg_ver` 4 ergänzt `alt_ctrl` (Follow Dynamic → 2, sonst 1 = Terrain Follow; Standard für neue Dateien über `altCtrlFor`). Backup beim Migrieren: `.bak_1_3_2` (von < 2), `.bak_alpha4` (von 2), `.bak_alpha5` (von 3). Neue Schlüssel (alle `keep`): `alt_ctrl`, `vtrack`, `man_indep`, `man_orbit`, `man_orbit_acc`, `man_dist`, `man_up`, `man_boost`, `man_toggle`, `sw_smooth`, `shot_preset`. Höhe max. 3 → 6 m. Tests: `tools/cfg_test.sh` (Migration 1.3.2/Alpha 4/5C → 4).
