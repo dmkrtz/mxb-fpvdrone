@@ -5,6 +5,7 @@
 #include "race_feed.h"
 #include "rig.h"
 #include "follow_form.h"
+#include "follow_fix61c.h"
 #include "stable_target.h"
 #include "manual_form.h"
 #include "altitude.h"
@@ -429,7 +430,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // keeping him and the crash site in frame; after he is back up it blends
         // into the normal follower within 1.5 s.
         bool crashed=rider&&rider->crashed!=0;riderCrashed=crashed;
-        {static bool was;if(crashed&&!was){V d=pos-p;d.y=0;crashDir=d.len()>.5f?d.unit():back*-1.f;crashR=std::max(d.len(),3.5f);
+        {static bool was;if(crashed&&!was){V d=pos-p;d.y=0;crashDir=d.len()>.5f?d.unit():back*-1.f;crashR=fix61c::crashStartRadius(d.len());
             fx::note("chase: rider crashed - crash camera\n");}
          if(!crashed&&was)fx::note("chase: rider up again - back to the follower\n");was=crashed;}
         float g2=gap,radius=gap,formClimb=0;   // (from form::step below)
@@ -453,6 +454,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         // the distance instead of flying behind the fence.
         {V rel=goal-p;rel.y=0;float L=rel.len();
          if(L>3.3f){V n=rel*(1/L);float freeL=L;
+            if(fix61c::wallTestAllowed(speed.y,air))   // (alpha.6.1c: a ramp, a jump face or a landing is not a wall)
             for(float s=1.5f;s<=L+1.f;s+=.5f){V q=p+n*s;if(zbuf::wall(q.x,q.z,p.y+.3f)){freeL=s-1.2f;break;}}
             float want=std::clamp(freeL/L,3.3f/L,1.f);
             cut+=(want-cut)*(1-expf(-(want<cut?10.f:2.f)*dt));blocked=cut<.97f;
@@ -581,7 +583,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
                 const float riseY=swp::riseStep(swS,D,std::min(p.y+2.f+D*.15f,p.y+12.f),pos.y,dt);
                 if(riseY>0)desired.y=std::max(desired.y,riseY);
                 desired.y=swp::vertical(swS,std::clamp(desired.y,-9.f,9.f),pos.y-goal.y,dt);
-                if(D<.5f){switchT=0;swS.active=false;}
+                if(fix61c::switchArrived(D,hypotf(gd.x,gd.z),gd.y,gap,swp::len(act))){switchT=0;swS.active=false;}   // (alpha.6.1c: in place horizontally = over; it lingered 12-25 s after the arrival)
             }else{   // the alpha.5c approach
                 if(D>10.f)desired.y=std::max(desired.y,(std::min(p.y+2.f+D*.15f,p.y+12.f)-pos.y)*2.f);
                 V rel=desired-lead;float lim=std::clamp(D*.9f,2.f,60.f);   // 35 m/s made a far switch take 10 s and more
