@@ -72,7 +72,7 @@ static void tapSpace(){sendSpace(false);spaceUp=GetTickCount64()+100;}
 static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true);spaceUp=0;}}
 static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 static void toggle(bool on){
-    tune::set("pan",0.f,false);resetCams(body.yaw);
+    tune::set("pan",0.f,false);resetCams(body.yaw);inp.resetToggles();   // (a toggled Boost does not survive a switch off / on)
     if(on&&tune::infoSeen<131)infoPending=true;   // shown (8 s) and marked as seen when the HUD really draws it
     // Replay / spectate overlay: the game toggles it with Space. Until the loader's
     // UI hiding catches the overlay, press Space for it (as before).
@@ -172,13 +172,19 @@ static void controls(HDC dc,bool track){
     input::sampleKeys(raw,true);input::samplePad(raw,state.Gamepad);raw.padOk=pad>=0;
     // Control scheme (alpha.5a): Modern (default) or Classic (the 1.3.2 / alpha.4 controls). A change cancels the detectors (setScheme).
     inp.setScheme(tune::g("ctrl_scheme")>.5f?input::Scheme::Classic:input::Scheme::Modern);
-    const bool modern=inp.scheme==input::Scheme::Modern;
+    // alpha.5f: calibration and accessibility (F8 Controller, Quick Menu): one struct for the layer, the sticks of Acro and the zoom / hold behaviour
+    {input::Cal c;c.dzL=tune::g("dz_l")/100.f;c.dzR=tune::g("dz_r")/100.f;c.dzT=int(tune::g("dz_t")+.5f);c.sens=tune::g("in_sens")/100.f;c.quad=tune::g("in_curve")/100.f;
+     c.acDz=tune::g("ac_dz")/100.f;c.holdK=tune::g("hold_k")/100.f;c.toggleBoost=tune::g("man_toggle")>.5f;c.stepZoom=tune::g("step_zoom")>.5f;
+     c.swapSticks=tune::g("swap_sticks")>.5f;c.single=tune::g("ctrl_profile")>.5f;c.menuTap=tune::g("menu_tap")>.5f;input::g_cal=c;
+     acro::dead=input::g_cal.safe().acDz;acro::yawSens=std::clamp(tune::g("yaw_sens")/100.f,.2f,2.5f);}
+    const bool modern=inp.scheme==input::Scheme::Modern||input::g_cal.single;   // (Single Stick runs on the Modern layer, the stored scheme stays)
     // The flight state or the camera control changed owner: what is held must be let go before it counts again (no accidental press carries over)
     {static input::Ctx last;static int lastCc=-1;const input::Ctx now{chase::mode,acro::active};const int ccK=int(ccNow());
      if(modern&&lastCc>=0&&(!(now==last)||ccK!=lastCc))inp.contextChanged(true);   // (Classic keeps the alpha.4 behaviour: nothing is cancelled here)
      last=now;lastCc=ccK;}
     input::Ctx ictx{chase::mode,acro::active};ictx.align=alignAble;   // alignAble: from the previous frame (the tracker state of this frame is not known yet)
     const input::Frame f=inp.frame(raw,dt,ictx);
+    input::g_diag=inp.diag;   // (the controller preview on the OSD, osd.h)
     const bool r3Held=f.r3;   // Classic: R3 + RB / LB = zoom in / out
     if(f.hideHud&&view!=2)hideHud=!hideHud;
     // Select / V: first person <-> third person (camera behind a small drone model).
@@ -208,6 +214,7 @@ static void controls(HDC dc,bool track){
      if(c!=0){if(wasId&&strcmp(wasId,camId)){tune::set(wasId,roundf(tune::g(wasId)),true);}tune::set(camId,tune::g(camId)+c*camSpd*dt,false);was=true;wasId=camId;}
      else if(was){was=false;tune::set(wasId,roundf(tune::g(wasId)),true);fx::note("%s %.0f\n",wasId,tune::g(wasId));}}
     if(H->abi>=4){float z=f.zoom;   // R3 + RB zoom in, R3 + LB out; PageUp in / PageDown out (not with LB + RB = hover)
+        if(f.zoomStep){fovK=std::clamp(f.zoomStep>0?fovK/.8f:fovK*.8f,.1f,1.f);zoomEase=false;}   // alpha.5f: step zoom, 8 steps from 1.0x to 0.17x
         if(z!=0){fovK=std::clamp(fovK*expf(z*.9f*dt),.1f,1.f);zoomEase=false;}
         else if(zoomEase){fovK+=(1.f-fovK)*(1-expf(-7.f*dt));if(fabsf(fovK-1.f)<.003f){fovK=1.f;zoomEase=false;}}   // Reset Shot: the zoom eases back to 1x
         // Prefer the game's own FOV value (shadows, culling and LOD then fit the
@@ -267,6 +274,7 @@ static void controls(HDC dc,bool track){
         in.limFree=tune::g("pan_limit")*rig::DEG;in.limLock=tune::g("lock_limit")*rig::DEG;
         in.ret=retNow(cc);in.delay=tune::g("return_delay");in.retSpeed=tune::g("return_speed")*rig::DEG;in.panSpeed=tune::g("pan_speed")*rig::DEG;
         in.tiltRate=ap?tune::g("tilt_speed")*rig::DEG:1.25f;
+        {const float cs=std::clamp(tune::g("cam_sens")/100.f,.2f,2.5f);in.panSpeed*=cs;in.tiltRate*=cs;}   // alpha.5f: camera sensitivity
         in.fxLim=atanf(.7f/std::max(lens[0],.1f));in.fyLim=atanf(.7f/std::max(lens[5],.1f));   // the framing stays inside the picture
         in.centre=!ap&&!mdActive;
         in.trackVert=ap?tune::g("tl_track_auto")<.5f:(modern?tune::g("tl_track_manual")<.5f:true);   // Target Lock: Full Tracking / Horizontal Only (Classic keeps the alpha.4 behaviour)
@@ -366,13 +374,7 @@ static void controls(HDC dc,bool track){
     {auto n=[](SHORT v){return std::clamp(v/32767.f,-1.f,1.f);};acro::stk[0]=n(f.lx);acro::stk[1]=n(f.ly);acro::stk[2]=n(f.rx);acro::stk[3]=n(f.ry);}   // OSD sticks, every mode
     if(!acro::active){signal=1;crt=0;}   // the video range applies to free acro flight
     if(infoUntil&&f.anyFace)infoUntil=0;   // any button closes the note
-    {   // alpha.5e: L3 boosts the manual repositioning of the Follow formation (hold, or - setting - press to switch on / off)
-        static bool prevBoost,latch;
-        if(chase::mode!=2)latch=false;
-        else if(tune::g("man_toggle")>.5f){if(f.boost&&!prevBoost)latch=!latch;}
-        else latch=false;
-        prevBoost=f.boost;
-        chase::manBoost=tune::g("man_toggle")>.5f?latch:f.boost;}
+    chase::manBoost=f.boost;   // alpha.5e / 5f: L3 boosts the manual repositioning (hold, or press to switch on / off: the layer toggles f.boost, input_core.h)
     const bool apFollow=chase::update(f.lock,f.follow,f.line,f.zero,
         strafe,forward,climb,dt,camera,lens,eye,velocity,body.yaw,camYaw(),lookYaw,lookPitch,bank);
     // Follow / Watch starts, ends or switches: the body keeps its heading and the camera its direction (the assist starts at 0, the

@@ -40,3 +40,31 @@ Tests: `tools/layout_test.sh` (5824 Prüfungen: 9 Auflösungen, 4 Hinweismodi, 1
 
 ## Alpha 5E: L3-Boost
 In Follow bewegt der Stick die Kameradrohne unabhängig vom Verfolgen (Orbit/Distanz/Höhe, `docs/FOLLOWER.md` Alpha 5E). L3 hält Boost ×`man_boost` (Standard 2); mit `man_toggle` wird L3 zum Umschalter (nur im Follow-Modus, Zustand wird beim Verlassen verworfen). Keine neue Belegung für Classic.
+
+## Alpha 5F: Kalibrierung, Barrierefreiheit, Presets, Single Stick
+
+Alle Werte stehen in einem Struct (`input::Cal`, `input_core.h`), das `drone.h` einmal je Bild aus den Einstellungen füllt (`input::g_cal`) und die Schicht sicher begrenzt (`Cal::safe()`: NaN/unendlich/außerhalb des Bereichs → nächster sicherer Wert). **Die Vorgaben sind das Verhalten von 1.3.2** (bitgleich: `tools/input_test.sh`, alle 65 536 Stickwerte und 256 Triggerwerte; `tools/ctl_test.sh` liest zusätzlich die Standardwerte aus `tune.h` und vergleicht sie mit `Cal{}`: eine alte Einstellungsdatei ohne die neuen Schlüssel ändert nichts).
+
+| Einstellung (F8 > Controller) | Schlüssel | Standard | Wirkung |
+|---|---|---|---|
+| Linker / rechter Stick Totzone (Flug) | `dz_l`, `dz_r` | 17 % | je Achse (wie 1.3.2), unabhängig links/rechts |
+| Trigger-Totzone | `dz_t` | 12 von 255 | LT/RT, auch in Acro-Gas |
+| Stick-Empfindlichkeit | `in_sens` | 100 % | multipliziert den Ausgang, auf ±1 begrenzt (über 100 % wird Vollausschlag früher erreicht) |
+| Kurve (weiches Zentrum) | `in_curve` | 65 % | Anteil des quadratischen Teils (0 % = linear) |
+| Kamera-Empfindlichkeit | `cam_sens` | 100 % | Schwenk-/Neigegeschwindigkeit des Gimbals |
+| Acro-Totzone | `ac_dz` | 5 % | `acro::stick`; Acro behält Totzone, Expo und Raten dort (nie doppelt) |
+| Acro-Gier-Empfindlichkeit | `yaw_sens` | 100 % | multipliziert `ycrate`/`yawrate` |
+| Haltedauer | `hold_k` | 100 % | skaliert Select-Halten (0,6 s), R3-Halten (0,5 s), F6-Halten (0,5 s), 40–300 % |
+| Boost umschalten | `man_toggle` | aus | L3/Shift schaltet Boost ein/aus (alle Modi); Fokus-/Pad-Verlust, Schemawechsel, Aus/Ein der Drohne löschen ihn |
+| Schrittzoom | `step_zoom` | aus | ein Schritt je LB/RB-Druck (Faktor 0,8 je Schritt, 1,0× bis 0,1×); PageUp/PageDown bleiben stetig |
+| Sticks tauschen | `swap_sticks` | aus | nicht in Acro (dort bleibt die Belegung) |
+| Select-Tipp öffnet Quick Menu | `menu_tap` | aus | Alpha 6; Select-Halten bleibt (feuert genau einmal) |
+| Controller-Vorschau | `in_diag` | aus | OSD-Panel; automatisch bei geöffneter F8-Seite "Controller" |
+
+**Controller-Presets** (`ctl_presets.h`, Vorschlagswerte als Testeingaben): Precise (Acro-Totzone 12 %, Expo 0,40, Angle-Limit 20°, Gier 55 %, Kamera 60 %), Standard (5 %, 0,35, 55°, 100 %, 100 % = bisheriges Verhalten), Aggressive (5 %, 0,10, 55°, 130 %, 120 %), Custom. Sie wirken auf Acro-Familie und Kamera (`ac_dz`, `expo`, `maxtilt`, `yaw_sens`, `cam_sens`). Die Totzonen der Flugsticks (17 %) und die Flugkurve gehören **nicht** zu einem Preset, damit ein Preset Drift-Einstellungen nie überschreibt. Wer einen dieser Werte von Hand ändert, steht auf Custom, die übrigen bleiben. **Befund:** die 12 % von Precise sind größer als die 5 % von Standard (Acro), die 17 % der Flugsticks aber größer als beide; die Tabelle der Spezifikation ist nur für die Acro-Sticks stimmig. Wirkung (`ctl_curves.csv`): Rollrate bei 25 % Stick 36 / 56 / 61 °/s, bei 50 % 140 / 165 / 190 °/s, Gier bei 50 % 60 / 126 / 182 °/s (Precise / Standard / Aggressive).
+
+**Single Stick Broadcasting** (`ctrl_profile` = 1): läuft auf der Modern-Schicht (das gespeicherte Schema und alle Belegungen bleiben unverändert und kommen beim Ausschalten zurück; beim Umschalten verfällt alles Gehaltene). Der rechte Stick wird ignoriert (Drift stört das Bild nicht); LS bewegt Drohne/Formation, LB/RB Zoom, LT/RT Höhe, D-Pad links/rechts Fahrer, A Follow, Y Watch, B lösen, X Reset Shot, L3 Boost (immer Umschalter), Select öffnet das Quick Menu (Alpha 6). Nichts davon braucht zwei Tasten gleichzeitig; die Akkorde von Modern bleiben zusätzlich. In Acro gilt der normale rechte Stick. Kamerasteuerung, Body Heading usw. über das Quick Menu.
+
+**Vorschau** (`osd.h` `controllerPreview`, `input::Diag`): Rohposition (orange), Wirkung nach Totzone/Kurve/Empfindlichkeit (weiß), Totzonenkreis, Trigger-Balken, gemessene Ruhelage (cyan; EMA, nur wenn ein Stick ≥ 0,75 s ruhig und nahe der Mitte ist, nie ohne Fokus) und ein Vorschlag für die Totzone. **Nur Anzeige**: die Neutralstellung wird nie automatisch verändert oder im Flug gelernt.
+
+Tests: `sh tools/ctl_test.sh` (808 Prüfungen: Totzonengrenzen 0–60 %, Monotonie, Symmetrie, Vollausschlag, Empfindlichkeit 25/250 %, Kurve, Trigger 0–100, niedrige/hohe Drift, Diagonalen, Ruhelagen-Messer, Presets gegen die echten Acro-Kurven, Haltedauer ×0,5/1/2 bei 30/60/144 fps, Boost-Umschalter mit allen Abbrüchen, Schrittzoom Modern/Classic, Sticktausch, Single Stick mit je einer Taste, Select-Tipp-Menü, Tastaturbetrieb ohne Pad, 400 zufällige Kalibrierungen inkl. NaN).

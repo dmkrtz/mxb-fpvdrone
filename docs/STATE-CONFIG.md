@@ -28,3 +28,6 @@ Tests: `sh tools/rig_test.sh` (Bewegungsbezug, Körperkurs, Kamera-Rig, ab alpha
 
 ## Alpha 5E: cfg_ver 4
 `cfg_ver` 4 ergänzt `alt_ctrl` (Follow Dynamic → 2, sonst 1 = Terrain Follow; Standard für neue Dateien über `altCtrlFor`). Backup beim Migrieren: `.bak_1_3_2` (von < 2), `.bak_alpha4` (von 2), `.bak_alpha5` (von 3). Neue Schlüssel (alle `keep`): `alt_ctrl`, `vtrack`, `man_indep`, `man_orbit`, `man_orbit_acc`, `man_dist`, `man_up`, `man_boost`, `man_toggle`, `sw_smooth`, `shot_preset`. Höhe max. 3 → 6 m. Tests: `tools/cfg_test.sh` (Migration 1.3.2/Alpha 4/5C → 4).
+
+## Alpha 5F: neue Schlüssel (cfg_ver bleibt 4)
+`dz_l`, `dz_r`, `dz_t`, `in_sens`, `in_curve`, `cam_sens`, `ac_dz`, `yaw_sens`, `hold_k`, `step_zoom`, `swap_sticks`, `ctrl_profile`, `menu_tap`, `in_diag`, `ctl_preset` (alle `keep`, Standardwerte = 1.3.2-Verhalten). Eine Datei ohne diese Schlüssel (1.3.2, Alpha 4, 5C–5E) lädt mit den Standardwerten und verhält sich wie vorher; keine Migration nötig, kein neues Backup. `man_toggle` (5E) zieht auf die Seite Controller um und gilt für alle Modi.

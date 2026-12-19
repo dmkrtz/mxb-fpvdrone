@@ -36,7 +36,9 @@ static void begin(float heading){
     memset(rate,0,sizeof rate);latch=0;leveling=false;resting=false;onGround=false;thrust=9.81f;active=true;armed=true;disarmT=0;
     fx::note("acro: start (%s)\n",tune::fmodeNames[tune::fmode]);
 }
-static float stick(SHORT v){float x=std::clamp(v/32767.f,-1.f,1.f);float m=std::max(0.f,(fabsf(x)-.05f)/.95f);return copysignf(m,x);}
+static float dead=.05f;     // alpha.5f: the Acro stick dead zone (controller presets / F8 Controller); 1.3.2: 5 %. drone.h sets it once per frame
+static float yawSens=1.f;   // alpha.5f: yaw sensitivity (multiplies the yaw rates; 1 = as before)
+static float stick(SHORT v){float x=std::clamp(v/32767.f,-1.f,1.f);float m=std::max(0.f,(fabsf(x)-dead)/(dead==.05f?.95f:1.f-dead));return copysignf(m,x);}
 // Actual Rates (Betaflight): centre rate for small sticks, max rate at full stick,
 // expo bends the curve so small corrections stay fine.
 static float curve(float x,float centerDeg,float maxDeg){
@@ -45,7 +47,7 @@ static float curve(float x,float centerDeg,float maxDeg){
     return (centerDeg*x+std::max(0.f,maxDeg-centerDeg)*ex)*.0174533f;
 }
 static float rollCurve(float x){return curve(x,tune::g("crate"),tune::g("rate"));}
-static float yawCurve(float x){return curve(x,tune::g("ycrate"),tune::g("yawrate"));}
+static float yawCurve(float x){return yawSens==1.f?curve(x,tune::g("ycrate"),tune::g("yawrate")):curve(x,tune::g("ycrate")*yawSens,tune::g("yawrate")*yawSens);}
 // Throttle mid / expo (Betaflight): flattens the throttle around the mid point.
 static float thrCurve(float t){
     float mid=tune::g("thrmid"),ex=tune::g("threxpo"),d=t-mid,y=d>0?1-mid:mid;

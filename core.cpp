@@ -100,6 +100,7 @@ static void overlay(HDC dc){
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
     try{osd::designPreview(vp);}catch(...){}
+    try{osd::controllerPreview(vp);}catch(...){}
     if(!drone::hideHud&&drone::view!=2&&drone::enabled)try{hud::draw(vp);}catch(...){}
     activeTex(0x84C0);glMatrixMode(GL_TEXTURE);glPopMatrix();
     glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();

@@ -89,7 +89,41 @@ inline float axis(int16_t value){
     float mag=std::max(0.f,(std::fabs(x)-.17f)/.83f);
     return std::copysign(mag*(.35f+.65f*mag),x);
 }
-inline float trigger(uint8_t value){return std::max(0.f,(int(value)-12)/243.f);}
+inline float trigger(uint8_t value){return std::max(0.f,(int(value)-12)/243.f);}   // (the 1.3.2 function; triggerC below takes the dead zone)
+// ---- alpha.5f: calibration and accessibility ("Cal") ----
+// One struct, one place. The DEFAULT values are exactly the 1.3.2 behaviour (bit-equal: tools/input_test.sh runs with them); the F8 page "Controller"
+// and the drone's own Quick Menu change them through tune.h. Dead zones are applied ONCE, here (flight sticks); Acro keeps its own stick function
+// (acro.h, dead zone `acDz`, expo and rates there) and never sees the flight dead zone twice. Nothing here is ever "learned" from the sticks:
+// the rest-position meter (Diag) only shows what it measures.
+struct Cal{
+    float dzL=.17f,dzR=.17f;          // flight stick dead zones (fraction of full deflection), left / right
+    int   dzT=12;                      // trigger dead zone, raw units of 255 (1.3.2: 12)
+    float sens=1.f;                    // flight stick sensitivity (multiplies the curve output, full stick is reached earlier above 1; clamped to +-1)
+    float quad=.65f;                   // share of the quadratic part of the curve (1.3.2: .35 linear + .65 quadratic)
+    float acDz=.05f;                   // Acro stick dead zone (acro.h reads it; presets set it)
+    float holdK=1.f;                   // hold durations (Select 0.6 s, R3 0.5 s, F6 0.5 s) times this
+    bool  toggleBoost=false;           // L3 / Shift switch Boost on and off instead of holding it
+    bool  stepZoom=false;              // LB / RB: one zoom step per press instead of a continuous zoom
+    bool  swapSticks=false;            // left and right stick swapped (not in Acro)
+    bool  single=false;                // Single Stick Broadcasting profile (Modern layer, no right stick, no chords for ordinary operation)
+    bool  menuTap=false;               // Select tap opens the Quick Menu (alpha.6) instead of the next view
+    bool operator==(const Cal& o)const{return dzL==o.dzL&&dzR==o.dzR&&dzT==o.dzT&&sens==o.sens&&quad==o.quad&&acDz==o.acDz&&holdK==o.holdK&&toggleBoost==o.toggleBoost&&stepZoom==o.stepZoom&&swapSticks==o.swapSticks&&single==o.single&&menuTap==o.menuTap;}
+    // Out-of-range or non-finite values (a hand-edited file, a failed import) fall back to the nearest safe value, NaN to the default.
+    static float fin(float v,float lo,float hi,float def){return std::isfinite(v)?std::clamp(v,lo,hi):def;}
+    Cal safe()const{Cal c=*this;c.dzL=fin(dzL,0.f,.6f,.17f);c.dzR=fin(dzR,0.f,.6f,.17f);c.dzT=std::clamp(dzT,0,100);c.sens=fin(sens,.25f,2.5f,1.f);
+        c.quad=fin(quad,0.f,.95f,.65f);c.acDz=fin(acDz,0.f,.5f,.05f);c.holdK=fin(holdK,.4f,3.f,1.f);return c;}
+};
+inline Cal g_cal;   // written by drone.h once per frame from the settings; read by the layer and by trigger()
+// The stick curve of 1.3.2 with an adjustable dead zone, curve and sensitivity. At the defaults every operation is the one of axis() below.
+inline float axisC(int16_t value,float dead,float quad,float sens){
+    const float x=value/32768.f;
+    const float den=dead==.17f?.83f:1.f-dead;
+    const float mag=std::max(0.f,(std::fabs(x)-dead)/den);
+    const float lin=quad==.65f?.35f:1.f-quad;
+    const float y=std::copysign(mag*(lin+quad*mag),x);
+    return sens==1.f?y:std::clamp(y*sens,-1.f,1.f);
+}
+inline float triggerC(uint8_t value,int dead){return std::max(0.f,(int(value)-dead)/(255.f-dead));}
 // Frame time from two QPC readings (seconds): same clamp as 1.3.2 (a stall must not jump the flight; the first call gives 0).
 inline float frameDt(double& last,double now){float dt=last>0?std::clamp(float(now-last),0.f,.05f):0.f;last=now;return dt;}
 
@@ -155,6 +189,7 @@ struct Frame{
     bool selAim=false,lock=false,follow=false,line=false,zero=false,boost=false,hovL=false,hovR=false,anyFace=false;
     // axes (sticks with the 1.3.2 curve plus direction keys)
     float climb=0,turn=0,forward=0,strafe=0,tilt=0;
+    int zoomStep=0;                                  // alpha.5f: step zoom (one step per press; > 0 = out); zoom (continuous) is then keys only
     float zoom=0;                                    // Classic: R3 + LB / RB and PageUp / PageDown; Modern: LB / RB and PageUp / PageDown. > 0 = out (the direction of 1.3.2's z)
     float camTilt=0;                                 // D-pad up / down, Home / End
     float padRX=0,cineKeys=0;                        // right stick X with the curve; K - J
@@ -163,16 +198,46 @@ struct Frame{
     bool modern=false;
 };
 
+// Raw and processed stick positions and the measured rest offset (alpha.5f, for the preview on the OSD). Display only: nothing here changes the
+// neutral position, the dead zone or any binding, and it never learns during flight.
+struct Diag{
+    float raw[6]={};                 // lx ly rx ry (-1..1, physical sticks), lt rt (0..1), before any dead zone
+    float out[4]={};                 // the flight stick output after dead zone, curve and sensitivity: left x / y, right x / y
+    bool  inDead[2]={true,true};     // left / right stick inside its dead zone (flight, or Acro: acDz)
+    float rest[4]={};                // measured rest position lx ly rx ry (EMA while a stick has been still and near the centre for 0.75 s)
+    float calm[2]={};                // seconds the stick has been still near the centre
+    bool  restValid[2]={};
+    float prev[4]={};
+    // the dead zone that would hide the measured drift with 20 % margin (0 when unknown)
+    float suggest(int stick)const{if(!restValid[stick])return 0.f;const float m=std::sqrt(rest[stick*2]*rest[stick*2]+rest[stick*2+1]*rest[stick*2+1]);return std::min(.6f,m*1.2f+.02f);}
+    void update(const Raw& r,const float o[4],bool acro,const Cal& c,float dt){
+        const float v[6]={r.lx/32768.f,r.ly/32768.f,r.rx/32768.f,r.ry/32768.f,r.lt/255.f,r.rt/255.f};
+        for(int i=0;i<6;i++)raw[i]=v[i];for(int i=0;i<4;i++)out[i]=o[i];
+        for(int s=0;s<2;s++){
+            const float x=v[s*2],y=v[s*2+1],m=std::sqrt(x*x+y*y);
+            const float dz=acro?c.acDz:(s?c.dzR:c.dzL);inDead[s]=m<=dz;
+            const bool still=std::fabs(x-prev[s*2])<.004f&&std::fabs(y-prev[s*2+1])<.004f;
+            if(!r.focused||!r.padOk){calm[s]=0;}
+            else if(m<.35f&&still)calm[s]+=dt;else calm[s]=0;
+            if(calm[s]>=.75f){const float k=1-std::exp(-dt/1.5f);if(!restValid[s]){rest[s*2]=x;rest[s*2+1]=y;restValid[s]=true;}else{rest[s*2]+=(x-rest[s*2])*k;rest[s*2+1]+=(y-rest[s*2+1])*k;}}
+            prev[s*2]=x;prev[s*2+1]=y;
+        }
+    }
+};
+
+inline Diag g_diag;   // a copy of Layer::diag for the OSD (drone.h, once per frame)
 class Layer{
 public:
     Bindings B=Bindings::defaults(),BM=Bindings::modern();
+    Cal cal;                                           // the calibration of THIS frame (a copy of g_cal, made safe)
+    Diag diag;                                       // what the sticks do (for the controller preview); read only
     Scheme scheme=Scheme::Classic;                   // the caller sets it (drone.h: from the setting); Classic is the 1.3.2 evaluation the tests compare with
     struct Global{bool toggle=false,esc=false,f6Hold=false;};
     // Always (also with the drone off): F6 edge and Esc. Needs only the F6 / Esc keys and the focus. f6Hold (alpha.5, reserved for the Quick Menu): held 0.5 s.
     Global global(const Raw& r,float dt=0){
         Global g;bool pressed=r.focused&&held(A_TOGGLE,r);
         g.toggle=pressed&&!f6;f6=pressed;
-        if(pressed){f6T+=dt;if(f6T>=.5f&&!f6Fired){g.f6Hold=true;f6Fired=true;}}else{f6T=0;f6Fired=false;}
+        if(pressed){f6T+=dt;if(f6T>=.5f*cal.holdK&&!f6Fired){g.f6Hold=true;f6Fired=true;}}else{f6T=0;f6Fired=false;}
         g.esc=r.focused&&held(A_EXIT_KEY,r);
         return g;
     }
@@ -180,6 +245,7 @@ public:
     // Every detector forgets what it was doing and the buttons that are down right now (and, when the meaning of the right stick changes, the right
     // stick) must come back to neutral before they count again. Nothing is "released" on the way: no event is made up.
     void cancel(bool axes=true,bool shoulders=true){
+        if(shoulders){boostLatch=false;zoomSign=0;}
         eHud=eView=eLand=eSound=eDebug=eRp=eRn=eCk=eCp=Edge{};for(auto& e:eVp)e=Edge{};
         eA=eB=eX=eY=eU=eD=eL=eR=eR3=eLB=eRB=eCan=eRec=eShotK=eAlignK=eShotC=Edge{};r3h=TapHold{};
         sel=TapHold{};sh=ShoulderTap{};if(shoulders)zp=ZoomPad{};
@@ -192,9 +258,24 @@ public:
     void contextChanged(bool axes){cancel(axes,false);}
     // Flying: one call per frame, from the point where 1.3.2 started reading the pad.
     Frame frame(const Raw& in,float dt,const Ctx& c=Ctx{}){
+        cal=g_cal.safe();
+        if(cal.single!=wasSingle){wasSingle=cal.single;cancel(true,true);}   // the profile changed: nothing held counts until it is let go
         Raw r=gate(in);
-        return scheme==Scheme::Modern?modern(r,dt,c):classic(r,dt);
+        const Raw phys=r;
+        if(!c.acro){
+            if(cal.swapSticks){std::swap(r.lx,r.rx);std::swap(r.ly,r.ry);}
+            if(cal.single)r.rx=r.ry=0;                                       // Single Stick: the right stick does nothing (drift cannot disturb the shot)
+        }
+        Frame f=(scheme==Scheme::Modern||cal.single)?modern(r,dt,c):classic(r,dt);
+        // toggle Boost: a press (L3 / Shift) switches it; focus loss, pad loss, scheme / profile change and cancel() switch it off
+        {const bool hb=f.boost;if(cal.toggleBoost||cal.single){if(hb&&!boostHeld)boostLatch=!boostLatch;boostHeld=hb;f.boost=boostLatch;}else{boostLatch=false;boostHeld=hb;}}
+        {float o[4]={f.strafe,f.forward,f.turn,f.tilt};
+         if(r.focused){const float kx=f.kb?float(r.key[K_D])-float(r.key[K_A]):0.f,ky=f.kb?float(r.key[K_W])-float(r.key[K_S]):0.f,kt=f.kb?float(r.key[K_RIGHT])-float(r.key[K_LEFT]):0.f,ku=f.kb?float(r.key[K_UP])-float(r.key[K_DOWN]):0.f;o[0]-=kx;o[1]-=ky;o[2]-=kt;o[3]-=ku;}
+         diag.update(phys,o,c.acro,cal,dt);}
+        return f;
     }
+    // Drop the toggled Boost (the drone was switched off / on).
+    void resetToggles(){boostLatch=false;boostHeld=false;zoomSign=0;}
     // R3 tapped (on release) = next viewpoint, unless R3 was used as a modifier (panned, zoomed, Y): the caller passes
     // whether the cinema pan was used. The caller decides whether it applies (not in acro). Classic only.
     bool r3Tap(bool panUsed){
@@ -203,7 +284,11 @@ public:
         bool tap=!r3&&hR3&&!zoomed;hR3=r3;return tap;
     }
 private:
-    const Bindings& cur()const{return scheme==Scheme::Modern?BM:B;}
+    float axisL(int16_t v)const{return axisC(v,cal.dzL,cal.quad,cal.sens);}
+    float axisR(int16_t v)const{return axisC(v,cal.dzR,cal.quad,cal.sens);}
+    // step zoom: the sign of a continuous zoom input becomes ONE step per press (a changed sign); letting go re-arms it
+    int zoomEdge(float z){const int sg=z>0?1:z<0?-1:0;const int r=(sg!=0&&sg!=zoomSign)?sg:0;zoomSign=sg;return r;}
+    const Bindings& cur()const{return (scheme==Scheme::Modern||cal.single)?BM:B;}
     // focus / controller transitions, neutral gate
     Raw gate(const Raw& in){
         if(!in.focused||!in.padOk){   // the part that is gone: detectors forget; when it is back, whatever is held must be let go first
@@ -233,34 +318,36 @@ private:
     }
     static constexpr int NEUTRAL=7000;   // raw stick units (~0.21): "neutral again" for a reassigned stick
     bool wasFocus=true,wasPad=true,first=true,pendingBlock=false,blockAxes=false,blockShoulders=true;uint16_t blockBtn=0;bool blockKey[K_COUNT]={};
-    float f6T=0;bool f6Fired=false;
+    float f6T=0;bool f6Fired=false;bool wasSingle=false,boostLatch=false,boostHeld=false;int zoomSign=0;
     Frame classic(const Raw& r,float dt){
         Frame f;f.dt=dt;f.kb=r.focused;
         f.btn=r.buttons;f.lx=r.lx;f.ly=r.ly;f.rx=r.rx;f.ry=r.ry;f.lt=r.lt;f.rt=r.rt;
         const bool kb=f.kb;auto K=[&](Key k){return int(r.key[k]);};auto P=[&](uint16_t m){return (r.buttons&m)!=0;};
         const bool r3=f.r3=P(P_R3);f.ctrl=r.key[K_CTRL];
         f.hideHud=eHud.rise(held(A_HIDE_HUD,r));
-        {auto s=sel.step(held(A_SELECT,r),dt);f.selAim=s.aim;f.selHold=s.hold;f.selTap=s.tap;}
+        {auto s=sel.step(held(A_SELECT,r),dt,.6f*cal.holdK);f.selAim=s.aim;f.selHold=s.hold;f.selTap=s.tap;}
         f.viewKey=eView.rise(held(A_VIEW_KEY,r));f.landKey=eLand.rise(held(A_LAND_KEY,r));
         {bool lb=held(A_SHOULDER_L,r),rb=held(A_SHOULDER_R,r);
          auto s=sh.step(lb,rb,r3&&P(P_LB)&&P(P_RB),r3,dt);f.stepPrev=s.prev;f.stepNext=s.next;}
         f.sound=eSound.rise(held(A_SOUND,r));f.debug=eDebug.rise(held(A_DEBUG,r));
         f.exitPad=held(A_EXIT_PAD,r)&&!startHeld;startHeld=held(A_EXIT_PAD,r);
-        f.climb=trigger(r.rt)-trigger(r.lt)+(!kb?0:K(K_E)-K(K_Q));
-        f.turn=axis(r.rx)+(!kb?0:K(K_RIGHT)-K(K_LEFT));
-        f.forward=axis(r.ly)+(!kb?0:K(K_W)-K(K_S));
-        f.strafe=axis(r.lx)+(!kb?0:K(K_D)-K(K_A));
+        f.climb=triggerC(r.rt,cal.dzT)-triggerC(r.lt,cal.dzT)+(!kb?0:K(K_E)-K(K_Q));
+        f.turn=axisR(r.rx)+(!kb?0:K(K_RIGHT)-K(K_LEFT));
+        f.forward=axisL(r.ly)+(!kb?0:K(K_W)-K(K_S));
+        f.strafe=axisL(r.lx)+(!kb?0:K(K_D)-K(K_A));
         f.camTilt=float(P(P_UP))-float(P(P_DOWN))+(!kb?0:K(K_HOME)-K(K_END));
         {bool bothSh=P(P_LB)&&P(P_RB);
-         float z=(r3&&!bothSh)?float(P(P_LB))-float(P(P_RB)):0.f;z+=!kb?0:K(K_PGDN)-K(K_PGUP);f.zoom=z;}
+         float z=(r3&&!bothSh)?float(P(P_LB))-float(P(P_RB)):0.f;
+         if(cal.stepZoom){f.zoomStep=zoomEdge(z);z=0;}
+         z+=!kb?0:K(K_PGDN)-K(K_PGUP);f.zoom=z;}
         f.riderPrev=eRp.rise(held(A_RIDER_PREV,r));f.riderNext=eRn.rise(held(A_RIDER_NEXT,r));
         f.cinemaKey=eCk.rise(held(A_CINEMA_KEY,r));
-        f.padRX=axis(r.rx);f.cineKeys=!kb?0.f:float(K(K_K))-float(K(K_J));
+        f.padRX=axisR(r.rx);f.cineKeys=!kb?0.f:float(K(K_K))-float(K(K_J));
         f.cinemaPad=eCp.rise(held(A_CINEMA_PAD,r));
         for(int i=0;i<5;i++)f.vp[i]=eVp[i].rise(kb&&r.key[K_0+i]);
         f.anyFace=(r.buttons&(P_A|P_B|P_X|P_Y|P_START))!=0;
         f.lock=held(A_LOCK,r);f.follow=held(A_FOLLOW,r);f.line=held(A_LINE,r);f.zero=held(A_ZERO,r);
-        f.tilt=axis(r.ry)+(!kb?0:K(K_UP)-K(K_DOWN));
+        f.tilt=axisR(r.ry)+(!kb?0:K(K_UP)-K(K_DOWN));
         f.boost=held(A_BOOST,r);
         {bool padL=P(P_LB),padR=P(P_RB),hov=padL&&padR;   // LB + RB = hover, with priority over zoom / R3
          f.hovL=(padL&&(!r3||hov))||(kb&&r.key[K_Z]);f.hovR=(padR&&(!r3||hov))||(kb&&r.key[K_X]);}
@@ -310,10 +397,10 @@ private:
             if(rR3){f.resetShot=true;used=true;}                       // alpha.5d: Select + R3 = Reset Shot
             if(rLB){f.align=c.align;used=true;}                         // alpha.5d: Select + LB = align the body (a separate action for players who cannot hold R3)
             if(used)selChord=true;
-            if(!selChord&&selT>=.6f&&!selFired){f.quick=true;selFired=true;}
+            if(!selChord&&selT>=.6f*cal.holdK&&!selFired){f.quick=true;selFired=true;}
             f.selAim=!selChord&&selT>.15f;
         }else{
-            if(selWas&&!selChord&&!selFired)f.selTap=true;
+            if(selWas&&!selChord&&!selFired){if(cal.menuTap||cal.single)f.quick=true;else f.selTap=true;}   // alpha.5f: the single-press alternative for the Quick Menu
             selT=0;
         }
         selWas=s;
@@ -326,30 +413,32 @@ private:
         // centerline / offset reset from the keyboard (C / R); the pad has them on Select
         if(kb&&r.key[K_C])f.line=true;if(kb&&r.key[K_R])f.zero=true;
         f.cinemaKey=eCk.rise(held(A_CINEMA_KEY,r));
-        f.cinemaPad=!s&&rX;
+        f.cinemaPad=!s&&rX&&!cal.single;
+        if(cal.single&&!s&&rX)f.resetShot=true;                       // Single Stick: X = Reset Shot (camera control goes through the Quick Menu)
         // R3 (alpha.5d): a tap recentres the camera (on release), held 0.5 s it aligns the body to the target where that applies (the hold is
         // consumed: no recentre follows); elsewhere the hold recentres after the same 0.5 s. Select cancels a running R3.
         if(s)r3h=TapHold{};
-        {auto q=r3h.step(!s&&P(P_R3),dt,.5f,1e9f);f.recenter=q.tap||(q.hold&&!c.align);if(q.hold&&c.align)f.align=true;}
+        {auto q=r3h.step(!s&&P(P_R3),dt,.5f*cal.holdK,1e9f);f.recenter=q.tap||(q.hold&&!c.align);if(q.hold&&c.align)f.align=true;}
         if(kb&&eAlignK.rise(r.key[K_B])&&c.align)f.align=true;
         if(kb&&eShotK.rise(r.key[K_Y]))f.resetShot=true;else if(!kb){eShotK.rise(false);eAlignK.rise(false);}
         f.riderPrev=eRp.rise((!s&&P(P_LEFT))||(kb&&r.key[K_COMMA]));f.riderNext=eRn.rise((!s&&P(P_RIGHT))||(kb&&r.key[K_PERIOD]));
         if(kb&&eGim.rise(r.key[K_N]))f.gimbal=true;else if(!kb)eGim.rise(false);
         // ---- shoulders: pad = zoom / hover, keyboard Z / X = flight mode - / + (and hover together) ----
         {auto z=zp.step(!s&&P(P_LB),!s&&P(P_RB),manualAcro,dt);
+         if(cal.stepZoom){f.zoomStep=zoomEdge(z.zoom);z.zoom=0;}
          f.zoom=z.zoom+(!kb?0:K(K_PGDN)-K(K_PGUP));
          auto st=sh.step(kb&&r.key[K_Z],kb&&r.key[K_X],false,false,dt);if(st.prev)f.stepPrev=true;if(st.next)f.stepNext=true;
          f.hovL=z.hover||(kb&&r.key[K_Z]);f.hovR=z.hover||(kb&&r.key[K_X]);}
         for(int i=0;i<5;i++)f.vp[i]=eVp[i].rise(kb&&r.key[K_0+i]);
         f.anyFace=(pb&(P_A|P_B|P_X|P_Y|P_START))!=0;
         f.boost=held(A_BOOST,r);
-        f.climb=trigger(r.rt)-trigger(r.lt)+(!kb?0:K(K_E)-K(K_Q));
-        f.turn=axis(r.rx)+(!kb?0:K(K_RIGHT)-K(K_LEFT));
-        f.forward=axis(r.ly)+(!kb?0:K(K_W)-K(K_S));
-        f.strafe=axis(r.lx)+(!kb?0:K(K_D)-K(K_A));
+        f.climb=triggerC(r.rt,cal.dzT)-triggerC(r.lt,cal.dzT)+(!kb?0:K(K_E)-K(K_Q));
+        f.turn=axisR(r.rx)+(!kb?0:K(K_RIGHT)-K(K_LEFT));
+        f.forward=axisL(r.ly)+(!kb?0:K(K_W)-K(K_S));
+        f.strafe=axisL(r.lx)+(!kb?0:K(K_D)-K(K_A));
         f.camTilt=s?0.f:float(P(P_UP))-float(P(P_DOWN))+(!kb?0:K(K_HOME)-K(K_END));
-        f.padRX=axis(r.rx);f.cineKeys=!kb?0.f:float(K(K_K))-float(K(K_J));
-        f.tilt=axis(r.ry)+(!kb?0:K(K_UP)-K(K_DOWN));
+        f.padRX=axisR(r.rx);f.cineKeys=!kb?0.f:float(K(K_K))-float(K(K_J));
+        f.tilt=axisR(r.ry)+(!kb?0:K(K_UP)-K(K_DOWN));
         f.keyYaw=!kb?0:K(K_RIGHT)-K(K_LEFT);f.keyPit=!kb?0:K(K_W)-K(K_S);f.keyRol=!kb?0:K(K_D)-K(K_A);
         f.keyE=kb&&r.key[K_E];f.keyQ=kb&&r.key[K_Q];f.keyShift=kb&&r.key[K_SHIFT];
         f.r3=false;lastBtn=r.buttons;lastR3=false;

@@ -13,6 +13,7 @@
 #include "rtmodel.h"   // global namespace rtmodel (must come before namespace tune)
 #include "cfg.h"        // settings file: parse, migration, backup, atomic write
 #include "shots.h"      // Broadcast / Hybrid FPV
+#include "ctl_presets.h" // Precise / Standard / Aggressive controller response
 #include <algorithm>
 namespace tune {
 struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;const char* fmt;float def[3];bool keep;};   // keep: not part of the presets
@@ -82,6 +83,22 @@ static P ps[]={
  {"man_toggle","Boost: toggle instead of hold","hidden",0,0,1,1,"%.0f",{0,0,0},true},
  {"sw_smooth","Rider switch: smooth physical","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // 1 the drone flies to the new rider with bounded speed / acceleration / jerk (switch_plan.h), 0 the alpha.5c approach
  {"shot_preset","Follow preset","hidden",0,0,2,1,"%.0f",{0,0,0},true},   // 0 Custom, 1 Broadcast, 2 Hybrid FPV (shots.h)
+ // 1.4 alpha.5f: controller calibration, accessibility, presets (input_core.h Cal; all keep, the values below are the 1.3.2 behaviour)
+ {"dz_l","Left stick dead zone (flight)","ctl",17,0,60,1,"%.0f %%",{17,17,17},true},
+ {"dz_r","Right stick dead zone (flight)","ctl",17,0,60,1,"%.0f %%",{17,17,17},true},
+ {"dz_t","Trigger dead zone (of 255)","ctl",12,0,100,1,"%.0f",{12,12,12},true},
+ {"in_sens","Stick sensitivity (flight)","ctl",100,25,250,5,"%.0f %%",{100,100,100},true},
+ {"in_curve","Stick curve: soft centre (flight)","ctl",65,0,95,5,"%.0f %%",{65,65,65},true},
+ {"cam_sens","Camera sensitivity (pan / tilt speed)","ctl",100,20,250,5,"%.0f %%",{100,100,100},true},
+ {"ac_dz","Acro stick dead zone","ctl",5,0,50,1,"%.0f %%",{5,5,5},true},
+ {"yaw_sens","Acro yaw sensitivity","ctl",100,20,250,5,"%.0f %%",{100,100,100},true},
+ {"hold_k","Hold duration (Select / R3 / F6)","ctl",100,40,300,10,"%.0f %%",{100,100,100},true},
+ {"step_zoom","Zoom in steps (one step per press)","hidden",0,0,1,1,"%.0f",{0,0,0},true},
+ {"swap_sticks","Swap left and right stick (not in Acro)","hidden",0,0,1,1,"%.0f",{0,0,0},true},
+ {"ctrl_profile","Control profile","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // 0 Standard (the control scheme), 1 Single Stick Broadcasting (runs on the Modern layer)
+ {"menu_tap","Select tap opens the Quick Menu","hidden",0,0,1,1,"%.0f",{0,0,0},true},
+ {"in_diag","Controller preview on the OSD","hidden",0,0,1,1,"%.0f",{0,0,0},true},
+ {"ctl_preset","Controller response","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // 0 Precise, 1 Standard, 2 Aggressive, 3 Custom
  {"hint_mode","OSD control hints","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // alpha.5d: 0 Minimal, 1 Contextual (default), 2 Extended, 3 Off
  // 1.4 alpha.4: camera control. Limits, return behaviour per context (0 Hold, 1 Spring, 2 Smooth Return), horizon stabilization in percent.
  {"pan_limit","Free Look pan limit","cam",45,15,90,5,"+-%.0f deg",{45,45,45},true},
@@ -120,6 +137,7 @@ static int pilot=5;
 // Drone design (model.h; meant to travel with the drone once there is a relay):
 // colours from one palette, accessories.
 static bool designPage;   // the F8 page "Drone design" is shown: live preview (osd.h)
+static bool ctlPage;      // the F8 page "Controller" is shown: live controller preview (osd.h)
 static int dFrame=0,dAccent=2,dProps=0,dTpu=0,dAnt=2,dCam=1;
 static const char* colNames="[\"Carbon black\",\"White\",\"Red\",\"Orange\",\"Yellow\",\"Green\",\"Blue\",\"Purple\",\"Pink\",\"Gunmetal\"]";
 static const float palette[10][3]={{.045f,.045f,.05f},{.78f,.78f,.8f},{.6f,.05f,.04f},{.85f,.3f,.02f},{.85f,.65f,.03f},{.1f,.55f,.08f},{.04f,.18f,.7f},{.35f,.08f,.6f},{.85f,.15f,.45f},{.2f,.21f,.23f}};
@@ -183,6 +201,10 @@ static void applyShot(int k){   // alpha.5e: Broadcast / Hybrid FPV (shots.h); e
     int n;const shots::KV* t=shots::table(k,n);if(!t)return;
     for(int i=0;i<n;i++)setP(t[i].key,t[i].v);
     setP("shot_preset",float(k));preset=3;fmode=0;pilot=5;}
+static void applyCtl(int k){   // alpha.5f: controller response preset (ctl_presets.h); Custom keeps the values
+    int n;const ctlp::KV* t=ctlp::table(k,n);
+    if(t){bool diff=false;for(int i=0;i<n;i++){for(auto&p:ps)if(!strcmp(p.id,t[i].key)&&fabsf(p.v-t[i].v)>1e-4f)diff=true;setP(t[i].key,t[i].v);}if(diff)pilot=5;}
+    setP("ctl_preset",float(k));}
 // Is this key one the plugin handles itself? (everything else in the file belongs to another version and is kept)
 static bool knownKey(const char* k){
     static const char* fixed[]={"preset","online","info_seen","sound_on","sound_vol","fmode","air_mode","alt_hold","turtle","osd","pilot","thr_in","layout","inv_pitch",
@@ -424,8 +446,7 @@ static std::string json(){
         if(!strcmp(pg[i][0],"follow")){   // alpha.5e: manual repositioning of the formation
             s+=std::string(",{\"type\":\"heading\",\"label\":\"Moving the camera drone by hand (Follow)\"},");
             s+="{\"type\":\"note\",\"text\":\"The left stick moves the formation round the rider (orbit, distance, height) on its own speeds. They do not depend on Catch-up strength or Acceleration, which only shape the automatic tracking. Hold L3 for the boost.\"},";
-            s+=std::string("{\"type\":\"toggle\",\"id\":\"man_indep\",\"label\":\"Independent manual repositioning\",\"value\":")+(g("man_indep")>.5f?"true":"false")+"},";
-            s+=std::string("{\"type\":\"toggle\",\"id\":\"man_toggle\",\"label\":\"Boost: press L3 to switch on / off\",\"value\":")+(g("man_toggle")>.5f?"true":"false")+"}";
+            s+=std::string("{\"type\":\"toggle\",\"id\":\"man_indep\",\"label\":\"Independent manual repositioning\",\"value\":")+(g("man_indep")>.5f?"true":"false")+"}";
             for(auto&p:ps)if(!strcmp(p.page,"man")){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
                 snprintf(b,512,",{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
                     p.id,p.label,p.v,p.mn,p.mx,p.st,t,fabsf(p.v-p.def[1])>1e-4f?"true":"false");s+=b;}
@@ -472,6 +493,31 @@ static std::string json(){
         s+=note("0 % keeps the camera roll as it is, 100 % keeps the horizon level. Only the picture is stabilized, never the flight or the drone.")+",";
         s+=num("hz_stab")+","+num("hz_follow")+","+num("hz_watch")+","+num("hz_action")+","+num("hz_acro");
         s+="]}";}
+    {   // alpha.5f: controller calibration and accessibility (also in the drone's own Quick Menu: no MXB-UI needed)
+        auto tg=[](const char* id,const char* label){return std::string("{\"type\":\"toggle\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"value\":"+(g(id)>.5f?"true":"false")+"}";};
+        auto ch=[](const char* id,const char* label,const char* opts){return std::string("{\"type\":\"choice\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g(id)+.5f))+",\"options\":"+opts+"}";};
+        auto num=[](const char* id){for(auto&p:ps)if(!strcmp(p.id,id)){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
+            snprintf(b,512,"{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
+                p.id,p.label,p.v,p.mn,p.mx,p.st,t,fabsf(p.v-p.def[1])>1e-4f?"true":"false");return std::string(b);}return std::string();};
+        auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"}";};
+        s+=",{\"id\":\"ctl\",\"label\":\"Controller\",\"items\":[";
+        s+=note("Everything here also works without MXB-UI (drone Quick Menu: Controller). Dead zones are applied once. Nothing is measured or changed automatically: the preview shows your sticks, you decide.")+",";
+        s+=ch("ctl_preset","Controller response (Acro family and camera)","[\"Precise\",\"Standard\",\"Aggressive\",\"Custom\"]")+",";
+        s+=note("Precise: Acro dead zone 12 %, expo 0.40, Angle limit 20 deg, yaw 55 %, camera 60 %. Standard: as always (5 %, 0.35, 55 deg, 100 %, 100 %). Aggressive: 5 %, expo 0.10, 55 deg, yaw 130 %, camera 120 %. Change any value afterwards: the preset shows Custom and keeps the rest. The flight stick dead zones below are not part of a preset.")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Sticks and triggers\"},";
+        s+=num("dz_l")+","+num("dz_r")+","+num("dz_t")+","+num("in_sens")+","+num("in_curve")+","+num("cam_sens")+","+num("ac_dz")+","+num("yaw_sens")+",";
+        s+=note("Dead zone: how far a stick may move before it counts (set it above your stick's drift). Sensitivity above 100 % reaches full output earlier (limited reach). Curve: how soft the centre is (65 % = as always). Acro keeps its own dead zone and expo (Acro page).")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Buttons\"},";
+        s+=num("hold_k")+","+tg("man_toggle","Boost: press L3 / Shift to switch it on and off")+","+tg("step_zoom","Zoom in steps (one step per LB / RB press)")+","+tg("swap_sticks","Swap left and right stick (not in Acro)")+","+tg("menu_tap","Select tap opens the Quick Menu (instead of the next view)")+",";
+        s+=note("Hold duration scales Select hold (0.6 s), R3 hold (0.5 s) and F6 hold (0.5 s). Every action of Modern also has a single-press way: the Quick Menu (Select hold or Select tap with the option above).")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Single Stick Broadcasting\"},";
+        s+=ch("ctrl_profile","Control profile","[\"Standard (the control scheme above)\",\"Single Stick Broadcasting\"]")+",";
+        s+=note("Single Stick: left stick moves the drone / formation, LB / RB zoom, LT / RT height, D-pad left / right rider, A Follow, Y Watch, B release, X Reset Shot, L3 boost (toggle), Select opens the Quick Menu. No right stick (it is ignored) and no two buttons at once. Camera control, Body heading and everything else through the Quick Menu. It runs on the Modern layer, your stored control scheme and bindings are not changed; Acro uses the normal sticks.")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Controller preview\"},";
+        s+=tg("in_diag","Show the controller preview on the OSD")+",";
+        s+=note("Shows where each stick really is (raw), where it counts after dead zone, curve and sensitivity, the triggers, and the rest position it measured while you let go for a moment. A suggested dead zone appears when it sees drift. It only shows; it never changes your neutral position or settings.");
+        s+="]}";
+    }
     {char b[1024];snprintf(b,1024,",{\"id\":\"sound\",\"label\":\"Sound\",\"items\":["
         "{\"type\":\"toggle\",\"id\":\"sound_on\",\"label\":\"Drone sound\",\"value\":%s},"
         "{\"type\":\"number\",\"id\":\"sound_vol\",\"label\":\"Volume\",\"value\":%g,\"min\":0,\"max\":100,\"step\":5,\"text\":\"%.0f %%\",\"slider\":true},"
@@ -514,8 +560,11 @@ static void tick(){
             if(!strcmp(id,"thr_in")){thrIn=std::clamp(int(num(e,"\"value\":")),0,2);changed=true;}
             if(!strcmp(id,"shot_preset")){const int k=std::clamp(int(num(e,"\"value\":")+.5f),0,shots::COUNT-1);if(k>0)applyShot(k);else setP("shot_preset",0);changed=true;}
             else if(shots::inShot(id))setP("shot_preset",0);   // a hand change leaves the coordinated preset (the other values stay)
-            for(auto&p:ps)if(!strcmp(p.id,id)&&strcmp(id,"shot_preset")){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh")&&strcmp(id,"atilt")&&strcmp(id,"tdh"))pilot=5;changed=true;}
+            for(auto&p:ps)if(!strcmp(p.id,id)&&strcmp(id,"shot_preset")&&strcmp(id,"ctl_preset")){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh")&&strcmp(id,"atilt")&&strcmp(id,"tdh"))pilot=5;changed=true;}
             if(!strcmp(id,"cc_manual"))setP("cinema",g("cc_manual")>.5f?1.f:0.f);
+            if(!strcmp(id,"ctl_preset")){const int k=std::clamp(int(num(e,"\"value\":")+.5f),0,ctlp::COUNT-1);if(k<ctlp::CUSTOM)applyCtl(k);else setP("ctl_preset",3);changed=true;}
+            else if(ctlp::inPreset(id))setP("ctl_preset",3);   // a hand change of a preset value = Custom
+            if(!strcmp(id,"step_zoom")||!strcmp(id,"swap_sticks")||!strcmp(id,"menu_tap")||!strcmp(id,"in_diag")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"man_indep")||!strcmp(id,"man_toggle")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"action_gimbal")){setP("action_gimbal",strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"cinema")){setP("cc_manual",strstr(e,"\"value\":true")?1.f:0.f);setP("cinema",g("cc_manual"));changed=true;}}
@@ -533,8 +582,8 @@ static void tick(){
         else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
         else if(strstr(e,"\"type\":\"open\"")){ui->Publish(handle,json().c_str());}
         if(strstr(e,"\"type\":\"open\"")||strstr(e,"\"type\":\"page\"")||strstr(e,"\"type\":\"preview\""))
-            designPage=strstr(e,"\"page\":\"design\"")&&!strstr(e,"\"on\":false");
-        if(strstr(e,"\"type\":\"close\""))designPage=false;
+            {designPage=strstr(e,"\"page\":\"design\"")&&!strstr(e,"\"on\":false");ctlPage=strstr(e,"\"page\":\"ctl\"")&&!strstr(e,"\"on\":false");}
+        if(strstr(e,"\"type\":\"close\""))designPage=ctlPage=false;
     }
     // a hand-made set-up (pilot level Custom) becomes the CUSTOM entry of LB / RB
     if(changed&&pilot==5&&fmode>0){snapCustom();customOn=true;}else if(changed&&pilot<5)customOn=false;
