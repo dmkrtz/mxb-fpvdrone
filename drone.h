@@ -1,5 +1,6 @@
 #pragma once
 #include "qmenu.h"
+#include "resume.h"
 #include "input.h"
 #include "spatial.h"
 #include "ground.h"
@@ -77,6 +78,8 @@ static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 // alpha.6: Quick Menu state (the menu itself is below, before controls())
 static qm::Menu menu;static std::vector<qm::Page> menuView;   // menuView: the pages as of the last menu frame (what osd.h draws)
 static bool menuHold,menuByPad,menuHintPad;                      // menuHold: Acro manual - Emergency Hover is held while the menu is open and until the throttle is back to neutral
+static resume::Keeper resumeK;   // alpha.6.1c: a drone that a session change switched off comes back by itself (resume.h)
+static std::string eventKey(){if(H&&H->abi>=7&&H->event){char b[300];snprintf(b,sizeof b,"%s|%s|%s",H->event->trackId,H->event->track,H->event->server);return b;}return "";}
 static std::string menuMsg;static float menuMsgT;    // a short message at the foot of the menu (a handoff that did not happen, ...)
 static int menuPick=-1,menuPref=-1,menuHand;static float menuHandT;   // a rider chosen in the menu; a pending MXB-UI hand-off (1 asked, 2 ok)
 static struct{int buttons=0,delay=0;bool target=false;}menuBtn;   // chase buttons to issue (bit0 lock = Follow / release, bit1 follow = Watch / switch), after the settings took effect
@@ -174,6 +177,9 @@ static qm::Env menuEnv(){
     e.v["osd"]=tune::osdOn;e.v["sound_on"]=tune::soundOn;e.v["sound_vol"]=std::round(tune::soundVol*100);e.v["fmode"]=float(tune::fmode);e.v["layout"]=float(tune::layout);e.v["thr_in"]=float(tune::thrIn);
     e.v["inv_pitch"]=tune::invPitch;e.v["air_mode"]=tune::airMode;e.v["alt_hold"]=tune::altHold;e.v["turtle"]=tune::turtle;e.v["hud_visible"]=!hideHud;
     {static const int vk[]={0,0x2D,0x2E,0x09,0x79,0x7A,0x7B};int k=int(tune::g("key_menu")+.5f),ix=0;for(int i=0;i<7;i++)if(vk[i]==k)ix=i;e.v["menu_key"]=float(ix);}
+    e.v["online"]=tune::onlineOn;e.v["preset"]=float(tune::preset);e.v["pilot"]=float(tune::pilot);
+    for(auto& o:tune::dopts)e.v[o.id]=float(*o.v);
+    e.onlineStatus=tune::onlineMsg;e.modelActive=rtmodel::active;if(rtmodel::active)e.modelName=rtmodel::cur.name;
     e.chase=chase::mode;e.acro=acro::active;e.haveCustom=tune::haveCustom;e.customOn=tune::customOn;
     e.modern=inp.scheme==input::Scheme::Modern||input::g_cal.single;
     e.viewName=wide2utf8(viewLabel(view));
@@ -221,6 +227,7 @@ static void menuExec(const std::vector<qm::Cmd>& cmds){
             if(!tune::menuSet(c.id.c_str(),c.v))fx::note("quick menu: unknown setting %s\n",c.id.c_str());
             continue;}
         const std::string& id=c.id;
+        if(tune::menuPress(id.c_str())){menuMsg=tune::ioMsg;menuMsgT=0;continue;}   // (Settings: share codes, Studio drone, reset to preset)
         if(id.rfind("op:",0)==0){menuModePlan(qm::Op(atoi(id.c_str()+3)));}
         else if(id.rfind("pick:",0)==0){menuPick=atoi(id.c_str()+5);menuPref=menuPick;}
         else if(id=="reset_shot")mShot=true;
@@ -272,9 +279,9 @@ static void controls(HDC dc,bool track){
     const auto gl0=inp.globalActive(raw,dt,enabled&&init&&!menu.open);
     static bool escBlock;if(menu.open&&gl0.esc)escBlock=true;else if(!gl0.esc)escBlock=false;   // Esc that closed the menu must not also switch the drone off
     input::Layer::Global gl=gl0;gl.esc=gl0.esc&&!escBlock&&!menu.open;
-    if(gl.toggle&&track&&!menu.open)toggle(!enabled);
+    if(gl.toggle&&track&&!menu.open){toggle(!enabled);resumeK.disarm();}   // (the player's own switch: no automatic return after it)
     if(!enabled)return;
-    if(!track||gl.esc){toggle(false);return;}
+    if(!track||gl.esc){toggle(false);if(gl.esc)resumeK.disarm();return;}
     if(!input){
         input=LoadLibraryExW(L"xinput1_4.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
         if(input)readPad=(Read)GetProcAddress(input,"XInputGetState");
@@ -343,7 +350,7 @@ static void controls(HDC dc,bool track){
     if(f.sound)tune::toggleSound();
     // Ctrl+D: debug values in the HUD and the follow log.
     if(f.debug)chase::debug=!chase::debug;
-    if(f.exitPad){toggle(false);return;}   // Options/Menu = F6
+    if(f.exitPad){toggle(false);resumeK.disarm();return;}   // Options/Menu = F6
     float climb=f.climb,turn=f.turn,forward=f.forward,strafe=f.strafe;
     // D-pad up/down (PageUp/PageDown): field of view, narrower <-> wider (needs loader ABI 4).
     // Acro family: D-pad up / down (Home / End) tilts the FPV camera instead (uptilt,
@@ -701,7 +708,7 @@ static void frame(HDC dc){
     H->frame3d->hideUi=enabled&&*H->stage!=2;
     {static int was=-1;int now=H->frame3d->hideUi*10+*H->stage;if(now!=was){was=now;fx::note("ui hide=%d stage=%d\n",H->frame3d->hideUi,*H->stage);}}
     {static int lastStage=-1;int st=*H->stage;
-     if(enabled&&lastStage>=0&&st!=lastStage){fx::note("drone off: session changed (%d -> %d)\n",lastStage,st);toggle(false);}
+     if(enabled&&lastStage>=0&&st!=lastStage){fx::note("drone off: session changed (%d -> %d), it comes back when this event has a rider on the track again\n",lastStage,st);toggle(false);resumeK.arm(eventKey());}
      lastStage=st;
      // replay from the main menu closed (back to the menu): no riders for 1.5 s
      static ULONGLONG gone;if(enabled&&st==0&&chase::frame.count==0){if(!gone)gone=GetTickCount64();else if(GetTickCount64()-gone>1500){fx::note("drone off: replay closed\n");toggle(false);gone=0;}}else gone=0;}
@@ -720,6 +727,8 @@ static void frame(HDC dc){
     bool world=now-scene<1000;
     {static int lastState=-1;int st=(chase::frame.count>0)*2+world;
      if(st!=lastState){lastState=st;fx::note("scene state: race feed=%d riders, 3d scene=%d\n",chase::frame.count,int(world));}}
+    {static ULONGLONG rt;const ULONGLONG t=GetTickCount64();const double dt=rt?std::min(1.0,double(t-rt)/1000.0):0;rt=t;
+     if(resumeK.update(enabled,*H->stage,chase::frame.count>0||world,eventKey(),dt)){fx::note("drone: the session is back - the drone starts again\n");toggle(true);}}
     controls(dc,chase::frame.count>0||world);
     if(!enabled)return;
     if(!H->camera->installed){toggle(false);return;}
