@@ -10,7 +10,7 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 2. Unpack it into `MX Bikes\plugins` (with the game closed). You get `plugins\mxb_fpvdrone.dlo` and the folder `plugins\mxb_fpvdrone` (core, controller icons).
 3. Start the game, get on the track and press **F6** (or Options on the pad).
 
-Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin runs with its defaults. Updates arrive through MXB-UI's plugin updater. The drone only changes your own camera: it works in single player and online, but other riders do not see your drone (yet; see [docs/ROADMAP.md](docs/ROADMAP.md)). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
+Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin has its own **Quick Menu** (hold **F6** for 0.5 s while the drone flies, hold **Select** on the pad in Modern, **R3 + Select** in Classic): operating modes (Watch, Follow, Broadcast, Free Flight, Target Lock, Acro, Angle, Horizon), rider selection, camera, OSD and every setting. MXB-UI is never required for it (details in `docs/INPUT.md`, "Alpha 6"). Updates arrive through MXB-UI's plugin updater. The drone only changes your own camera: it works in single player and online, but other riders do not see your drone (yet; see [docs/ROADMAP.md](docs/ROADMAP.md)). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
 
 ## Controls
 
@@ -21,6 +21,7 @@ Two control schemes (F8 > Free flight > Control scheme; independent of the Game 
 | Pad | Keyboard | Action |
 |---|---|---|
 | Start / F6 | F6 | Exit / drone on-off (Esc also exits) |
+| Select (hold) | F6 (hold) | Quick Menu (alpha.6; F6 tap now switches off on release, a hold opens the menu) |
 | LS / RS | W A S D / arrows | Move / look (Fixed: RS X turns, Free Look: RS X pans the camera, Target Lock: RS = framing) |
 | LT / RT | Q / E | Down / up |
 | LB / RB | PgDn / PgUp | Zoom out / in (manual Acro: after 120 ms; the second shoulder at once = emergency **Hover**, letting go of the pair does nothing) |
