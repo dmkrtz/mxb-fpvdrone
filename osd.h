@@ -29,7 +29,7 @@ static void build(){
         auto ob=SelectObject(dc,bmp),of=SelectObject(dc,font);memset(bits,0,size_t(AW)*AH*4);
         SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(255,255,255));
         for(int i=0;i<97;i++){wchar_t c=i==96?L'°':wchar_t(32+i);int x=(i%COLS)*CW,y=(i/COLS)*CH;
-            SIZE s{};GetTextExtentPoint32W(dc,&c,1,&s);adv[i]=float(s.cx);TextOutW(dc,x+8,y+4,&c,1);}
+            SIZE s{};GetTextExtentPoint32W(dc,&c,1,&s);adv[i]=float(s.cx);RECT rc={x,y,x+CW,y+CH};ExtTextOutW(dc,x+8,y+4,ETO_CLIPPED,&rc,&c,1,nullptr);}   // alpha.6.1: clipped to its own cell - the bold italic Segoe UI glyphs (descenders, overhang) reached into the neighbouring cells = stray dashes next to other letters
         GdiFlush();
         auto p=(BYTE*)bits;for(size_t i=0;i<size_t(AW)*AH;i++){BYTE* q=p+i*4;BYTE a=std::max(q[0],std::max(q[1],q[2]));q[0]=q[1]=q[2]=255;q[3]=a;}
         auto A=[&](int x,int y){return p[(size_t(y)*AW+x)*4+3];};
@@ -109,6 +109,8 @@ static float text(const wchar_t* s,float x,float y,float px,float r,float g,floa
         glBegin(GL_QUADS);
         for(const wchar_t* p=s;*p;p++){int i=slot(*p);float u0=float((i%COLS)*CW)/AW,v0=float((i/COLS)*CH)/AH,u1=u0+float(CW)/AW,v1=v0+float(CH)/AH;
             float x0=cx-8*k,y0=y+o-4*k,x1=x0+CW*k,y1=y0+CH*k;
+            // alpha.6.1: inset by one texel (UV and quad together): the linear filter at the cell edge read the neighbouring glyph cell - the stray dashes above / below the menu rows
+            const float iu=1.f/AW,iv=1.f/AH;u0+=iu;u1-=iu;v0+=iv;v1-=iv;x0+=k;x1-=k;y0+=k;y1-=k;
             glTexCoord2f(u0,v0);glVertex2f(x0,y0);glTexCoord2f(u1,v0);glVertex2f(x1,y0);
             glTexCoord2f(u1,v1);glVertex2f(x1,y1);glTexCoord2f(u0,v1);glVertex2f(x0,y1);
             cx+=adv[i]*k+track;}
@@ -238,7 +240,10 @@ static void draw(const GLint* vp){
     std::vector<oslay::Item> items;for(auto& h:hl)items.push_back({keyW(h.key,1.f)+8*u+width(h.label.c_str(),ls),oslay::prioOfKey(h.key)});
     const float rowAvail=(W-14*u)-14*u-60*u,rowGap=22*u,chipW=width(L"Menu > Controls",ls)+20*u;
     oslay::Plan hp;if(hm!=oslay::HINT_OFF)hp=oslay::planRow(items,rowAvail,rowGap,64*u,.85f,oslay::maxGroups(hm),chipW);
-    oslay::Env env;env.W=W;env.H=Hh;env.acro=AC;env.hintMode=hm;
+    // alpha.6.1: Full and Full + list show the hints in two rows, as many as fit by priority; the rest is one route: Menu > Controls
+    const bool two=(hm==oslay::HINT_CONTEXTUAL||hm==oslay::HINT_EXTENDED)&&!items.empty();
+    oslay::Plan2 p2;if(two){p2=oslay::planTwoRows(items,rowAvail,rowGap,chipW,.85f);if(p2.show.empty())p2.rows.clear();hp.show=p2.show;hp.hidden=hm==oslay::HINT_EXTENDED?int(items.size())-int(p2.show.size()):p2.hidden;}
+    oslay::Env env;env.W=W;env.H=Hh;env.acro=AC;env.hintMode=hm;env.hintRows=two&&!p2.rows.empty()?2:1;
     env.tagW=wt(cn[ccIdx],20*u,3*u);env.tagShortW=wt(cn[ccIdx]+8,20*u,3*u);env.subW=wt(L"/  DRONE MODE",22*u,5*u);
     const bool riderOn=!AC&&!hud::whoText.empty()&&tune::g("osd_rider")>.5f;
     env.riderW=riderOn?width(hud::whoText.c_str(),20*u):0.f;
@@ -316,7 +321,7 @@ static void draw(const GLint* vp){
      if(acroSt&&*acroSt){track=2*u;float w=width(acroSt,26*u);text(acroSt,cx-w/2,drone::thirdPerson?cy-190*u:cy+128*u,26*u,acroRed?1:OR,acroRed?.3f:OG,acroRed?.25f:OB);track=0;}
      if(tipT)text(tipT,cx-width(tipT,24*u)/2,cy+170*u,24*u,1,1,1,tipA);}
     // ---- bottom panel: values, centre sticks and the control help in one piece ----
-    float L0=14*u,R0=W-14*u,P0=Hh-164*u,Dy=Hh-70*u,P1=Hh-12*u,NT=P0-26*u;
+    float L0=14*u,R0=W-14*u,P0=F.panel.y0,Dy=F.hints.y0,P1=F.panel.y1,NT=P0-26*u;   // (alpha.6.1: from the frame - two hint rows make the panel taller)
     {const float NA=132*u,NB=137*u,cr=16*u;   // notch top / bottom half widths, corner radius
      col(.06f,.08f,.1f,panelA);roundRect(L0,P0,R0,P1,cr,true);
      quad(cx-NA,NT,cx+NA,NT,cx+NB,P0,cx-NB,P0);   // the raised centre: same fill, no overlap
@@ -438,7 +443,7 @@ static void draw(const GLint* vp){
      COLORREF c=hud::whoCol;float r=c?GetRValue(c)/255.f:1,g=c?GetGValue(c)/255.f:1,b=c?GetBValue(c)/255.f:1;
      textV(t.c_str(),rr.x0+12*u,(rr.y0+rr.y1)/2,20*u,r,g,b,.95f,false);}
     // ---- control help: the lower row of the panel (alpha.5d: chosen by priority, never wider than the row; Extended: the rest in a column) ----
-    {const float ty=(Dy+P1)/2,k=hp.k,gap=hp.gap;
+    {float ty=(Dy+P1)/2;const float k=two?p2.k:hp.k,gap=hp.gap;
      auto drawItem=[&](const oslay::Item&,const hud::Hint& h,float x,float k,float maxW)->float{   // returns the width drawn
         const float kw=keyW(h.key,k);GLuint g[2];int n=glyphsFor(h.key,g);
         if(n){float s2=gs*k;glEnable(GL_TEXTURE_2D);glColor4f(1,1,1,1);
@@ -455,7 +460,16 @@ static void draw(const GLint* vp){
         if(room>0){size_t keep=oslay::elideCount(lab,room,wf,cut);if(cut)lab=lab.substr(0,keep)+L"...";}
         float lw=textV(lab.c_str(),x+kw+8*u*k,ty,ls*k,cr,cg,cb,.92f);
         return kw+8*u*k+lw;};
-     if(!hp.show.empty()){
+     if(two&&!p2.rows.empty()){   // two rows, each centred; the route to the rest closes the second row
+        const float rowH=(P1-Dy)/2;int ri=0;
+        for(auto& row:p2.rows){ty=Dy+rowH*(ri+.5f);float sum=0;int cnt=int(row.size());
+            for(int q:row)sum+=(q<int(items.size())?items[q].w:chipW)*k;
+            const float g=cnt>1?std::clamp((rowAvail-sum)/float(cnt-1),rowGap,64*u):0.f;const float tot=sum+g*std::max(0,cnt-1);float x=cx-tot/2;
+            for(int q:row){
+                if(q<int(items.size())){x+=drawItem(items[q],hl[q],x,k,items[q].w*k)+g;}
+                else if(hm!=oslay::HINT_EXTENDED){col(1,1,1,.55f);roundRect(x,ty-13*u,x+chipW*k-8*u,ty+13*u,13*u,false,1.4f*u);textC(L"Menu > Controls",x+(chipW*k-8*u)/2,ty,15*u*k,1,1,1,.8f,false);x+=chipW*k+g;}}
+            ri++;}}
+     else if(!hp.show.empty()){
         float x=cx-hp.total/2;
         for(int idx:hp.show){const auto& h=hl[idx];x+=drawItem(items[idx],h,x,k,items[idx].w*k)+gap;}
         if(hp.hidden>0){   // alpha.6.1: no "+N": the explicit way to the rest (Quick Menu > Controls)

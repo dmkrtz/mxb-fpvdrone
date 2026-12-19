@@ -78,6 +78,19 @@ static void check(const Res& r,float tx,bool acro,int mode,const std::vector<Hin
         e2.extraRows=int(rw.rows.size())+(rw.hidden?1:0);e2.extraW=widest;
         for(auto& row:rw.rows){float w=0;for(size_t k=0;k<row.size();k++)w+=std::min(rest[row[k]].w,availX)+(k?18*u:0);CHECK(w<=availX+.5f);}
     }
+    // alpha.6.1: Full / Full + list = two rows
+    if(mode==HINT_CONTEXTUAL||mode==HINT_EXTENDED){
+        const float moreW=widthOf(L"Menu > Controls",ls,tx)+20*u;
+        Plan2 p2=planTwoRows(items,avail,minGap,moreW,minK);
+        CHECK(!p2.show.empty()&&p2.rows.size()>=1&&p2.rows.size()<=2);
+        CHECK(p2.k>=minK-1e-4f&&p2.k<=1.f+1e-4f);
+        int cnt=0;for(auto& row:p2.rows){float sum=0;for(int q:row){sum+=q<int(items.size())?items[q].w:moreW;if(q<int(items.size()))cnt++;}
+            CHECK(sum*p2.k+minGap*std::max(0,int(row.size())-1)<=avail+.5f);}   // no row is wider than the room: nothing is cut off
+        CHECK(cnt==int(p2.show.size()));CHECK(p2.hidden==int(items.size())-cnt);CHECK(p2.route==(p2.hidden>0));
+        CHECK(ls*p2.k>=10.5f);
+        {int worst=-1;for(int i:p2.show)worst=std::max(worst,items[i].prio);bool order=true;for(int i=0;i<int(items.size());i++)if(std::find(p2.show.begin(),p2.show.end(),i)==p2.show.end()&&items[i].prio<worst)order=false;CHECK(order);}   // the essentials (priority) are never the ones left out
+        e2.hintRows=2;
+    }
     Frame f=frame(e2);
     auto cl=clashes(f,e2);
     for(auto& c:cl)printf("  clash %s x %s  (%s, %s, tx %.2f, mode %d)\n",c.a,c.b,r.name,what,tx,mode);
