@@ -70,11 +70,13 @@ int main(int argc,char** argv){
      int links=0,missing=0,dup=0;for(auto& p:P){std::set<std::string> seen;for(auto& i:p.items){if(i.k==PAGE){links++;if(!findPage(P,i.page))missing++;}if(i.k!=INFO&&!seen.insert(i.id).second)dup++;}}
      CHECK(missing==0&&dup==0);const int dmax=depth(P,"main");CHECK(dmax<=4);
      auto* mp=findPage(P,"main");
-     for(const char* l:{"Operating mode","Camera control","Camera view","Rider","Follow preset","Reset Shot","Next viewpoint","OSD","More","Advanced settings"})CHECK(hasLabel(mp,l));
-     CHECK(has(findPage(P,"osd"),"osd")&&has(findPage(P,"osd"),"hint_mode")&&has(findPage(P,"osd"),"hud_visible"));
+     for(const char* l:{"Operating mode","Camera control","Camera view","Rider","Follow preset","Reset Shot","Next viewpoint","HUD","Controls","More","Advanced settings"})CHECK(hasLabel(mp,l));
+     CHECK(has(findPage(P,"osd"),"osd")&&has(findPage(P,"osd"),"hint_mode")&&has(findPage(P,"osd"),"hud_visible")&&has(findPage(P,"osd"),"osd_telem")&&has(findPage(P,"osd"),"osd_rider"));   // alpha.6.1: one master switch, telemetry / rider information / hints separate
+     {int d=0,n=0;for(auto& pg2:P)for(auto& it:pg2.items)if(it.k!=INFO){n++;if(it.desc.empty())d++;}CHECK(has(mp,"page:controls"));CHECK(n>40);printf("  %d rows without a description (of %d)\n",d,n);}
+     for(auto& pg2:P)for(auto& it:pg2.items)if(it.k==TOGGLE||it.k==CHOICE)CHECK(!it.desc.empty());
      CHECK(hasLabel(findPage(P,"camera"),"Recenter camera")&&hasLabel(findPage(P,"camera"),"Reset zoom")&&hasLabel(findPage(P,"camera"),"Action camera gimbal"));
      CHECK(hasLabel(findPage(P,"follow"),"Reset follow position")&&hasLabel(findPage(P,"follow"),"Centerline")&&has(findPage(P,"follow"),"follow_style")&&has(findPage(P,"follow"),"alt_ctrl"));
-     auto* mo=findPage(P,"more");CHECK(has(mo,"fmode")&&has(mo,"ctrl_scheme")&&has(mo,"ctrl_profile")&&has(mo,"sound_on")&&has(mo,"land")&&has(mo,"page:controls"));
+     auto* mo=findPage(P,"more");CHECK(has(mo,"fmode")&&has(mo,"ctrl_scheme")&&has(mo,"ctrl_profile")&&has(mo,"sound_on")&&has(mo,"land"));
      printf("  %d pages, %d page links, deepest path %d levels, no duplicate ids, every link resolves\n",int(P.size()),links,dmax);}
     // ---- 2. relevance ----
     {Env e=base();e.acro=true;e.chase=0;e.v["fmode"]=1;auto P=pages(e);auto* mp=findPage(P,"main");
@@ -83,13 +85,13 @@ int main(int argc,char** argv){
      e.acro=false;e.chase=2;e.v["fmode"]=0;P=pages(e);mp=findPage(P,"main");CHECK(has(mp,"page:camera")&&has(mp,"page:follow")&&has(mp,"cc_auto")&&!has(mp,"cc_manual"));
      e.chase=0;P=pages(e);mp=findPage(P,"main");CHECK(has(mp,"cc_manual")&&!has(mp,"cc_auto"));
      // the five flight modes are discoverable (modes page, FPV Assisted, More > Flight mode)
-     auto* pm=findPage(P,"modes");auto* pa=findPage(P,"assist");CHECK(has(pm,"op:5")&&has(pm,"page:assist")&&has(pa,"op:6")&&has(pa,"op:7")&&has(pa,"op:8")&&has(findPage(P,"more"),"fmode"));
-     CHECK(!has(pm,"op:9"));e.haveCustom=true;P=pages(e);CHECK(has(findPage(P,"modes"),"op:9"));
+     auto* pm=findPage(P,"modes");auto* pa=findPage(P,"assist");CHECK(has(pm,"op:"+std::to_string(OP_ACRO))&&has(pm,"page:assist")&&has(pa,"op:"+std::to_string(OP_ANGLE))&&has(pa,"op:"+std::to_string(OP_HORIZON))&&has(pa,"op:"+std::to_string(OP_TRAINER))&&has(pm,"op:"+std::to_string(OP_CLASSIC))&&has(pm,"op:"+std::to_string(OP_HYBRID))&&has(findPage(P,"more"),"fmode"));
+     CHECK(!has(pm,"op:"+std::to_string(OP_CUSTOM)));e.haveCustom=true;P=pages(e);CHECK(has(findPage(P,"modes"),"op:"+std::to_string(OP_CUSTOM)));
      printf("  relevance: acro hides camera / Follow entries and keeps Reset Shot, OSD, modes, settings; Custom only when one is saved\n");}
     // ---- 3. operating modes: every start state, every mode ----
     {int combos=0,ok=0;for(int want=0;want<OP_COUNT;want++)for(int chase=0;chase<3;chase++)for(int target=0;target<2;target++){combos++;
         Plan p=plan(Op(want),chase);int after=applyButtons(chase,p.buttons,target);
-        const int expect=(want==OP_WATCH)?1:(want==OP_FOLLOW||want==OP_BROADCAST)?2:0;
+        const int expect=(want==OP_WATCH)?1:(want==OP_FOLLOW||want==OP_CLASSIC||want==OP_BROADCAST||want==OP_HYBRID)?2:0;
         // a mode that needs a target but has none stays in manual flight and says so (needTarget): the caller picks one first, then the same plan works
         const bool good=(expect==0||target||chase!=0)?after==expect:(after==0&&p.needTarget);   // (a target matters only when starting from manual flight)
         if(good)ok++;else{printf("  mode %d from chase %d target %d -> %d (expected %d)\n",want,chase,target,after,expect);}CHECK(good);
@@ -100,7 +102,7 @@ int main(int argc,char** argv){
      for(int want=0;want<OP_COUNT;want++){Env e=base();e.haveCustom=true;Plan p=plan(Op(want),0);
         if(p.custom){e.customOn=true;}else{if(p.fmode>=0)e.v["fmode"]=float(p.fmode);if(p.ccManual>=0)e.v["cc_manual"]=float(p.ccManual);if(p.shot>=0)e.v["shot_preset"]=float(p.shot);e.chase=applyButtons(0,p.buttons,true);}
         CHECK(current(e)==Op(want));}
-     Env h=base();h.chase=2;h.v["shot_preset"]=2;CHECK(current(h)==OP_FOLLOW);}   // Hybrid FPV stays a Follow preset
+     Env h=base();h.chase=2;h.v["shot_preset"]=2;CHECK(current(h)==OP_HYBRID);h.v["shot_preset"]=3;CHECK(current(h)==OP_CLASSIC);h.v["shot_preset"]=0;CHECK(current(h)==OP_FOLLOW);}   // alpha.6.1: Hybrid FPV and Classic Chase are operating presets of their own
     // ---- 4. navigation ----
     for(int fps:{30,60,144}){
         Drv d(fps);Held h;
@@ -117,7 +119,7 @@ int main(int argc,char** argv){
         Drv c(fps);c.goTo("assist");c.m.visibleRows=10;h={};h.close=true;c.tap(h);CHECK(!c.m.open&&c.count(Cmd::CLOSE)==1);c.tap(h);CHECK(c.count(Cmd::CLOSE)==1);
         // numeric adjust: step, clamp, repeat
         Drv n2(fps);n2.goTo("adv_follow");sel(n2,"dist");float v0=n2.e.v["dist"];h={};h.right=true;n2.tap(h);CHECK(std::fabs(n2.e.v["dist"]-(v0+.05f))<1e-4f);h={};h.left=true;n2.tap(h);n2.tap(h);CHECK(std::fabs(n2.e.v["dist"]-(v0-.05f))<1e-4f);
-        for(int i=0;i<60;i++){h={};h.right=true;n2.tap(h,2);}CHECK(n2.e.v["dist"]<=2.0001f);
+        for(int i=0;i<60;i++){h={};h.right=true;n2.tap(h,2);}CHECK(n2.e.v["dist"]<=3.0001f);
         // choice / toggle
         Drv t(fps);t.goTo("osd");sel(t,"osd");h={};h.right=true;t.tap(h);CHECK(t.e.v["osd"]==0.f);h={};h.confirm=true;t.tap(h);CHECK(t.e.v["osd"]==1.f);
         sel(t,"hint_mode");float hm=t.e.v["hint_mode"];h={};h.right=true;t.tap(h);CHECK(t.e.v["hint_mode"]==std::fmod(hm+1,4));
@@ -171,7 +173,7 @@ int main(int argc,char** argv){
     // ---- 9. layout ----
     {FILE* rep=nullptr;int cases=0,fail=0;const int res[][2]={{1280,720},{1366,768},{1600,900},{1920,1080},{2560,1080},{2560,1440},{3440,1440},{3840,2160},{1024,768}};
      for(auto& r:res)for(float sc:{1.f,1.35f}){const float W=float(r[0]),H=float(r[1]);Layout L=layout(W,H,sc);cases++;
-        bool ok=L.x>=0&&L.y>=0&&L.x+L.w<=W*.5f&&L.y+L.h<=H&&L.rows>=3&&L.font>=13&&L.row>L.font&&L.rows*L.row+L.pad*2+L.row*3.85f<=L.h+L.row*2.5f&&L.pad+L.row*1.9f+L.rows*L.row<=L.h-L.pad-L.row*1.95f+.01f&&(L.x+L.w)<W*.6f;   // the centre of the picture stays free
+        bool ok=L.x>=0&&L.y>=0&&L.x+L.w<=W*.5f&&L.y+L.h<=H&&L.rows>=3&&L.font>=13&&L.row>L.font&&L.rows*L.row+L.pad*2+L.row*5.25f<=L.h+L.row*2.5f&&L.pad+L.row*1.9f+L.rows*L.row<=L.h-L.pad-L.row*1.95f+.01f&&(L.x+L.w)<W*.6f;   // the centre of the picture stays free
         auto width=[&](const std::string& s){return float(s.size())*L.font*.55f;};
         for(int len:{8,24,48,90}){std::string lab(len,'W');std::string f=fit(lab,L.w-2*L.pad-12,width);ok=ok&&width(f)<=L.w-2*L.pad-12+1;}
         if(!ok){fail++;printf("  layout %dx%d scale %.2f: %.0f,%.0f %.0fx%.0f rows %d font %.1f\n",r[0],r[1],sc,L.x,L.y,L.w,L.h,L.rows,L.font);}CHECK(ok);}

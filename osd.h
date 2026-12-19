@@ -236,11 +236,11 @@ static void draw(const GLint* vp){
     const float ks=16*u,ls=19*u,gs=34*u;
     auto keyW=[&](const wchar_t* key,float k){GLuint g[2];int n=glyphsFor(key,g);return n?n*gs*k-(n-1)*6*u*k:width(key,ks*k)+14*u*k;};
     std::vector<oslay::Item> items;for(auto& h:hl)items.push_back({keyW(h.key,1.f)+8*u+width(h.label.c_str(),ls),oslay::prioOfKey(h.key)});
-    const float rowAvail=(W-14*u)-14*u-60*u,rowGap=22*u,chipW=width(L"+99",ls)+16*u;
+    const float rowAvail=(W-14*u)-14*u-60*u,rowGap=22*u,chipW=width(L"Menu > Controls",ls)+20*u;
     oslay::Plan hp;if(hm!=oslay::HINT_OFF)hp=oslay::planRow(items,rowAvail,rowGap,64*u,.85f,oslay::maxGroups(hm),chipW);
     oslay::Env env;env.W=W;env.H=Hh;env.acro=AC;env.hintMode=hm;
     env.tagW=wt(cn[ccIdx],20*u,3*u);env.tagShortW=wt(cn[ccIdx]+8,20*u,3*u);env.subW=wt(L"/  DRONE MODE",22*u,5*u);
-    const bool riderOn=!AC&&!hud::whoText.empty();
+    const bool riderOn=!AC&&!hud::whoText.empty()&&tune::g("osd_rider")>.5f;
     env.riderW=riderOn?width(hud::whoText.c_str(),20*u):0.f;
     {float mw=0;if(tlNote)mw=std::max(mw,wt(tlNote,22*u,3*u));if(acroSt&&*acroSt)mw=std::max(mw,wt(acroSt,26*u,2*u));if(tipT)mw=std::max(mw,width(tipT,24*u));env.msgW=mw;env.tipOn=tipT!=nullptr;}
     env.pillW=std::max(pillAnim,80*u);
@@ -346,7 +346,7 @@ static void draw(const GLint* vp){
       if(AC){float t=std::clamp(acro::throttle,0.f,1.f),ty0=my-bh/2,ty1=my+bh/2;col(1,1,1,.18f);quad(cx-2.5f*u,ty0,cx+2.5f*u,ty0,cx+2.5f*u,ty1,cx-2.5f*u,ty1);
       col(OR,OG,OB,1);quad(cx-2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1-(ty1-ty0)*t,cx+2.5f*u,ty1,cx-2.5f*u,ty1);}}}   // throttle only in acro
     // value cells: icon + label, value + unit, a small gauge under it
-    {const float* v=drone::velocity;wchar_t a[32];
+    if(tune::g("osd_telem")>.5f){const float* v=drone::velocity;wchar_t a[32];   // alpha.6.1: Telemetry switch
      float agl=drone::agl,vs=v[1],hs=hypotf(v[0],v[2]),dist=hypotf(drone::eye[0]-home[0],drone::eye[2]-home[2]);
      auto cellG=[&](float x,float cw,int ic,const wchar_t* label,const wchar_t* val,const wchar_t* unit,float fill,bool centred,bool orange,bool warn){
         float ix=x+cw/2-(width(label,17*u)+24*u)/2;   // icon + label centred in the cell
@@ -430,7 +430,7 @@ static void draw(const GLint* vp){
         size_t keep=oslay::elideCount(t,aw,wf,cut);if(cut)t=t.substr(0,keep)+L"...";
         textV(t.c_str(),ox+6*u,py+h/2,os+2*u,1,1,1,.95f,false);}}
     // ---- rider plate (alpha.5d): the rider information in its own place, outside the hint flow ----
-    if(!F.rider.empty()){const auto& rr=F.rider;
+    if(!F.rider.empty()&&tune::g("osd_rider")>.5f){const auto& rr=F.rider;
      col(.06f,.08f,.1f,panelA);roundRect(rr.x0,rr.y0,rr.x1,rr.y1,6*u,true);
      col(OR,OG,OB,1);thick(rr.x0,rr.y0+3*u,rr.x0,rr.y1-3*u,3*u);
      bool cut=false;std::wstring t=hud::whoText;auto wf=[&](const std::wstring& q){return width(q.c_str(),20*u);};
@@ -458,8 +458,8 @@ static void draw(const GLint* vp){
      if(!hp.show.empty()){
         float x=cx-hp.total/2;
         for(int idx:hp.show){const auto& h=hl[idx];x+=drawItem(items[idx],h,x,k,items[idx].w*k)+gap;}
-        if(hp.hidden>0){wchar_t b[16];swprintf(b,16,L"+%d",hp.hidden);
-            col(1,1,1,.55f);roundRect(x,ty-13*u,x+chipW-8*u,ty+13*u,13*u,false,1.4f*u);textC(b,x+(chipW-8*u)/2,ty,15*u,1,1,1,.8f,false);}}
+        if(hp.hidden>0){   // alpha.6.1: no "+N": the explicit way to the rest (Quick Menu > Controls)
+            col(1,1,1,.55f);roundRect(x,ty-13*u,x+chipW-8*u,ty+13*u,13*u,false,1.4f*u);textC(L"Menu > Controls",x+(chipW-8*u)/2,ty,15*u,1,1,1,.8f,false);}}
      // Extended: the hints that did not fit, as a column at the right side of the picture
      if(!F.extra.empty()){const auto& ex=F.extra;col(.06f,.08f,.1f,panelA);roundRect(ex.x0,ex.y0,ex.x1,ex.y1,10*u,true);
         col(1,1,1,.14f);roundRect(ex.x0,ex.y0,ex.x1,ex.y1,10*u,false,1.2f*u);
@@ -572,8 +572,18 @@ static void quickMenuDraw(const GLint* vp){
     }
     const float fy=L.y+L.h-L.pad-L.row*.5f;
     if(!drone::menuMsg.empty()){std::wstring m=fitW(wide(drone::menuMsg),L.w-2*L.pad,L.font*.8f);textV(m.c_str(),L.x+L.pad+6*u,fy-L.row*.95f,L.font*.8f,OR,OG,OB,1,false);}
+    else if(pg&&!pg->items.empty()){   // alpha.6.1: the full description of the highlighted row, wrapped (nothing cut off), clear of the rows and the footer
+        const int n=int(pg->items.size());const qm::Item& it=pg->items[std::clamp(drone::menu.cursor(),0,n-1)];
+        std::wstring d=wide(it.desc);const float fs=L.font*.64f,aw=L.w-2*L.pad-12*u;float yy=fy-L.row*1.0f-fs*1.15f;
+        std::vector<std::wstring> ln;std::wstring cur;size_t p=0;
+        while(p<=d.size()){size_t q=d.find(L' ',p);if(q==std::wstring::npos)q=d.size();std::wstring w=d.substr(p,q-p),t=cur.empty()?w:cur+L" "+w;
+            if(!cur.empty()&&width(t.c_str(),fs)>aw){ln.push_back(cur);cur=w;}else cur=t;p=q+1;}
+        if(!cur.empty())ln.push_back(cur);
+        if(ln.size()>3){ln.resize(3);ln.back()+=L"...";}
+        yy-=fs*1.15f*float(std::max<size_t>(ln.size(),1)-1);
+        for(auto& s:ln){textV(s.c_str(),L.x+L.pad+6*u,yy,fs,1,1,1,.78f,false);yy+=fs*1.15f;}}
     col(1,1,1,.12f);thick(L.x+L.pad,fy-L.row*.5f,L.x+L.w-L.pad,fy-L.row*.5f,1.f*u);
-    const std::wstring hint=fitW(drone::menuByPad?L"D-pad: move   A: select   B: back   Select: close":L"Arrows: move   Enter: select   Esc: back",L.w-2*L.pad,L.font*.62f);
+    const std::wstring hint=fitW(drone::menuHintPad?L"D-pad: move   A: select   B: back   Select: close":L"Arrows: move   Enter: select   Backspace: back   F6: close",L.w-2*L.pad,L.font*.62f);
     textV(hint.c_str(),L.x+L.pad+6*u,fy,L.font*.62f,1,1,1,.6f,false);
     glDisable(GL_TEXTURE_2D);
 }

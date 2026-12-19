@@ -15,7 +15,7 @@
 #include "input_core.h"
 namespace qm{
 enum Kind{ACTION,CHOICE,NUM,TOGGLE,PAGE,INFO};
-struct Item{Kind k=INFO;std::string id,label,value,page;int sel=0;std::vector<std::string> opts;float v=0,mn=0,mx=1,st=1;bool on=false,enabled=true,current=false;};
+struct Item{Kind k=INFO;std::string id,label,value,page,desc;int sel=0;std::vector<std::string> opts;float v=0,mn=0,mx=1,st=1;bool on=false,enabled=true,current=false;};
 struct Page{std::string id,title;std::vector<Item> items;};
 struct Meta{std::string label,fmt;float mn=0,mx=1,st=1;};
 struct RiderE{int id=-1;std::string label;};
@@ -35,15 +35,15 @@ struct Env{
 struct Cmd{enum T{SET,ACT,CLOSE,OPEN_UI}t=ACT;std::string id;float v=0;};
 
 // ---- operating modes (the direct presets) ----
-enum Op{OP_WATCH,OP_FOLLOW,OP_BROADCAST,OP_FREE,OP_TL,OP_ACRO,OP_ANGLE,OP_HORIZON,OP_TRAINER,OP_CUSTOM,OP_COUNT};
-static const char* opName[]={"Watch","Follow","Broadcast","Free Flight","Target Lock","FPV Acro","Angle","Horizon","Acro Trainer","Custom"};
-static const char* opNote[]={"Observe the rider from a point you can move","Follow the rider automatically","Calm automatic tracking, stable height","Stabilized manual flight",
+enum Op{OP_WATCH,OP_CLASSIC,OP_FOLLOW,OP_BROADCAST,OP_HYBRID,OP_FREE,OP_TL,OP_ACRO,OP_ANGLE,OP_HORIZON,OP_TRAINER,OP_CUSTOM,OP_COUNT};
+static const char* opName[]={"Watch","Follow - Classic Chase","Follow (my settings)","Broadcast","Hybrid FPV","Free Flight","Target Lock","FPV Acro","Angle","Horizon","Acro Trainer","Custom"};
+static const char* opNote[]={"Observe the rider from a point you can move","Recommended: 6 m behind, 1.8 m up","Follow with the values you set","Calm tracking, 12 m behind, stable height","FPV-style chase, terrain following","Stabilized manual flight",
     "Manual flight, the camera tracks a rider","Manual acro flight","FPV assisted: self-levelling","FPV assisted: levels near the centre","FPV assisted: tilt-limited acro","Your own saved set-up"};
 // What the drone does now (from the live state; Broadcast = Follow with the Broadcast preset).
 inline Op current(const Env& e){
     if(e.customOn)return OP_CUSTOM;
     if(e.chase==1)return OP_WATCH;
-    if(e.chase==2)return int(e.f("shot_preset"))==1?OP_BROADCAST:OP_FOLLOW;
+    if(e.chase==2){const int sp=int(e.f("shot_preset"));return sp==1?OP_BROADCAST:sp==2?OP_HYBRID:sp==3?OP_CLASSIC:OP_FOLLOW;}
     const int fm=int(e.f("fmode"));
     if(fm==1)return OP_ACRO;if(fm==2)return OP_ANGLE;if(fm==3)return OP_HORIZON;if(fm==4)return OP_TRAINER;
     return int(e.f("cc_manual"))==2?OP_TL:OP_FREE;
@@ -55,8 +55,10 @@ inline Plan plan(Op want,int chase){
     Plan p;
     switch(want){
     case OP_WATCH:p.fmode=0;p.needTarget=true;p.buttons=chase==1?0:2;break;                       // manual: Y; Follow: Y toggles to Watch
-    case OP_FOLLOW:p.fmode=0;p.needTarget=true;p.shot=0;p.buttons=chase==2?0:chase==1?2:1;break;   // manual: A; Watch: Y toggles to Follow
+    case OP_CLASSIC:p.fmode=0;p.needTarget=true;p.shot=3;p.buttons=chase==2?0:chase==1?2:1;break;
+    case OP_FOLLOW:p.fmode=0;p.needTarget=true;p.shot=-1;p.buttons=chase==2?0:chase==1?2:1;break;   // (your own values stay)   // manual: A; Watch: Y toggles to Follow
     case OP_BROADCAST:p.fmode=0;p.needTarget=true;p.shot=1;p.buttons=chase==2?0:chase==1?2:1;break;
+    case OP_HYBRID:p.fmode=0;p.needTarget=true;p.shot=2;p.buttons=chase==2?0:chase==1?2:1;break;
     case OP_FREE:p.fmode=0;p.ccManual=0;p.buttons=chase?1:0;break;
     case OP_TL:p.fmode=0;p.ccManual=2;p.buttons=chase?1:0;break;
     case OP_ACRO:p.fmode=1;p.buttons=chase?1:0;break;
@@ -82,9 +84,9 @@ struct ChoiceDef{const char* id;const char* label;std::vector<const char*> opts;
 inline const std::vector<ChoiceDef>& choices(){static const std::vector<ChoiceDef> c={
     {"cc_manual","Camera control",{"Fixed","Free Look","Target Lock"}},{"cc_auto","Camera control (Follow / Watch)",{"Fixed","Free Look","Target Lock"}},
     {"follow_style","Follow style",{"Consistent","Dynamic"}},{"alt_ctrl","Altitude control",{"Stable","Terrain Follow","Dynamic"}},
-    {"shot_preset","Follow preset",{"Custom","Broadcast","Hybrid FPV"}},{"ctrl_scheme","Control scheme",{"Modern","Classic"}},
+    {"shot_preset","Follow preset",{"Custom","Broadcast","Hybrid FPV","Classic Chase"}},{"ctrl_scheme","Control scheme",{"Modern","Classic"}},
     {"ctrl_profile","Accessibility profile",{"Standard","Single Stick Broadcasting"}},{"ctl_preset","Controller response",{"Precise","Standard","Aggressive","Custom"}},
-    {"fmode","Flight mode",{"Stabilized","Acro","Angle","Horizon","Acro Trainer"}},{"hint_mode","Control hints",{"Minimal","Contextual","Extended","Off"}},
+    {"fmode","Flight mode",{"Stabilized","Acro","Angle","Horizon","Acro Trainer"}},{"hint_mode","Control hints",{"Compact","Full","Full + list","Off"}},
     {"tl_track_manual","Tracking (free flight)",{"Full","Horizontal only"}},{"tl_track_auto","Tracking (Follow / Watch)",{"Full","Horizontal only"}},
     {"tl_move","Stick reference (free flight)",{"Subject relative","Camera direction"}},{"body_heading","Body heading",{"Movement direction","Heading lock"}},
     {"layout","Pad layout (Acro)",{"Game","Mode 2"}},{"thr_in","Mode 2 throttle",{"Right trigger","Left stick 50 %","Left stick hover"}},
@@ -107,6 +109,42 @@ inline Item info(const std::string& t){Item i;i.k=INFO;i.label=t;return i;}
 inline void add(Page& p,const Item& i){if(i.k==CHOICE||i.k==NUM){if(!i.enabled)return;}p.items.push_back(i);}
 
 inline std::string riderName(const Env& e){for(auto& r:e.riders)if(r.id==e.rider)return r.label;return e.rider>=0?"#"+std::to_string(e.rider):"none";}
+// alpha.6.1: the full description of a row (the highlighted one is shown in full at the bottom of the menu; nothing is cut off there).
+inline std::string describe(const Item& i){
+    static const std::pair<const char*,const char*> t[]={
+        {"page:modes","Operating mode: Classic Chase, Follow with your own settings, Broadcast, Hybrid FPV, Watch, Free flight, Target Lock or Acro."},
+        {"cc_manual","Camera control in free flight: Fixed keeps the view, Free Look pans with the right stick, Target Lock keeps a rider in the picture."},
+        {"cc_auto","Camera control in Follow / Watch: Fixed, Free Look or Target Lock. Target Lock keeps the rider in the picture while the view changes."},
+        {"view","Camera view: first person, Action camera, third person or top down. Select tap does the same once."},
+        {"page:riders","Choose which rider to follow or watch. Follow keeps your choice until you change it."},
+        {"shot_preset","Preset for the Follow distance, height and calm. Classic Chase: 6 m behind, 1.8 m up. Broadcast: 12 m behind, 4 m up, calmer. Custom keeps your own values."},
+        {"reset_shot","Back to the preset's shot behind the rider: the drone returns softly to its rear position, zoom and pan reset. Your saved values stay."},
+        {"vp_next","Fly to the next fixed viewpoint on the track and look at the rider from there."},
+        {"page:osd","Drone HUD: master switch, telemetry, rider information, control hints and the controller preview."},
+        {"page:controls","The buttons that work right now, for the controller or keyboard you use."},
+        {"page:more","Flight mode, control scheme, controller response, sound and Land Here."},
+        {"page:adv","All remaining settings, and the way to the MXB-UI settings window when it is installed."},
+        {"osd","Master switch for everything the drone draws on the screen. Off hides telemetry, rider information and hints together."},
+        {"osd_telem","The height, speed and distance cells of the panel at the bottom."},
+        {"osd_rider","The rider plate (position, number, name, ping). It hides only this plate."},
+        {"hint_mode","Compact: the 3 most important hints. Full: up to 6 and the way to the rest. Full + list: all hints in an extra column. Off: no hints."},
+        {"in_diag","Shows the sticks live on the panel, to see drift or a wrong dead zone."},
+        {"hud_visible","The same as Space / H: hides the whole overlay for a moment. Your HUD selection stays exactly as it is."},
+        {"follow_style","Consistent keeps a fixed gap behind the rider. Dynamic widens and narrows the gap with speed."},
+        {"alt_ctrl","How the height is held: Stable (smoothed terrain), Terrain Follow (close to the ground), Dynamic."},
+        {"dist","Follow distance. 1.3 is about 6 m behind the rider, 2.6 about 12 m."},
+        {"height","Follow height above the ground under the rider, in metres."},
+        {"reset_follow","The drone flies back to its place behind the rider (preset position). Nothing jumps."},
+        {"ctrl_scheme","Modern (default): Select taps and chords. Classic: the 1.3.2 buttons - R3 + Select opens this menu there."},
+        {"ctrl_profile","Single Stick Broadcasting: one stick does it all, for players who cannot use both sticks."},
+        {"fmode","Flight mode for free flying: Stabilized, Acro, Angle, Horizon or Acro Trainer."},
+        {"action_gimbal","Action camera on a gimbal (keeps the rider framed) or fixed to the body like a GoPro."},
+        {"close","Closes the menu. Flying goes on exactly where you left it."}};
+    const std::string key=i.k==PAGE?i.id:i.id;
+    for(auto& x:t)if(key==x.first)return x.second;
+    if(i.k==INFO)return i.label;
+    return "";
+}
 // All pages for this state. Relevant controls only (no camera or Follow entries while flying acro); a page that has no content is not offered.
 inline std::vector<Page> pages(const Env& e){
     std::vector<Page> P;const Op op=current(e);const bool acro=e.acro&&e.chase==0;
@@ -119,14 +157,15 @@ inline std::vector<Page> pages(const Env& e){
      if(!acro)add(*p,chs(e,"shot_preset","Follow preset"));
      add(*p,act("reset_shot","Reset Shot"));
      if(!acro)add(*p,act("vp_next","Next viewpoint"));
-     add(*p,pg("osd","OSD",e.f("osd")>.5f?"On":"Off"));
+     add(*p,pg("osd","HUD",e.f("osd")>.5f?"On":"Off"));
      if(!acro)add(*p,pg("camera","Camera"));
      if(!acro)add(*p,pg("follow","Follow"));
+     add(*p,pg("controls","Controls"));
      add(*p,pg("more","More"));
      add(*p,pg("adv","Advanced settings"));
      add(*p,act("close","Close menu"));}
     {Page* p=mk("modes","Operating mode");
-     for(int o:{OP_WATCH,OP_FOLLOW,OP_BROADCAST,OP_FREE,OP_TL,OP_ACRO}){Item i=act((std::string("op:")+std::to_string(o)).c_str(),opName[o]);i.value=opNote[o];i.current=op==o;add(*p,i);}
+     for(int o:{OP_WATCH,OP_CLASSIC,OP_FOLLOW,OP_BROADCAST,OP_HYBRID,OP_FREE,OP_TL,OP_ACRO}){Item i=act((std::string("op:")+std::to_string(o)).c_str(),opName[o]);i.value=opNote[o];i.current=op==o;add(*p,i);}
      {Item i=pg("assist","FPV Assisted",op==OP_ANGLE||op==OP_HORIZON||op==OP_TRAINER?opName[op]:"Angle / Horizon / Trainer");i.current=op==OP_ANGLE||op==OP_HORIZON||op==OP_TRAINER;add(*p,i);}
      if(e.haveCustom){Item i=act((std::string("op:")+std::to_string(OP_CUSTOM)).c_str(),"Custom","Your own saved set-up");i.current=op==OP_CUSTOM;add(*p,i);}}
     {Page* p=mk("assist","FPV Assisted");
@@ -149,10 +188,11 @@ inline std::vector<Page> pages(const Env& e){
      add(*p,tgl(e,"man_toggle","Boost: press to switch on / off"));add(*p,tgl(e,"step_zoom","Zoom in steps"));
      add(*p,tgl(e,"sound_on","Drone sound"));
      if(!acro||true)add(*p,act("land","Land here"));
-     add(*p,pg("controls","Controls overview"));}
-    {Page* p=mk("osd","OSD");
-     add(*p,tgl(e,"osd","Pilot OSD"));add(*p,chs(e,"hint_mode"));add(*p,tgl(e,"hud_visible","Rider HUD"));add(*p,tgl(e,"in_diag","Controller preview"));
-     add(*p,info("The OSD is only shown or hidden here: opening this menu never changes it."));}
+     }
+    {Page* p=mk("osd","HUD");
+     add(*p,tgl(e,"osd","Drone HUD"));add(*p,tgl(e,"osd_telem","Telemetry"));add(*p,tgl(e,"osd_rider","Rider information"));add(*p,chs(e,"hint_mode"));add(*p,tgl(e,"in_diag","Controller preview"));
+     add(*p,tgl(e,"hud_visible","Overlay shown now (Space / H)"));
+     add(*p,info("Drone HUD is the master switch. Space / H hides everything for a moment and brings back exactly this selection."));}
     {Page* p=mk("controls","Controls overview");
      if(e.controls.empty())add(*p,info("No controls to show"));for(auto& l:e.controls)add(*p,info(l));}
     {Page* p=mk("adv","Advanced settings");
@@ -183,6 +223,7 @@ inline std::vector<Page> pages(const Env& e){
      add(*p,tgl(e,"menu_tap","Select tap opens this menu"));add(*p,tgl(e,"in_diag","Controller preview"));add(*p,chs(e,"menu_key"));}
     {Page* p=mk("adv_sound","Sound and menu");add(*p,tgl(e,"sound_on","Drone sound"));
      if(hasNum(e,"sound_vol")){Item i=num(e,"sound_vol");add(*p,i);}add(*p,tgl(e,"osd","Pilot OSD"));add(*p,chs(e,"hint_mode"));}
+    for(auto& p:P)for(auto& i:p.items)if(i.desc.empty()){i.desc=describe(i);if(i.desc.empty()&&i.k!=INFO)i.desc=i.label+(i.value.empty()?"":": "+i.value);}   // (no text of its own: the full label and value, nothing cut off)
     return P;
 }
 inline const Page* findPage(const std::vector<Page>& P,const std::string& id){for(auto& p:P)if(p.id==id)return &p;return nullptr;}
@@ -276,7 +317,8 @@ struct Layout{float x=0,y=0,w=0,h=0,row=0,font=0,pad=0;int rows=0;};
 inline Layout layout(float W,float H,float scale=1.f){
     Layout L;const float u=H/1080.f*scale;L.font=std::clamp(24*u,13.f,64.f);L.row=L.font*1.55f;L.pad=14*u;
     L.w=std::clamp(460*u,260.f,W*.46f);L.x=24*u;L.h=H*.76f;L.y=H*.12f;
-    L.rows=std::max(3,int((L.h-L.pad*2-L.row*3.9f)/L.row));return L;}
+    L.rows=std::max(3,int((L.h-L.pad*2-L.row*5.3f)/L.row));   // (alpha.6.1: two more lines at the bottom for the full description of the highlighted row)
+    return L;}
 // cut a label to a width, "..." at the end (width callback: pixels of a string)
 template<class W>inline std::string fit(const std::string& s,float maxW,W width){if(width(s)<=maxW)return s;std::string t=s;while(!t.empty()&&width(t+"...")>maxW)t.pop_back();return t+"...";}
 }
