@@ -1,6 +1,7 @@
 #pragma once
 #include "qmenu.h"
 #include "resume.h"
+#include "handover.h"
 #include "input.h"
 #include "spatial.h"
 #include "ground.h"
@@ -78,6 +79,7 @@ static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 // alpha.6: Quick Menu state (the menu itself is below, before controls())
 static qm::Menu menu;static std::vector<qm::Page> menuView;   // menuView: the pages as of the last menu frame (what osd.h draws)
 static bool menuHold,menuByPad,menuHintPad;                      // menuHold: Acro manual - Emergency Hover is held while the menu is open and until the throttle is back to neutral
+static ho::S hoS;   // alpha.6.1c: leaving Watch / Follow: the view stays, the body turns to it (handover.h)
 static resume::Guard guardK;static resume::Keeper resumeK;   // alpha.6.1c: a drone that a session change switched off comes back by itself (resume.h)
 static std::string eventKey(){if(H&&H->abi>=7&&H->event){char b[300];snprintf(b,sizeof b,"%s|%s|%s",H->event->trackId,H->event->track,H->event->server);return b;}return "";}
 static std::string menuMsg;static float menuMsgT;    // a short message at the foot of the menu (a handoff that did not happen, ...)
@@ -530,7 +532,12 @@ static void controls(HDC dc,bool track){
         strafe,forward,climb,dt,camera,lens,eye,velocity,body.yaw,camYaw(),lookYaw,lookPitch,bank);
     // Follow / Watch starts, ends or switches: the body keeps its heading and the camera its direction (the assist starts at 0, the
     // preferred heading is the body of this moment)
-    if(chase::mode!=modePrev){modePrev=chase::mode;cam.as=rig::Assist{};act.as=rig::Assist{};watchHome=body.yaw;rig::resetBody(fbase,body.yaw);}
+    if(chase::mode!=modePrev){
+        // alpha.6.1c: Watch / Follow -> free flight (B, or the automatic release): the picture must not snap to where the body points. The view direction of this
+        // moment stays; the body turns to it (handover.h). Target Lock keeps tracking by itself, acro starts level: no hand-over there.
+        if(modePrev!=0&&chase::mode==0&&!acro::active&&cc!=rig::CC::TargetLock&&tune::fmode==0){ho::begin(hoS,body.yaw,camYaw());fx::note("hand-over: view stays (%.0f deg), the body turns to it from %.0f deg off\n",camYaw()/rig::DEG,rig::wrap(camYaw()-body.yaw)/rig::DEG);}
+        else ho::cancel(hoS);
+        modePrev=chase::mode;cam.as=rig::Assist{};act.as=rig::Assist{};watchHome=body.yaw;rig::resetBody(fbase,body.yaw);}
     if(apFollow){memset(accel,0,sizeof accel);ground::land=0;
         // follow flies itself: acro is off (it restarts level when the rider is let go)
         if(acro::active){acro::active=false;bank=0;fx::note("acro: off (rider locked)\n");}
@@ -644,6 +651,10 @@ static void controls(HDC dc,bool track){
         if(mdActive){const bool in=ref.engaged&&!wpOn;
             rig::movementDirection(body,in?target[0]:velocity[0],in?target[2]:velocity[2],dt,wpOn||turnIdle<rig::HOLD_AFTER);}
         camStep(chase::mode!=0,chase::mode==0?body.yaw:watchHome);
+        // alpha.6.1c hand-over: after the camera step of the frame the view is put back where it was and the body is turned towards it (bounded rate)
+        if(hoS.on){
+            if(mdActive||wpOn||acro::active||wantAcro||chase::mode!=0||cc==rig::CC::TargetLock||fabsf(turn)>.05f||fabsf(panIn)>.05f||f.recenter||f.resetShot){ho::cancel(hoS);}   // (the player takes over: nothing is held any more)
+            else{const float b=ho::step(hoS,dt);body.yaw=b;ref.yaw=b;rig::setPan(cam.g,b,rig::wrap(hoS.view-b));tune::set("pan",cam.g.pan/rig::DEG,false);}}
     }
     syncState();
     // Riders are solid: the drone is pushed out of a 1.6 m bubble around each bike
