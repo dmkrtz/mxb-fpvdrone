@@ -1,5 +1,6 @@
 #pragma once
 #include "osd_layout.h"
+#include "input_core.h"
 // Pilot OSD for Acro / Angle / Horizon / Trainer (the user's mock-up, 0.7.7):
 // - top left a plate "FPV / DRONE MODE" with a quad icon and orange slashes
 // - top centre a compass tape (N in orange, orange marker)
@@ -495,5 +496,39 @@ static void designPreview(const GLint* vp){
     track=4*u;text(L"PREVIEW",x0+24*u,y0+14*u,20*u,1,1,1,.85f);track=0;
     model::preview(int(x0+8*u),int(y0+44*u),int(bw-16*u),int(bh-52*u),int(Hh));
     glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+}
+// alpha.5f: controller preview - raw and processed sticks, triggers, dead zone circles and the measured rest position (input_core.h Diag).
+// On while the F8 page "Controller" is open, or with the setting "Show the controller preview on the OSD" while the drone flies.
+// Display only: nothing here changes the neutral position or any setting.
+static void controllerPreview(const GLint* vp){
+    if(!(tune::ctlPage||(drone::enabled&&tune::g("in_diag")>.5f)))return;
+    if(!tex)build();if(!tex)return;
+    const input::Diag& D=input::g_diag;const input::Cal C=input::g_cal.safe();
+    float W=float(vp[2]),Hh=float(vp[3]),u=Hh/1080.f,bw=420*u,bh=330*u,x0=24*u,y0=Hh*.5f-bh/2;
+    glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+    glDisable(GL_TEXTURE_2D);
+    col(.06f,.08f,.1f,.82f);roundRect(x0,y0,x0+bw,y0+bh,14*u,true);
+    col(1,1,1,.16f);roundRect(x0,y0,x0+bw,y0+bh,14*u,false,1.3f*u);
+    track=3*u;text(L"CONTROLLER",x0+18*u,y0+12*u,18*u,1,1,1,.85f);track=0;
+    const bool acro=acro::active&&chase::mode==0;
+    const float side=150*u,top=y0+48*u;
+    for(int s=0;s<2;s++){
+        const float bx=x0+20*u+s*(side+40*u),cx=bx+side/2,cy=top+side/2,r=side/2;
+        const float dz=acro?C.acDz:(s?C.dzR:C.dzL);
+        col(1,1,1,.07f);quad(bx,top,bx+side,top,bx+side,top+side,bx,top+side);
+        col(OR,OG,OB,.28f);ring(cx,cy,r*dz,1.4f*u,36);                      // the dead zone
+        col(1,1,1,.3f);thick(bx,cy,bx+side,cy,1.f*u);thick(cx,top,cx,top+side,1.f*u);
+        if(D.restValid[s]){const float rx=cx+D.rest[s*2]*r,ry=cy-D.rest[s*2+1]*r;col(.35f,.85f,1,.95f);thick(rx-5*u,ry,rx+5*u,ry,1.6f*u);thick(rx,ry-5*u,rx,ry+5*u,1.6f*u);}   // measured rest position
+        const float px=cx+D.raw[s*2]*r,py=cy-D.raw[s*2+1]*r;col(OR,OG,OB,1);ring(px,py,6*u,2.4f*u,14);                // raw
+        if(!acro){col(1,1,1,.95f);ring(cx+D.out[s*2]*r,cy-D.out[s*2+1]*r,2.5f*u,2.2f*u,10);}   // after dead zone, curve and sensitivity
+        wchar_t b[64];swprintf(b,64,L"%ls  %+.2f  %+.2f",s?L"R":L"L",D.raw[s*2],D.raw[s*2+1]);textV(b,bx,top+side+8*u,15*u,1,1,1,.9f,false);
+        swprintf(b,64,D.inDead[s]?L"inside dead zone (%.0f %%)":L"outside dead zone (%.0f %%)",dz*100);textV(b,bx,top+side+28*u,14*u,1,1,1,.65f,false);
+        if(D.restValid[s]){swprintf(b,64,L"rest %+.3f %+.3f  suggest >= %.0f %%",D.rest[s*2],D.rest[s*2+1],D.suggest(s)*100);textV(b,bx,top+side+48*u,13*u,.6f,.9f,1,.9f,false);}
+        else textV(L"rest: let go for 1 s",bx,top+side+48*u,13*u,1,1,1,.45f,false);
+    }
+    for(int t=0;t<2;t++){const float tx=x0+bw-34*u-t*18*u,ty0=top,ty1=top+side;col(1,1,1,.16f);quad(tx,ty0,tx+10*u,ty0,tx+10*u,ty1,tx,ty1);
+        const float f=D.raw[4+t];col(OR,OG,OB,.9f);quad(tx,ty1-(ty1-ty0)*f,tx+10*u,ty1-(ty1-ty0)*f,tx+10*u,ty1,tx,ty1);
+        const float dzf=C.dzT/255.f;col(1,1,1,.8f);thick(tx-2*u,ty1-(ty1-ty0)*dzf,tx+12*u,ty1-(ty1-ty0)*dzf,1.2f*u);}
+    glDisable(GL_TEXTURE_2D);
 }
 }
