@@ -5,7 +5,7 @@
 // (MXB-UI hooks that function inline). Whatever already sits in the slot (the real sendto, or TrackTalk's counter)
 // is called as before. Plugin order MXB-UI > TrackTalk > FPV Drone: with TrackTalk in the game the drone never
 // touches the slot (TrackTalk watches it itself and its API hands the address over), so TrackTalk can never lose
-// it - also when it is switched on later. Started only when the core asks (Online on, no TrackTalk);
+// it - also when it is switched on later. Started only when the core asks (Online on, no TrackTalk, or TrackTalk without an address after 8 s: it only looks inside an event);
 // Shutdown puts the slot back if it is still ours. Nothing is sent from here. Resident loader only.
 namespace netwatch {
 typedef int (__stdcall* FnSendTo)(UINT_PTR,const char*,int,int,const void*,int);
@@ -46,7 +46,6 @@ static FnSendTo* findSlot(){
 static bool writeSlot(FnSendTo* s,FnSendTo v){DWORD old=0;if(!VirtualProtect(s,sizeof(void*),PAGE_READWRITE,&old))return false;*s=v;VirtualProtect(s,sizeof(void*),old,&old);return true;}
 static void start(){   // game thread (core frame)
     if(data.state)return;
-    if(GetModuleHandleW(L"mxb_tracktalk.dlo")){data.state=-2;fx::note("net: TrackTalk is installed - its server address is used, the game's packets are left to it\n");return;}
     auto s=findSlot();
     if(!s){data.state=-1;fx::note("net: the game's sendto import was not found - the online room only by the server name\n");return;}
     orig=*s;

@@ -197,7 +197,7 @@ static DWORD WINAPI netLoop(LPVOID){
         // (a caster joining by replay / spectator mode has no race number and often no server name in EventInit:
         //  the address found from the game's packets is enough, the number goes as 0)
         if(w.server.empty()&&w.addr.empty()&&w.lanPort<=0){setStatus("Waiting for a multiplayer server (online works on servers only).");Sleep(500);continue;}
-        if(w.guid.empty()){setStatus("Waiting: the game gave no Steam ID.");Sleep(1000);continue;}
+        if(w.guid.empty()){setStatus("Waiting: no Steam ID (is Steam running?).");Sleep(1000);continue;}
         if(w.num<0){setStatus("Waiting for your race number (ride a moment on the track).");Sleep(500);continue;}
         if(!w.ready){setStatus("Finding the server's address...");Sleep(500);continue;}
         setStatus("Joining the room...");
@@ -285,8 +285,34 @@ static bool fromTrackTalk(bool inEvent){
     if(a!=srvAddr&&!a.empty())fx::note("online: server address from TrackTalk\n");
     srvAddr=a;srvLan=lp>0&&lp<65536?lp:0;return true;
 }
+// The own Steam ID (and name) from Steam itself, as MXB-UI does (steam_api64.dll of the game, flat API): when the game gives no
+// EventInit (joining as a spectator from the server list) there is no GUID and no rider name from it. GUID = "FF" + SteamID64 in hex.
+static std::string steamGuid,steamName;
+static void steamAsk(){
+    static ULONGLONG next;static int tries;auto now=GetTickCount64();
+    if(!steamGuid.empty()||now<next||tries>=12)return;next=now+5000;tries++;
+    HMODULE sa=GetModuleHandleW(L"steam_api64.dll");if(!sa){fx::note("online: no steam_api64.dll (standalone game)\n");tries=12;return;}
+    typedef void*(__cdecl* FnCreate)(const char*);typedef int(__cdecl* FnHandle)();typedef void*(__cdecl* FnGet)(void*,int,int,const char*);
+    typedef unsigned long long(__cdecl* FnSid)(void*);typedef const char*(__cdecl* FnPersona)(void*);
+    auto create=(FnCreate)(void*)GetProcAddress(sa,"SteamInternal_CreateInterface");auto hu=(FnHandle)(void*)GetProcAddress(sa,"SteamAPI_GetHSteamUser");auto hp=(FnHandle)(void*)GetProcAddress(sa,"SteamAPI_GetHSteamPipe");
+    auto getUser=(FnGet)(void*)GetProcAddress(sa,"SteamAPI_ISteamClient_GetISteamUser");auto getFr=(FnGet)(void*)GetProcAddress(sa,"SteamAPI_ISteamClient_GetISteamFriends");
+    auto sid=(FnSid)(void*)GetProcAddress(sa,"SteamAPI_ISteamUser_GetSteamID");auto pers=(FnPersona)(void*)GetProcAddress(sa,"SteamAPI_ISteamFriends_GetPersonaName");
+    if(!create||!hu||!hp||!getUser||!sid){fx::note("online: steam_api64.dll lacks the flat API\n");tries=12;return;}
+    void* client=create("SteamClient017");if(!client)return;
+    void* u=nullptr;for(const char* v:{"SteamUser020","SteamUser019","SteamUser018","SteamUser017"})if(!u)u=getUser(client,hu(),hp(),v);
+    if(!u)return;
+    unsigned long long id=sid(u);if(!id)return;
+    char b[24];snprintf(b,sizeof b,"FF%016llX",id);steamGuid=b;
+    if(getFr&&pers)if(void* f=getFr(client,hu(),hp(),"SteamFriends015"))if(const char* n=pers(f))steamName=n;
+    fx::note("online: own Steam ID from Steam (%s...)\n",steamGuid.substr(0,6).c_str());
+}
+static bool ttFallback=false;   // TrackTalk is there but found no address (it only looks inside an event): the drone watches the packets itself
 static void watchAddr(bool inEvent){
-    if(fromTrackTalk(inEvent))return;
+    if(!inEvent)ttFallback=false;
+    if(!ttFallback&&fromTrackTalk(inEvent)){
+        static ULONGLONG t0;auto now=GetTickCount64();
+        if(inEvent&&srvAddr.empty()&&!srvLan){if(!t0)t0=now;else if(now-t0>8000){ttFallback=true;t0=0;fx::note("online: TrackTalk gave no server address - the drone watches the game's packets itself\n");}}else t0=0;
+        return;}
     auto net=H->abi>=8?H->net:nullptr;if(!net){srvAddr.clear();srvLan=0;return;}
     static long prev[32];static ULONGLONG next;static bool had;
     auto now=GetTickCount64();
@@ -307,18 +333,20 @@ static unsigned modelVer=1;static bool lastActive=false;static unsigned lastStam
 static void tick(){
     bool on=tune::onlineOn&&H->abi>=7&&H->event;
     if(!on){if(running)stop();std::lock_guard<std::mutex> g(mx);want.on=false;status=H->abi>=7?"Off.":"Needs a game restart after the update (new loader).";srvAddr.clear();srvLan=0;}
-    else{if(!running)start();if(H->abi>=8&&H->netStart&&H->net&&!H->net->state&&!GetModuleHandleW(L"mxb_tracktalk.dlo"))H->netStart();}
+    else{if(!running)start();if(H->abi>=8&&H->netStart&&H->net&&!H->net->state&&(!GetModuleHandleW(L"mxb_tracktalk.dlo")||ttFallback))H->netStart();steamAsk();}
     // own Studio drone: a new version number when it changes
     if(rtmodel::active!=lastActive||rtmodel::curStamp!=lastStamp){lastActive=rtmodel::active;lastStamp=rtmodel::curStamp;modelVer++;}
     std::lock_guard<std::mutex> g(mx);
     want.on=on;
     if(on){auto& e=*H->event;
-        watchAddr(H->stage&&*H->stage>=1);   // (the stage, not the server name: a replay join may have no name)
+        // in a session: the game told an event (stage), or a race feed runs (joining as a spectator from the server list gives no EventInit at all)
+        const bool inSession=(H->stage&&*H->stage>=1)||chase::frame.count>0;
+        watchAddr(inSession);
         // (waits up to 10 s for the address, then goes by the server name; a found address later moves to its room)
         {static std::string base;static ULONGLONG since;std::string b=std::string(e.server)+"|"+e.track+"|"+std::to_string(e.ownNum)+"|"+e.guid;
          if(b!=base){base=b;since=GetTickCount64();}
          want.ready=!srvAddr.empty()||srvLan>0||H->abi<8||GetTickCount64()-since>=10000;}
-        want.rider=e.rider;want.server=e.server;want.track=e.track;want.trackId=e.trackId;want.guid=e.guid;
+        want.rider=e.rider[0]?e.rider:steamName;want.server=e.server;want.track=e.track;want.trackId=e.trackId;want.guid=e.guid[0]?std::string(e.guid):steamGuid;
         {static ULONGLONG numSince;static unsigned numStamp;int n=e.ownNum;
          if(n<=0){const int st=H->stage?*H->stage:0;if(numStamp!=unsigned(e.stamp)||st!=2){numStamp=unsigned(e.stamp);numSince=GetTickCount64();}
             n=(st==2&&GetTickCount64()-numSince<10000)?-1:0;}   // spectating / replay: 0 at once; riding: up to 10 s for the number
@@ -330,7 +358,7 @@ static void tick(){
     tune::onlineMsg=status;
     // diagnostics: one line whenever the inputs of the room change (what the game gave us, what is missing)
     if(on){static std::string lastD;char d[400];auto& e=*H->event;int st=H->stage?*H->stage:-1;
-        snprintf(d,sizeof d,"stage=%d server=%s guid=%s num=%d addr=%s lan=%d ready=%d tt=%d status=%s",st,e.server[0]?"yes":"NO",e.guid[0]?"yes":"NO",e.ownNum,srvAddr.empty()?"none":"found",srvLan,int(want.ready),int(GetModuleHandleW(L"mxb_tracktalk.dlo")!=nullptr),status.c_str());
+        snprintf(d,sizeof d,"stage=%d server=%s guid=%s(%s) num=%d addr=%s lan=%d ready=%d tt=%d status=%s",st,e.server[0]?"yes":"NO",e.guid[0]?"game":"NO",steamGuid.empty()?"steam NO":"steam ok",e.ownNum,srvAddr.empty()?"none":"found",srvLan,int(want.ready),int(GetModuleHandleW(L"mxb_tracktalk.dlo")!=nullptr),status.c_str());
         if(lastD!=d){lastD=d;fx::note("online: %s\n",d);}}
 }
 // The game drew its 3D view this frame (camera hook main pass): set by the core before drone::frame clears it.
