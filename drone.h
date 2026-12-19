@@ -366,6 +366,13 @@ static void controls(HDC dc,bool track){
     {auto n=[](SHORT v){return std::clamp(v/32767.f,-1.f,1.f);};acro::stk[0]=n(f.lx);acro::stk[1]=n(f.ly);acro::stk[2]=n(f.rx);acro::stk[3]=n(f.ry);}   // OSD sticks, every mode
     if(!acro::active){signal=1;crt=0;}   // the video range applies to free acro flight
     if(infoUntil&&f.anyFace)infoUntil=0;   // any button closes the note
+    {   // alpha.5e: L3 boosts the manual repositioning of the Follow formation (hold, or - setting - press to switch on / off)
+        static bool prevBoost,latch;
+        if(chase::mode!=2)latch=false;
+        else if(tune::g("man_toggle")>.5f){if(f.boost&&!prevBoost)latch=!latch;}
+        else latch=false;
+        prevBoost=f.boost;
+        chase::manBoost=tune::g("man_toggle")>.5f?latch:f.boost;}
     const bool apFollow=chase::update(f.lock,f.follow,f.line,f.zero,
         strafe,forward,climb,dt,camera,lens,eye,velocity,body.yaw,camYaw(),lookYaw,lookPitch,bank);
     // Follow / Watch starts, ends or switches: the body keeps its heading and the camera its direction (the assist starts at 0, the

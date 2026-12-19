@@ -37,3 +37,6 @@ Ein Eingabeweg: `Layer::frame()` wertet je nach `Scheme` entweder `classic()` (d
 - **Diagnose Fisheye:** `fovdiag:` Zeilen im Log (Ziel-/Zustandswechsel, Spielkameramodus, Projektions-FOV, fovK, Feldbasis, Tempo, Fahrerabstand), 2×/s für 10 s nach jedem Wechsel. `holdExternalCamera()` erzwingt den Kameramodus 2 neu, falls das Spiel ihn beim Wechsel des Zuschauerziels verlässt (Hypothese, nicht im Spiel bestätigt).
 
 Tests: `tools/layout_test.sh` (5824 Prüfungen: 9 Auflösungen, 4 Hinweismodi, 1,0/1,35-fache Textbreite, Grenzen, Überlappungen), `tools/input_modern_test.sh` Abschnitt 8, `tools/cam_test.sh` Abschnitt 7 (Ausrichtung bei 30/60/144/60+Stall fps).
+
+## Alpha 5E: L3-Boost
+In Follow bewegt der Stick die Kameradrohne unabhängig vom Verfolgen (Orbit/Distanz/Höhe, `docs/FOLLOWER.md` Alpha 5E). L3 hält Boost ×`man_boost` (Standard 2); mit `man_toggle` wird L3 zum Umschalter (nur im Follow-Modus, Zustand wird beim Verlassen verworfen). Keine neue Belegung für Classic.

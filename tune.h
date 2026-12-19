@@ -12,13 +12,14 @@
 #include <commdlg.h>
 #include "rtmodel.h"   // global namespace rtmodel (must come before namespace tune)
 #include "cfg.h"        // settings file: parse, migration, backup, atomic write
+#include "shots.h"      // Broadcast / Hybrid FPV
 #include <algorithm>
 namespace tune {
 struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;const char* fmt;float def[3];bool keep;};   // keep: not part of the presets
 // def: Smooth, Balanced, Aggressive
 static P ps[]={
  {"dist","Follow distance","follow",1,.5f,2,.05f,"%.2fx",{1.1f,1.f,.95f}},
- {"height","Follow height","follow",1.25f,.5f,3,.05f,"%.2f m",{1.3f,1.25f,1.f}},
+ {"height","Follow height","follow",1.25f,.5f,6,.05f,"%.2f m",{1.3f,1.25f,1.f}},
  {"chase","Catch-up strength","follow",3.4f,1,8,.1f,"%.1f",{2.9f,3.4f,4.2f}},
  {"accel","Acceleration","follow",10.5f,2,20,.5f,"%.1f",{9,10.5f,13}},
  {"maxspeed","Max speed","follow",75,20,100,5,"%.0f m/s",{65,75,85}},
@@ -69,6 +70,18 @@ static P ps[]={
  {"horizon_lock","Horizon lock (alpha.2, unused)","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // stored by alpha.2 / alpha.3 as an inactive default; the hz_* values below replace it and never read it
  {"action_gimbal","Action camera gimbal","cam",0,0,1,1,"%.0f",{0,0,0},true},
  {"key_menu","Quick Menu key (0 = none)","hidden",0,0,255,1,"%.0f",{0,0,0},true},
+ // 1.4 alpha.5e: altitude control, vertical camera tracking, independent manual repositioning, smooth rider switching, coordinated shot presets
+ {"alt_ctrl","Altitude control","hidden",1,0,2,1,"%.0f",{1,1,1},true},   // 0 Stable, 1 Terrain Follow (default), 2 Dynamic (the 1.3.2 / alpha.4 height behaviour)
+ {"vtrack","Vertical camera tracking","man",100,0,100,5,"%.0f %%",{100,100,100},true},
+ {"man_indep","Independent manual repositioning","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // 0 = the alpha.5c sideways offset through the position spring
+ {"man_orbit","Manual orbit speed","man",90,10,360,5,"%.0f deg/s",{90,90,90},true},
+ {"man_orbit_acc","Orbit acceleration","man",270,30,1000,10,"%.0f deg/s2",{270,270,270},true},
+ {"man_dist","Distance speed","man",8,1,30,.5f,"%.1f m/s",{8,8,8},true},
+ {"man_up","Height speed","man",6,1,20,.5f,"%.1f m/s",{6,6,6},true},
+ {"man_boost","Repositioning boost (L3)","man",2,1,4,.25f,"x%.2f",{2,2,2},true},
+ {"man_toggle","Boost: toggle instead of hold","hidden",0,0,1,1,"%.0f",{0,0,0},true},
+ {"sw_smooth","Rider switch: smooth physical","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // 1 the drone flies to the new rider with bounded speed / acceleration / jerk (switch_plan.h), 0 the alpha.5c approach
+ {"shot_preset","Follow preset","hidden",0,0,2,1,"%.0f",{0,0,0},true},   // 0 Custom, 1 Broadcast, 2 Hybrid FPV (shots.h)
  {"hint_mode","OSD control hints","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // alpha.5d: 0 Minimal, 1 Contextual (default), 2 Extended, 3 Off
  // 1.4 alpha.4: camera control. Limits, return behaviour per context (0 Hold, 1 Spring, 2 Smooth Return), horizon stabilization in percent.
  {"pan_limit","Free Look pan limit","cam",45,15,90,5,"+-%.0f deg",{45,45,45},true},
@@ -164,7 +177,12 @@ static void applyPilot(int k){
     setP("crate",L.crate);setP("rate",L.rate);setP("ycrate",L.ycrate);setP("yawrate",L.yrate);setP("expo",L.expo);
     setP("uptilt",L.uptilt);setP("maxtilt",L.maxtilt);setP("trainer",L.trainer);
 }
+static void applyShot(int k);
 static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
+static void applyShot(int k){   // alpha.5e: Broadcast / Hybrid FPV (shots.h); everything not listed stays as the pilot set it
+    int n;const shots::KV* t=shots::table(k,n);if(!t)return;
+    for(int i=0;i<n;i++)setP(t[i].key,t[i].v);
+    setP("shot_preset",float(k));preset=3;fmode=0;pilot=5;}
 // Is this key one the plugin handles itself? (everything else in the file belongs to another version and is kept)
 static bool knownKey(const char* k){
     static const char* fixed[]={"preset","online","info_seen","sound_on","sound_vol","fmode","air_mode","alt_hold","turtle","osd","pilot","thr_in","layout","inv_pitch",
@@ -186,7 +204,7 @@ static void load(const fs::path& root){
     auto mig=cfg::migrate(doc,existed);
     if(mig.future){cfgWriteBlocked=true;fx::note("settings: %ls has format %d, newer than %d - read only, not rewritten\n",file.c_str(),mig.from,cfg::VERSION);}
     if(mig.migrated){   // a file of an older format: copy it once before the first write of the new format (1.3.x: .bak_1_3_2, alpha.2-4: .bak_alpha4), then bring it up to date
-        bool ok=cfg::backupOnce(file,mig.from<2?".bak_1_3_2":".bak_alpha4");
+        bool ok=cfg::backupOnce(file,mig.from<2?".bak_1_3_2":mig.from<3?".bak_alpha4":".bak_alpha5");
         fx::note("settings: migrating %ls from format %d to %d (backup %s)\n",file.c_str(),mig.from,cfg::VERSION,ok?"ok":"FAILED, file left as it is");
         if(!ok)cfgWriteBlocked=true;}
     for(auto& ln:doc.lines){
@@ -395,11 +413,23 @@ static std::string json(){
             s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"follow_style\",\"label\":\"Follow style\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("follow_style")+.5f))+",\"options\":[\"Consistent\",\"Dynamic\"]},";
             s+="{\"type\":\"note\",\"text\":\"Consistent (default): maintains your selected formation while following the rider. Dynamic: automatically adjusts the drone's position for cinematic shots.\"},";
             s+="{\"type\":\"note\",\"text\":\"Both styles use: Follow distance, Follow height, Catch-up strength, Acceleration, Max speed, Airborne height and the Look settings. Only Dynamic uses: Corner anticipation, Orbit angle, Climb before jumps and Jump reaction. Terrain protection, braking and the collision bubble work in both.\"}";
+            s+=",{\"type\":\"choice\",\"id\":\"shot_preset\",\"label\":\"Follow preset (Broadcast / Hybrid FPV)\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("shot_preset")+.5f))+",\"options\":[\"Custom\",\"Broadcast (stable height, calm, 1.5x / 4 m)\",\"Hybrid FPV (terrain follow, 1.05x / 1.4 m)\"]},";
+            s+="{\"type\":\"choice\",\"id\":\"alt_ctrl\",\"label\":\"Altitude control\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("alt_ctrl")+.5f))+",\"options\":[\"Stable (smoothed terrain, whoops ignored)\",\"Terrain Follow (default)\",\"Dynamic (1.3.2 / alpha 4: lower with speed)\"]},";
+            s+="{\"type\":\"note\",\"text\":\"Stable and Terrain Follow keep the chosen Follow height at every speed. Dynamic lowers it to 0.85 m with the speed and lifts it in corners, like 1.3.2 / alpha 4. Terrain protection and the collision bubble work in all three.\"}";
             first=false;}
         for(auto&p:ps)if(!strcmp(p.page,pg[i][0])){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
             bool mod=p.keep?fabsf(p.v-p.def[1])>1e-4f:preset<3?false:fabsf(p.v-p.def[1])>1e-4f;
             snprintf(b,512,"%s{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
                 first?"":",",p.id,p.label,p.v,p.mn,p.mx,p.st,t,mod?"true":"false");s+=b;first=false;}
+        if(!strcmp(pg[i][0],"follow")){   // alpha.5e: manual repositioning of the formation
+            s+=std::string(",{\"type\":\"heading\",\"label\":\"Moving the camera drone by hand (Follow)\"},");
+            s+="{\"type\":\"note\",\"text\":\"The left stick moves the formation round the rider (orbit, distance, height) on its own speeds. They do not depend on Catch-up strength or Acceleration, which only shape the automatic tracking. Hold L3 for the boost.\"},";
+            s+=std::string("{\"type\":\"toggle\",\"id\":\"man_indep\",\"label\":\"Independent manual repositioning\",\"value\":")+(g("man_indep")>.5f?"true":"false")+"},";
+            s+=std::string("{\"type\":\"toggle\",\"id\":\"man_toggle\",\"label\":\"Boost: press L3 to switch on / off\",\"value\":")+(g("man_toggle")>.5f?"true":"false")+"}";
+            for(auto&p:ps)if(!strcmp(p.page,"man")){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
+                snprintf(b,512,",{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
+                    p.id,p.label,p.v,p.mn,p.mx,p.st,t,fabsf(p.v-p.def[1])>1e-4f?"true":"false");s+=b;}
+            first=false;}
         if(!strcmp(pg[i][0],"free")){   // Cinema drone mode (not in acro): a toggle + a note; the pan angle itself is read only (shown on the OSD)
             {   // alpha.5a: Modern or Classic controls (independent of the flight layout); a note lists the temporary Select chords until the Quick Menu (alpha.6)
              s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"ctrl_scheme\",\"label\":\"Control scheme\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("ctrl_scheme")+.5f))+",\"options\":[\"Modern\",\"Classic\"]},";
@@ -482,8 +512,11 @@ static void tick(){
             if(!strcmp(id,"layout")){layout=std::clamp(int(num(e,"\"value\":")),0,1);changed=true;}
             if(!strcmp(id,"inv_pitch")){invPitch=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"thr_in")){thrIn=std::clamp(int(num(e,"\"value\":")),0,2);changed=true;}
-            for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh")&&strcmp(id,"atilt")&&strcmp(id,"tdh"))pilot=5;changed=true;}
+            if(!strcmp(id,"shot_preset")){const int k=std::clamp(int(num(e,"\"value\":")+.5f),0,shots::COUNT-1);if(k>0)applyShot(k);else setP("shot_preset",0);changed=true;}
+            else if(shots::inShot(id))setP("shot_preset",0);   // a hand change leaves the coordinated preset (the other values stay)
+            for(auto&p:ps)if(!strcmp(p.id,id)&&strcmp(id,"shot_preset")){p.v=std::clamp(num(e,"\"value\":"),p.mn,p.mx);if(!p.keep)preset=3;if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh")&&strcmp(id,"atilt")&&strcmp(id,"tdh"))pilot=5;changed=true;}
             if(!strcmp(id,"cc_manual"))setP("cinema",g("cc_manual")>.5f?1.f:0.f);
+            if(!strcmp(id,"man_indep")||!strcmp(id,"man_toggle")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"action_gimbal")){setP("action_gimbal",strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"cinema")){setP("cc_manual",strstr(e,"\"value\":true")?1.f:0.f);setP("cinema",g("cc_manual"));changed=true;}}
         else if(strstr(e,"\"type\":\"profile\"")){int k=int(num(e,"\"index\":"));if(k>=0&&k<4){apply(k);changed=true;}}
