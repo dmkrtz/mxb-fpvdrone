@@ -179,7 +179,7 @@ int main(int argc,char** argv){
     const Path path=lap();
     const Var vars[]={{"Alpha 6 (5C default)",true,true,1.0f,1.25f,3.4f,10.5f,75,alt::Terrain},{"6.1 Classic Chase",false,false,1.3f,1.8f,3.4f,10.5f,75,alt::Terrain},
         {"Tester (Consistent 1.05x/1.4 m/catch-up 1/accel 4)",true,true,1.05f,1.4f,1.f,4.f,100,alt::Terrain},{"6.1 Broadcast (12 m, 4 m)",false,false,2.6f,4.f,1.f,4.f,45,alt::Stable}};
-    const Start sts[]={{"8.8 m behind",8.8f,0,1.f},{"20.6 m beside",0,20.6f,2.f},{"33 m behind, 12 m up",33.f,0,12.f}};
+    const Start sts[]={{"8.8 m behind",8.8f,0,1.f},{"20.6 m beside",0,20.6f,2.f},{"33 m behind and 12 m up",33.f,0,12.f}};
     FILE* sm=openCsv("follow61_summary.csv","variant,start,fps,uneven,reach_s,gate_orbit_range_m,gate_dist_min_m,gate_dist_max_m,straight_long_p95_m,straight_lat_p95_m,straight_dist_m,whoops_height_rms_m,out_of_frame_s,max_dev_m,max_dev_phase,catchup_after_respawn_s,cam_yaw_rate_max_degs");
     FILE* tr=openCsv("follow61_traces.csv","start,variant,fps,t,phase,behind_m,lateral_m,height_above_rider_m,horizontal_m,rider_x,rider_z");
     M res[4][3][3];int fpsList[3]={30,60,144};
