@@ -573,7 +573,7 @@ static void quickMenuDraw(const GLint* vp){
     const float fy=L.y+L.h-L.pad-L.row*.5f;
     if(!drone::menuMsg.empty()){std::wstring m=fitW(wide(drone::menuMsg),L.w-2*L.pad,L.font*.8f);textV(m.c_str(),L.x+L.pad+6*u,fy-L.row*.95f,L.font*.8f,OR,OG,OB,1,false);}
     col(1,1,1,.12f);thick(L.x+L.pad,fy-L.row*.5f,L.x+L.w-L.pad,fy-L.row*.5f,1.f*u);
-    const std::wstring hint=fitW(L"D-pad / arrows: move, adjust   A / Enter: select   B / Esc: back   Select: close",L.w-2*L.pad,L.font*.62f);
+    const std::wstring hint=fitW(drone::menuByPad?L"D-pad: move   A: select   B: back   Select: close":L"Arrows: move   Enter: select   Esc: back",L.w-2*L.pad,L.font*.62f);
     textV(hint.c_str(),L.x+L.pad+6*u,fy,L.font*.62f,1,1,1,.6f,false);
     glDisable(GL_TEXTURE_2D);
 }
