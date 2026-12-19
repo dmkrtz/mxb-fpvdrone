@@ -29,6 +29,7 @@ struct Buf{
     // A NEW sample arrived (the position changed). Returns true when it was a warp (the buffer restarted).
     bool push(const Cfg& c,double now,V3 p){
         bool warp=false;
+        if(n&&now-h[n-1].t>2.0){n=0;haveOut=false;warp=true;}   // a long silence (released and locked again, a stall): start again, the old place is not a path to catch up from
         if(n){const Smp& l=h[n-1];const float dx=p.x-l.p.x,dy=p.y-l.p.y,dz=p.z-l.p.z;const float d=std::sqrt(dx*dx+dy*dy+dz*dz);const double g=std::max(now-l.t,.5*gapAvg);
             if(d>c.warpDist&&d/g>c.warpSpeed){n=0;haveOut=false;warp=true;}}
         if(n==48){for(int i=1;i<48;i++)h[i-1]=h[i];n=47;}

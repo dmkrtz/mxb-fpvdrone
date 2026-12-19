@@ -153,7 +153,7 @@ int main(){
     // ---- 9. layout ----
     {FILE* rep=nullptr;int cases=0,fail=0;const int res[][2]={{1280,720},{1366,768},{1600,900},{1920,1080},{2560,1080},{2560,1440},{3440,1440},{3840,2160},{1024,768}};
      for(auto& r:res)for(float sc:{1.f,1.35f}){const float W=float(r[0]),H=float(r[1]);Layout L=layout(W,H,sc);cases++;
-        bool ok=L.x>=0&&L.y>=0&&L.x+L.w<=W*.5f&&L.y+L.h<=H&&L.rows>=3&&L.font>=13&&L.row>L.font&&L.rows*L.row<=L.h&&(L.x+L.w)<W*.6f;   // the centre of the picture stays free
+        bool ok=L.x>=0&&L.y>=0&&L.x+L.w<=W*.5f&&L.y+L.h<=H&&L.rows>=3&&L.font>=13&&L.row>L.font&&L.rows*L.row+L.pad*2+L.row*3.85f<=L.h+L.row*2.5f&&L.pad+L.row*1.9f+L.rows*L.row<=L.h-L.pad-L.row*1.95f+.01f&&(L.x+L.w)<W*.6f;   // the centre of the picture stays free
         auto width=[&](const std::string& s){return float(s.size())*L.font*.55f;};
         for(int len:{8,24,48,90}){std::string lab(len,'W');std::string f=fit(lab,L.w-2*L.pad-12,width);ok=ok&&width(f)<=L.w-2*L.pad-12+1;}
         if(!ok){fail++;printf("  layout %dx%d scale %.2f: %.0f,%.0f %.0fx%.0f rows %d font %.1f\n",r[0],r[1],sc,L.x,L.y,L.w,L.h,L.rows,L.font);}CHECK(ok);}

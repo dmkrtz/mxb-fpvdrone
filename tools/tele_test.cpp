@@ -121,6 +121,10 @@ int main(int argc,char** argv){
     {bool fine=true;for(int run=0;run<200;run++){bool dbg=getenv("TELE_DBG")&&run==5;rs=1000+run;Truth t(10,10+frand()*40,frand()*10);int staleN=int(frand()*4);if(staleN==1)staleN=2;Net n{"rnd",5+frand()*95,frand()*.3f,frand()*.1f,frand()*.2f,frand()*.6f,frand()*.5f,staleN,frand()<.3f?3.f:0.f,.4f};auto pk=stream(t,n);NewS s;size_t ip=0;double dt=1.0/(30+frand()*120);
         for(double tt=0;tt<10;tt+=dt){while(ip<pk.size()&&pk[ip].arrive<=tt){s.push(tt,pk[ip].p);ip++;}V3 q=s.get(tt,dt);if(dbg&&tt>3.6&&tt<4.3&&int(tt*200)%2==0)printf("   t %.3f out %.1f %.1f truth %.1f %.1f n %d delay %.3f lastPkt %.3f\n",tt,q.x,q.z,t.at(tt).x,t.at(tt).z,s.b.n,s.b.delay,s.b.n?s.b.h[s.b.n-1].t:0.);if(!std::isfinite(q.x+q.y+q.z)||len(q-t.at(tt))>200){if(fine)printf("  robust: run %d t %.2f err %.1f hz %.1f lat %.2f jit %.2f spP %.2f spk %.2f loss %.2f stale %d gap %.1f delay %.3f\n",run,tt,len(q-t.at(tt)),n.hz,n.lat,n.jit,n.spikeP,n.spike,n.loss,n.stale,n.gapEvery,s.b.delay);fine=false;}if(s.b.delay<.0999||s.b.delay>.601){if(fine)printf("  robust: run %d delay %.4f\n",run,s.b.delay);fine=false;}}}
      CHECK(fine);}
+    // re-lock after a long release: the buffer starts again at the new place (review finding: it crawled from the old one)
+    {tele::Buf b;tele::Cfg c;double t=0;for(int i=0;i<60;i++){t+=1/60.;b.push(c,t,{10.f+i*.3f,0,0});b.sample(c,t,1/60.f);}
+     t+=30;tele::V3 np{500.f,0,0};b.push(c,t,np);tele::V3 q;for(int i=0;i<30;i++){t+=1/60.;q=b.sample(c,t,1/60.f);}
+     printf("  re-lock after a 30 s release: aim %.2f m from the new place after 0.5 s (was 121 m off after 9 s without the restart)\n",std::fabs(q.x-500.f));CHECK(std::fabs(q.x-500.f)<1.f&&std::fabs(b.delay-.1)<.2);}
     if(sm)fclose(sm);if(tr)fclose(tr);
     printf("%d checks, %d failed\n",checks,bad);printf(bad?"FAILED\n":"tele test ok\n");return bad!=0;
 }

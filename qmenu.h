@@ -276,7 +276,7 @@ struct Layout{float x=0,y=0,w=0,h=0,row=0,font=0,pad=0;int rows=0;};
 inline Layout layout(float W,float H,float scale=1.f){
     Layout L;const float u=H/1080.f*scale;L.font=std::clamp(24*u,13.f,64.f);L.row=L.font*1.55f;L.pad=14*u;
     L.w=std::clamp(460*u,260.f,W*.46f);L.x=24*u;L.h=H*.76f;L.y=H*.12f;
-    L.rows=std::max(3,int((L.h-L.pad*2-L.row*2.2f)/L.row));return L;}
+    L.rows=std::max(3,int((L.h-L.pad*2-L.row*3.9f)/L.row));return L;}
 // cut a label to a width, "..." at the end (width callback: pixels of a string)
 template<class W>inline std::string fit(const std::string& s,float maxW,W width){if(width(s)<=maxW)return s;std::string t=s;while(!t.empty()&&width(t+"...")>maxW)t.pop_back();return t+"...";}
 }

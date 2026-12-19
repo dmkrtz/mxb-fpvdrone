@@ -76,12 +76,12 @@ static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 static qm::Menu menu;static std::vector<qm::Page> menuView;   // menuView: the pages as of the last menu frame (what osd.h draws)
 static bool menuHold,menuByPad;                      // menuHold: Acro manual - Emergency Hover is held while the menu is open and until the throttle is back to neutral
 static std::string menuMsg;static float menuMsgT;    // a short message at the foot of the menu (a handoff that did not happen, ...)
-static int menuPick=-1,menuHand;static float menuHandT;   // a rider chosen in the menu; a pending MXB-UI hand-off (1 asked, 2 ok)
+static int menuPick=-1,menuPref=-1,menuHand;static float menuHandT;   // a rider chosen in the menu; a pending MXB-UI hand-off (1 asked, 2 ok)
 static struct{int buttons=0,delay=0;bool target=false;}menuBtn;   // chase buttons to issue (bit0 lock = Follow / release, bit1 follow = Watch / switch), after the settings took effect
 static bool mShot,mVp,mRecenter,mZero,mLine;          // one-frame requests of menu items (Reset Shot, next viewpoint, recenter camera, reset follow offset, centerline)
 static void toggle(bool on){
     tune::set("pan",0.f,false);resetCams(body.yaw);inp.resetToggles();
-    menu.closeMenu();menuHold=false;menuBtn=decltype(menuBtn){};menuPick=-1;menuHand=0;   // (a toggled Boost does not survive a switch off / on)
+    menu.closeMenu();menuHold=false;menuBtn=decltype(menuBtn){};menuPick=menuPref=-1;menuHand=0;   // (a toggled Boost does not survive a switch off / on)
     if(on&&tune::infoSeen<131)infoPending=true;   // shown (8 s) and marked as seen when the HUD really draws it
     // Replay / spectate overlay: the game toggles it with Space. Until the loader's
     // UI hiding catches the overlay, press Space for it (as before).
@@ -190,18 +190,21 @@ static void menuOpen(bool byPad){
     menu.openMenu();menuByPad=byPad;menuMsg.clear();menuHold=acro::active&&chase::mode==0;inp.cancel(true,true);fx::note("quick menu opened\n");
 }
 static void menuClose(){
-    if(!menu.open)return;menu.closeMenu();menuView.clear();inp.cancel(true,true);fx::note("quick menu closed\n");   // whatever is held must be let go before it counts again
+    if(!menu.open)return;menu.closeMenu();menuView.clear();menuHand=0;menuMsgT=0;inp.cancel(true,true);fx::note("quick menu closed\n");   // whatever is held must be let go before it counts again
 }
 static void menuModePlan(qm::Op want){
     const qm::Plan pl=qm::plan(want,chase::mode);if(!pl.ok)return;
+    int pick=-1;
+    if(pl.needTarget&&chase::mode==0&&!riderOk(chase::preferId)){pick=nearestRider();if(pick<0){menuMsg="No rider to follow yet";return;}}   // no target: nothing is changed
     if(pl.custom){if(!tune::menuCustom())menuMsg="No custom set-up saved yet";}
     else{
         if(pl.fmode>=0)tune::menuMode(pl.fmode);
+        if(pl.ccManual==2){const int b=int(tune::g("cc_manual")+.5f);if(b!=2)ccBeforeTL=b;}
         if(pl.ccManual>=0)tune::menuSet("cc_manual",float(pl.ccManual));
         if(pl.shot>=0)tune::menuSet("shot_preset",float(pl.shot));
     }
     menuBtn.buttons=pl.buttons;menuBtn.delay=2;menuBtn.target=pl.needTarget;
-    if(pl.needTarget&&chase::mode==0&&!riderOk(chase::preferId)){const int n=nearestRider();if(n>=0)menuPick=n;else{menuMsg="No rider to follow yet";menuBtn.buttons=0;}}
+    if(pick>=0){menuPick=pick;menuPref=pick;}
 }
 static void menuExec(const std::vector<qm::Cmd>& cmds){
     for(auto& c:cmds){
@@ -212,11 +215,12 @@ static void menuExec(const std::vector<qm::Cmd>& cmds){
         if(c.t==qm::Cmd::SET){
             if(c.id=="hud_visible"){hideHud=!(c.v>.5f);continue;}
             if(c.id=="fmode"){const int v=int(c.v+.5f);if(v>0&&chase::mode!=0)menuModePlan(v==1?qm::OP_ACRO:v==2?qm::OP_ANGLE:v==3?qm::OP_HORIZON:qm::OP_TRAINER);else tune::menuMode(v);continue;}
+            if(c.id=="cc_manual"&&int(c.v+.5f)==2){const int b=int(tune::g("cc_manual")+.5f);if(b!=2)ccBeforeTL=b;}   // B (release Target Lock) goes back to what it was
             if(!tune::menuSet(c.id.c_str(),c.v))fx::note("quick menu: unknown setting %s\n",c.id.c_str());
             continue;}
         const std::string& id=c.id;
         if(id.rfind("op:",0)==0){menuModePlan(qm::Op(atoi(id.c_str()+3)));}
-        else if(id.rfind("pick:",0)==0){menuPick=atoi(id.c_str()+5);}
+        else if(id.rfind("pick:",0)==0){menuPick=atoi(id.c_str()+5);menuPref=menuPick;}
         else if(id=="reset_shot")mShot=true;
         else if(id=="vp_next")mVp=true;
         else if(id=="view")nextView();
@@ -229,6 +233,7 @@ static void menuExec(const std::vector<qm::Cmd>& cmds){
 }
 // One frame of the menu: its own input (the layer is not read meanwhile), the MXB-UI hand-off, the emergency hover handover.
 static void menuFrame(const input::Raw& raw,float dt,const input::Layer::Global& gl){
+    if(!menuMsg.empty()&&menuMsgT<=0)menuMsgT=4.f;                  // a message stays for 4 s
     if(menuMsgT>0&&(menuMsgT-=dt)<=0)menuMsg.clear();
     if(menuHand==1){   // verify a hand-off: the host's window must really be open on the drone's page, else the drone's pages stay and say so
         menuHandT+=dt;bool mine=false;
@@ -299,16 +304,18 @@ static void controls(HDC dc,bool track){
     else if(gl.f6Hold)menuOpen(false);
     input::Frame fr;fr.dt=dt;fr.kb=raw.focused;   // (an empty frame while the menu owns the input: the flight sees no stick, no button)
     if(!menu.open)fr=inp.frame(raw,dt,ictx);
-    if(!menu.open&&!menuWas&&fr.quick){menuOpen(true);if(menu.open){fr=input::Frame{};fr.dt=dt;fr.kb=raw.focused;}}   // Select hold / tap, R3 + Select (Classic), the player's own key
+    if(!menu.open&&!menuWas&&fr.quick){menuOpen(raw.padOk&&!raw.keyMenu);if(menu.open){fr=input::Frame{};fr.dt=dt;fr.kb=raw.focused;}}   // Select hold / tap, R3 + Select (Classic), the player's own key
     // chase buttons and one-frame requests of the menu (after the settings took effect a frame or two earlier)
-    if(menuBtn.buttons){if(menuBtn.delay>0)menuBtn.delay--;else{if(menuBtn.buttons&1)fr.lock=true;if(menuBtn.buttons&2)fr.follow=true;menuBtn.buttons=0;}}
+    if(menuBtn.buttons){if(menuBtn.delay>0)menuBtn.delay--;else{if(menuBtn.buttons&1)fr.lock=true;if(menuBtn.buttons&2)fr.follow=true;menuBtn.buttons=0;
+        if(chase::mode==0&&menuPref>=0&&riderOk(menuPref))chase::pickId=menuPref;}}   // the rider chosen in the menu is the one who gets followed (also with Classic, where the crosshair would choose)
     if(mShot){fr.resetShot=true;mShot=false;}if(mVp){fr.vpNext=true;mVp=false;}if(mRecenter){fr.recenter=true;mRecenter=false;}if(mZero){fr.zero=true;mZero=false;}if(mLine){fr.line=true;mLine=false;}
     // Acro manual: Emergency Hover while the menu is open, and after it closes until the throttle is back to neutral (no throttle spike, no flight mode change)
     if(menuHold&&!menu.open){
         const bool sticks=std::abs(int(raw.lx))<7000&&std::abs(int(raw.ly))<7000&&std::abs(int(raw.rx))<7000&&std::abs(int(raw.ry))<7000;
         const bool thr=tune::layout==1&&tune::thrIn==0?std::fabs(input::triggerC(raw.rt,input::g_cal.safe().dzT)-acro::hoverThr())<.12f:(raw.lt<25&&raw.rt<25);
         if(!raw.padOk||(sticks&&thr))menuHold=false;}
-    if(menuHold||(menu.open&&acro::active&&chase::mode==0)){fr.hovL=fr.hovR=true;}
+    if(menu.open&&acro::active&&chase::mode==0)menuHold=true;   // also when acro was switched on from inside the menu
+    if(menuHold){fr.hovL=fr.hovR=true;}
     if(chase::mode&&menuPick>=0){chase::pickId=menuPick;menuPick=-1;}
     const input::Frame f=fr;
     input::g_diag=inp.diag;   // (the controller preview on the OSD, osd.h)
