@@ -78,7 +78,7 @@ static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 // alpha.6: Quick Menu state (the menu itself is below, before controls())
 static qm::Menu menu;static std::vector<qm::Page> menuView;   // menuView: the pages as of the last menu frame (what osd.h draws)
 static bool menuHold,menuByPad,menuHintPad;                      // menuHold: Acro manual - Emergency Hover is held while the menu is open and until the throttle is back to neutral
-static resume::Keeper resumeK;   // alpha.6.1c: a drone that a session change switched off comes back by itself (resume.h)
+static resume::Guard guardK;static resume::Keeper resumeK;   // alpha.6.1c: a drone that a session change switched off comes back by itself (resume.h)
 static std::string eventKey(){if(H&&H->abi>=7&&H->event){char b[300];snprintf(b,sizeof b,"%s|%s|%s",H->event->trackId,H->event->track,H->event->server);return b;}return "";}
 static std::string menuMsg;static float menuMsgT;    // a short message at the foot of the menu (a handoff that did not happen, ...)
 static int menuPick=-1,menuPref=-1,menuHand;static float menuHandT;   // a rider chosen in the menu; a pending MXB-UI hand-off (1 asked, 2 ok)
@@ -732,6 +732,10 @@ static void frame(HDC dc){
     controls(dc,chase::frame.count>0||world);
     if(!enabled)return;
     if(!H->camera->installed){toggle(false);return;}
+    {static ULONGLONG gt;static bool was;const ULONGLONG t=GetTickCount64();const double dt=gt?std::min(1.0,double(t-gt)/1000.0):0;gt=t;
+     const bool hands=guardK.update(chase::frame.count,*H->stage,dt);
+     if(hands!=was){was=hands;fx::note(hands?"drone: the race feed fell to 0 outside the track (event ending?) - hands off the game camera for 3 s\n":"drone: hands-off period over\n");}
+     if(hands){H->camera->override_=false;return;}}
     holdExternalCamera();fovDiag();
     {GLint vp[4];glGetIntegerv(GL_VIEWPORT,vp);memset(lens,0,sizeof lens);
      lens[5]=1.73f;lens[0]=vp[2]>0?lens[5]*vp[3]/vp[2]:lens[5];lens[11]=-1;}
