@@ -190,6 +190,7 @@ static int pickId=-1;   // alpha.6: a rider picked in the Quick Menu: switches t
 static int aimId=-1,cycle,preferId=-1;   // preferId (alpha.5, Modern): the rider the pilot selected with the d-pad; A / Y take him instead of the one under the crosshair
 static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash,dbgBrake,debug;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng,idleSide,manualT,idleUp;
+static bool idleHold,orbOn;   // alpha.6.1: a chosen standstill side (Consistent) - Reset Shot / R3 / B end it (the drone returns to the formation behind the rider)
 static V prev,speed,aim;static float baseY,lookY;   // aim: smoothed target (network updates arrive in steps)
 static float bearing,accel;static bool riderCrashed;   // the followed rider is crashed (drone.h: Top Down keeps its heading)
 static double delayNow=.1;
@@ -224,7 +225,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     if(mode==2){
         if(line){useLine=!useLine;fx::note("chase centerline=%d\n",int(useLine));}
         const bool indep=tune::g("man_indep")>.5f;
-        if(zero||resetForm){offSide=offUp=0;offFar=1;manualT=0;idleUp=0;man=mform::S{};fx::note("chase offset reset%s\n",resetForm?" (Reset Shot)":"");}   // (the manual orbit of a standing rider ends too; the follower flies back to the formation, nothing jumps)
+        if(zero||resetForm){offSide=offUp=0;offFar=1;manualT=0;idleUp=0;idleHold=false;orbOn=false;man=mform::S{};fx::note("chase offset reset%s\n",resetForm?" (Reset Shot)":"");}   // (the manual orbit of a standing rider ends too; the follower flies back to the formation, nothing jumps)
         idleSide=side;
         if(indep){   // alpha.5e: the stick is a velocity command of its own (orbit angle, distance, height), fed forward into the follower - see manual_form.h
             mform::In mi;mi.side=idleT<=1.5f?side:0.f;mi.closer=closer;mi.climb=climb;mi.boost=manBoost;mi.radius=manRadius;mi.lag=manLag;mi.follMax=tune::g("maxspeed");mi.dt=dt;
@@ -293,6 +294,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         }
         if(want>=0)for(int i=0;i<frame.count;i++){auto& r=frame.riders[i];if(r.id!=want||!valid(r))continue;
             bool starting=!mode;
+            if(starting){offFar=1;offUp=offSide=0;}   // alpha.6.1: F6 / a new start begins behind the rider with the preset (nothing left over from an earlier flight)
             resetFollowState();id=r.id;prev=point(r);aim=prev;lookY=aim.y;speed={};accel=0;switchT=30.f;
             if(starting){stamp=frame.stamp;bearing=heading;mode=2;baseY=aim.y;}
             fx::note("chase %s id=%d\n",starting?"auto-follow":"selected in the game's list",id);break;}
@@ -307,16 +309,15 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         speed={};accel=0;bearing=heading;mode=lock?2:1;aim=point(r);baseY=lookY=aim.y;
         // The distance the pilot chose is the new base: following keeps it (also in
         // corners, before jumps and while he stands) until B resets it.
-        {V d=V{eye[0],eye[1],eye[2]}-aim;float h=hypotf(d.x,d.z);
-         offFar=std::clamp(h/(4.6f*std::max(.3f,tune::g("dist"))),.45f,6.f);
-         offUp=std::clamp(d.y-tune::g("height"),-1.8f,18.f);offSide=0;}
+        {const V d=V{eye[0],eye[1],eye[2]}-aim;
+         form::lockBase(tune::g("follow_style")>.5f,hypotf(d.x,d.z),d.y,tune::g("dist"),tune::g("height"),offFar,offUp,offSide);}   // alpha.6.1: Consistent starts from the preset, not from where the drone happens to be
         fx::note("chase locked id=%d mode=%d progress=%.4f length=%.1f base x%.2f up %.1f\n",id,mode,r.progress,total,offFar,offUp);
         lock=follow=false;
     }
     if(!mode){springInit=true;return false;}
     if(follow){mode=mode==1?2:1;
-        if(mode==2){V d=V{eye[0],eye[1],eye[2]}-aim;   // watch -> follow: from where it is now
-            offFar=std::clamp(hypotf(d.x,d.z)/(4.6f*std::max(.3f,tune::g("dist"))),.45f,6.f);offUp=std::clamp(d.y-tune::g("height"),-1.8f,18.f);offSide=0;}
+        if(mode==2){const V d=V{eye[0],eye[1],eye[2]}-aim;   // watch -> follow (Dynamic: from where it is now; Consistent: the preset)
+            form::lockBase(tune::g("follow_style")>.5f,hypotf(d.x,d.z),d.y,tune::g("dist"),tune::g("height"),offFar,offUp,offSide);}
         fx::note("chase mode=%d base x%.2f\n",mode,offFar);}
     const race::Rider* rider=nullptr;
     for(int i=0;i<frame.count;i++)if(frame.riders[i].id==id&&valid(frame.riders[i]))rider=&frame.riders[i];
@@ -456,20 +457,24 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             float want=std::clamp(freeL/L,3.3f/L,1.f);
             cut+=(want-cut)*(1-expf(-(want<cut?10.f:2.f)*dt));blocked=cut<.97f;
             goal=p+n*(L*std::min(cut,1.f));}}
-        // Standing rider: slowly orbit around him.
+        // Standing rider. Dynamic (1.3.2): slowly orbit around him, pull out and up for a reveal. Consistent (alpha.6.1): nothing of the kind - the drone holds the
+        // chosen position (behind him); only the stick flies round him, and the side chosen stays until he rides again.
         idleT=pace<1.5f?idleT+dt:0;
-        if(idleT>1.5f){
-            if(idleT-dt<=1.5f)orbitAng=atan2f(pos.x-p.x,pos.z-p.z);
+        const bool dynIdle=fstyle==form::Style::Dynamic;
+        if(idleT<=0)idleHold=false;
+        if(form::idleOrbit(dynIdle,idleT,fabsf(idleSide)>.1f,idleHold)){
+            if(!orbOn)orbitAng=atan2f(pos.x-p.x,pos.z-p.z);orbOn=true;
             // Stick overrides the idle orbit: left/right flies round him, forward/back
-            // changes the distance (offFar), LT/RT the height; auto-orbit resumes 3 s after.
-            if(fabsf(idleSide)>.1f){orbitAng-=idleSide*1.3f*dt;manualT=3.f;}   // (orbitAng is the compass bearing rider -> drone; it grows clockwise seen from above, which is to the LEFT of the picture: stick right = fly round to the right, so it must shrink - 1.3.2 had this the wrong way round)
-            // On its own: no flat circle - the pilot drifts round him, slowly pulls
-            // out wide and up for a reveal, then sinks back in close and low.
-            else if(manualT>0)manualT-=dt;else orbitAng+=.35f*(.75f+.35f*sinf(idleT*.13f))*dt;
-            float breathe=manualT>0?1.f:1.15f+.45f*sinf(idleT*.21f);
-            idleUp+=((manualT>0?0.f:1.6f*(.5f-.5f*cosf(idleT*.16f)))-idleUp)*(1-expf(-1.5f*dt));
-            goal=p+V{sinf(orbitAng),0,cosf(orbitAng)}*(std::max(4.5f*farK,gap)*breathe);
-        }else idleUp*=expf(-2.f*dt);
+            // changes the distance (offFar), LT/RT the height; Dynamic: auto-orbit resumes 3 s after.
+            if(fabsf(idleSide)>.1f){orbitAng-=idleSide*1.3f*dt;manualT=3.f;idleHold=true;}   // (orbitAng is the compass bearing rider -> drone; it grows clockwise seen from above, which is to the LEFT of the picture: stick right = fly round to the right, so it must decrease)
+            else if(dynIdle){
+                // On its own: no flat circle - the pilot drifts round him, slowly pulls
+                // out wide and up for a reveal, then sinks back in close and low.
+                if(manualT>0)manualT-=dt;else orbitAng+=.35f*(.75f+.35f*sinf(idleT*.13f))*dt;}
+            const float breathe=!dynIdle||manualT>0?1.f:1.15f+.45f*sinf(idleT*.21f);
+            idleUp+=((!dynIdle||manualT>0?0.f:1.6f*(.5f-.5f*cosf(idleT*.16f)))-idleUp)*(1-expf(-1.5f*dt));
+            goal=p+V{sinf(orbitAng),0,cosf(orbitAng)}*(dynIdle?std::max(4.5f*farK,gap)*breathe:gap);
+        }else{orbOn=false;idleUp*=expf(-2.f*dt);}
         if(crashed)idleT=0;   // no idle orbit round a crashed rider
         if(crashK>0){V cg=p+crashDir*crashR;goal.x+=(cg.x-goal.x)*crashK;goal.z+=(cg.z-goal.z)*crashK;}
         // Height: terrain under the drone's own spot (so it drops into dips and

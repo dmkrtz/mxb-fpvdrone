@@ -19,6 +19,17 @@ inline float gap(Style s,bool useLine,float pace,float dist,float farK){
     const float base=useLine?4.3f:4.8f,cap=useLine?5.2f:5.8f;
     return (s==Style::Dynamic?std::min(base+.03f*pace,cap):4.6f)*dist*farK;   // Consistent: 4.6 = the divisor of the lock (offFar = distance / (4.6 * dist)), so the distance the pilot had is the distance it keeps
 }
+// The base of a new lock (a Follow started from free flight, Watch -> Follow). Dynamic (1.3.2 / alpha.4): the distance and height the pilot has at that moment
+// become the base (offFar = horizontal distance / (4.6 * Distance), offUp = height - setting). Consistent (alpha.6.1): the base IS the preset - 1.0 x the
+// Distance setting, the Height setting, centred behind; where the drone happens to be (an approach from 20 m, a side view) is never taken over. The drone flies there.
+inline void lockBase(bool dynamic,float horizDist,float dy,float distSetting,float heightSetting,float& offFar,float& offUp,float& offSide){
+    offSide=0;
+    if(dynamic){offFar=std::clamp(horizDist/(4.6f*std::max(.3f,distSetting)),.45f,6.f);offUp=std::clamp(dy-heightSetting,-1.8f,18.f);}
+    else{offFar=1.f;offUp=0.f;}
+}
+// A standing rider (idleT = seconds below 1.5 m/s): does the drone leave the formation and fly round him? Dynamic: always after 1.5 s (1.3.2, a slow reveal orbit).
+// Consistent (alpha.6.1): only while the pilot moves the stick, and it stays where he left it until the rider rides again.
+inline bool idleOrbit(bool dynamic,float idleT,bool stick,bool hold){return idleT>1.5f&&(dynamic||stick||hold);}
 struct Form{float orbitA=0,orbitRate=0,jumpPrep=0,flipT=0,want=0;};
 struct In{
     Style style=Style::Consistent;bool useLine=true;

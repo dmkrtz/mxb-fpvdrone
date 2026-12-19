@@ -145,7 +145,7 @@ static void unitTests(){
      printf("  vertical tracking 0 %%: after a 6 m climb the aim height is %.2f m from the rider 4 s later\n",lagEnd);CHECK(lagEnd<.5f);}
     // the shot presets: the table
     {int n;auto b=shots::table(shots::BROADCAST,n);auto find=[&](const shots::KV* t,int m,const char* k){for(int i=0;i<m;i++)if(!strcmp(t[i].key,k))return t[i].v;return -999.f;};
-     CHECK(find(b,n,"dist")==1.5f&&find(b,n,"height")==4.f&&find(b,n,"chase")==1.f&&find(b,n,"accel")==4.f&&find(b,n,"maxspeed")==45&&find(b,n,"alt_ctrl")==0&&find(b,n,"hz_follow")==100&&find(b,n,"follow_style")==0&&find(b,n,"orbit")==0&&find(b,n,"sw_smooth")==1);
+     CHECK(find(b,n,"dist")==2.6f&&find(b,n,"height")==4.f&&find(b,n,"chase")==1.f&&find(b,n,"accel")==4.f&&find(b,n,"maxspeed")==45&&find(b,n,"alt_ctrl")==0&&find(b,n,"hz_follow")==100&&find(b,n,"follow_style")==0&&find(b,n,"orbit")==0&&find(b,n,"sw_smooth")==1);
      int m;auto h=shots::table(shots::HYBRID,m);CHECK(find(h,m,"dist")==1.05f&&find(h,m,"height")==1.4f&&find(h,m,"chase")==1.8f&&find(h,m,"accel")==6.f&&find(h,m,"maxspeed")==60&&find(h,m,"alt_ctrl")==1&&find(h,m,"hz_follow")==70);
      CHECK(shots::inShot("dist")&&shots::inShot("alt_ctrl")&&!shots::inShot("pan_limit")&&shots::table(shots::CUSTOM,n)==nullptr);}
 }
