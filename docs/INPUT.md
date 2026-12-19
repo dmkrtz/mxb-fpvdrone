@@ -102,7 +102,7 @@ Hauptseite: Betriebsarten (Watch, Follow, Broadcast, Free Flight, Target Lock, F
 
 ### MXB-UI (optional, API 4)
 
-API 4 (`OpenWindow`, `CloseWindow`, `GetWindowState`, `GetInputCapture`, `GetSettingsKey`, Ereignis `window`) existiert **nur auf dem Branch `claude/api4` von dmkrtz/mxb-ui** (2dd6360, 647fb36), nicht in Preview 1.2.19 (API 3). `mxbui_plugin_api.h` ist die Kopie dieses Headers (nur lesen). Die Drohne ruft ihn nur mit `api->version >= 4` auf (`tune::uiApi4()`), nie mit veralteten Zeigern.
+API 4 (`OpenWindow`, `CloseWindow`, `GetWindowState`, `GetInputCapture`, `GetSettingsKey`, Ereignis `window`) ist in **MXB-UI Preview 1.2.20** veröffentlicht (Tag `preview-v1.2.20`, aus Branch `claude/api4` 2dd6360, 647fb36); Preview 1.2.19 und main davor haben API 3. `mxbui_plugin_api.h` ist die Kopie des veröffentlichten Headers (nur lesen; gleich bis auf einen Kommentar zu Sprachen). Die Drohne ruft ihn nur mit `api->version >= 4` auf (`tune::uiApi4()`), nie mit veralteten Zeigern.
 - `GetInputCapture` (Tasten/Pad hat MXB-UI): die Drohne ignoriert F6/Esc/Tasten/Pad, bricht Gehaltenes ab und schließt ihr Menü.
 - Eintrag "Open in MXB-UI" erscheint **nur**, wenn `OpenWindow` verfügbar ist (`tune::uiCanOpen`); öffnet das Fenster nur auf Anforderung; erscheint innerhalb von 1,5 s kein Fenster (`GetWindowState`), meldet die Drohne "MXB-UI did not open its window: use these pages" und die eigenen Seiten bleiben nutzbar. Das Kürzel von MXB-UI (`GetSettingsKey`) wird nur gezeigt, wenn es geliefert wird; sonst steht kein Kürzel da.
 - Ohne MXB-UI fehlt der Eintrag; kein Fenster wird je in eine Warteschlange gestellt.

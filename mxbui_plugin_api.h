@@ -1,4 +1,4 @@
-// Vendor copy of src/mxbui_plugin_api.h of dmkrtz/mxb-ui, branch claude/api4 (2dd6360 + 647fb36: API 4, not yet in a MXB-UI Preview). Read-only reference: the drone calls version 3 / 4 functions only after checking api->version.
+// Vendor copy of src/mxbui_plugin_api.h of dmkrtz/mxb-ui, tag preview-v1.2.20 (API 4, published Preview 1.2.20). Read-only reference: the drone includes it for the types and calls API 4 only when api->version >= 4.
 /*
  * mxbui_plugin_api.h - settings interface of MXB-UI for other plugins
  *
@@ -39,7 +39,7 @@
  *   "lang": { "de": { "English text": "Deutsch" } },   // optional: translations of your own texts for the interface language MXB-UI
  *                                                // told you (event {"type":"lang","code":"de"}) - the English text is the key,
  *                                                // "{0}" a placeholder; send it once. Or ship lang\<code>.json in your data
- *                                                // folder and send nothing (documentation: "Translations")
+ *                                                // folder and send nothing (documentation: "Translations"; languages: en, de, es, fi, fr, it, pt, ru)
  *   "pages": [                                   // the plugin's pages (left list), in order
  *     { "id": "general", "label": "General", "group": "Basics",   // group: optional heading in the list
  *       "items": [ ... ] },                      // items: optional - see "page" below
