@@ -48,9 +48,9 @@ static Path lap(){
     sp.post=[](float t,RiderState& r){if(t>=52.f){r.x+=18.f;r.z+=18.f;}if(t>=47.2f&&t<52.f){r.y+=.12f*std::sin(t*9.f)*std::exp(-(t-47.2f));r.x+=.25f*std::sin(t*7.f)*std::exp(-(t-47.2f));}};
     return build(sp);
 }
-struct Var{const char* name;bool legacyIdle,inherit;float dist,height,chase,accel,maxspeed;alt::Mode am;};
+struct Var{const char* name;bool legacyIdle,inherit;float dist,height,chase,accel,maxspeed;alt::Mode am;float swing=0;};
 struct Start{const char* name;float behind,side,up;};
-struct M{std::vector<float> longE,latE;float gateRange=0,distGateMin=1e9f,distGateMax=0,outFrame=0,maxDev=0;const char* maxPhase="";float tReach=-1,tCatch=-1,steadyDist=0,vertRmsWhoops=0,jitter=0;float camMax=0;};
+struct M{float minDist=1e9f;std::vector<float> longE,latE;float gateRange=0,distGateMin=1e9f,distGateMax=0,outFrame=0,maxDev=0;const char* maxPhase="";float tReach=-1,tCatch=-1,steadyDist=0,vertRmsWhoops=0,jitter=0;float camMax=0;};
 static const char* phaseOf(float t){return t<10?"gate":t<13?"launch":t<24?"straight":t<26?"braking":t<30?"berm":t<32?"exit":t<40?"whoops":t<46?"jump":t<52?"crash":t<58?"respawn":"ride";}
 static M run(const Path& path,const Var& v,const Start& st,int fps,bool uneven,FILE* csv,const char* tag){
     M m;form::Form F;float offFar=1,offUp=0,offSide=0;
@@ -80,7 +80,7 @@ static M run(const Path& path,const Var& v,const Start& st,int fps,bool uneven,F
         const V3 p=aim;const float pace=std::hypot(speed.x,speed.z);
         // formation
         const float gap=form::gap(style,false,pace,v.dist,offFar);
-        form::In fi;fi.style=style;fi.useLine=false;fi.gap=gap;fi.dist=v.dist;fi.farK=offFar;fi.rampAhead=r.ramp;fi.air=r.air;fi.crashed=r.crashed;fi.antTurn14=r.turn14;fi.maxOrbitDeg=65.f;fi.jumpclimb=1.2f;fi.dt=dt;
+        form::In fi;fi.style=style;fi.useLine=false;fi.gap=gap;fi.dist=v.dist;fi.farK=offFar;fi.rampAhead=r.ramp;fi.air=r.air;fi.crashed=r.crashed;fi.antTurn14=r.turn14;fi.maxOrbitDeg=65.f;fi.swing=v.swing;fi.jumpclimb=1.2f;fi.dt=dt;
         const form::Out fo=form::step(F,fi);
         const float riderHead=pace>1.5f?std::atan2(speed.x,speed.z):bearing;
         bearing+=std::clamp(wrap(riderHead-bearing)*(1-std::exp(-10.f*dt)),-5.f*dt,5.f*dt);
@@ -129,7 +129,7 @@ static M run(const Path& path,const Var& v,const Start& st,int fps,bool uneven,F
          const float behind=-(dx*hx+dz*hz),lat=dx*hz-dz*hx;const float want=4.6f*v.dist;
          const float eL=behind-want,eT=lat;const float tt=float(t);
          if(csv&&step%std::max(1,fps/20)==0)fprintf(csv,"%s,%s,%d,%.3f,%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n",tag,v.name,fps,tt,phaseOf(tt),behind,lat,pos.y-rn.y,std::hypot(dx,dz),rn.x,rn.z);
-         const float dist=std::hypot(dx,dz);
+         const float dist=std::hypot(dx,dz);if(tt>=4.f&&!r.crashed&&!(tt>=52.f&&tt<56.f))m.minDist=std::min(m.minDist,dist);
          if(tt>=2&&tt<10){m.distGateMin=std::min(m.distGateMin,dist);m.distGateMax=std::max(m.distGateMax,dist);}
          if(tt>=15&&tt<24){m.longE.push_back(std::fabs(eL));m.latE.push_back(std::fabs(eT));}
          if(!reached&&std::fabs(eL)<1.5f&&std::fabs(eT)<1.f&&tt>.1f){reached=true;m.tReach=tt;}
@@ -173,6 +173,15 @@ static SideR sideDrive(int fps,bool spike){
     }
     return o;
 }
+
+// a fast hairpin (the SX berm at 36 km/h after hard braking): swing-out must not make the distance worse. NOTE: this simplified model does NOT reproduce the 3 m closeness seen in the recordings (closest 5.4 m with and without swing), so the cause of that is still open (see flwcsv log)
+static Path hairpin(){
+    Spec sp;sp.name="hairpin";sp.T=24.f;sp.tMetric=0;
+    sp.speed=[](float t){return t<8?20.f:t<9.2f?20.f-10.f*sstep(8,9.2f,t):t<11.4f?10.f:t<13.5f?10.f+8.f*sstep(11.4f,13.5f,t):18.f;};
+    sp.yawRate=[](float t){return t>=9.2f&&t<11.4f?3.14159f/2.2f:0.f;};
+    sp.groundH=[](float t){return 0.f;};
+    return build(sp);
+}
 int main(int argc,char** argv){
     if(argc>1)outDir=argv[1];
     printf("== Follow defaults alpha.6.1 in the simplified follower model (not the game) ==\n");
@@ -214,6 +223,13 @@ int main(int argc,char** argv){
      CHECK(std::fabs(val(shots::BROADCAST,"dist")*4.6f-12.f)<.1f);CHECK(val(shots::BROADCAST,"height")==4.f);CHECK(val(shots::BROADCAST,"alt_ctrl")==0);
      CHECK(val(shots::HYBRID,"dist")==1.05f);CHECK(shots::inShot("dist")&&shots::inShot("height"));
      printf("  presets: Classic Chase %.2f m behind / %.1f m up; Broadcast %.1f m behind / %.1f m up\n",val(shots::CLASSIC,"dist")*4.6f,val(shots::CLASSIC,"height"),val(shots::BROADCAST,"dist")*4.6f,val(shots::BROADCAST,"height"));}
+    // hairpin: corner swing-out keeps the chosen distance (no cutting across), the distance stays within reach of the setting
+    {const Path hp=hairpin();float d0=0,d6=0;
+     for(float sw:{0.f,.6f}){Var v{"Classic Chase",false,false,1.3f,1.8f,3.4f,10.5f,75,alt::Terrain,sw};
+        for(int fps:{30,60,144}){M m=run(hp,v,sts[0],fps,false,nullptr,"hairpin");if(fps==60){(sw>0?d6:d0)=m.minDist;}
+            printf("  hairpin swing %.0f %% %3d fps: closest %.2f m (setting %.1f m)\n",sw*100,fps,m.minDist,4.6f*1.3f);
+            if(sw>0)CHECK(m.minDist>=4.5f);}}
+     CHECK(d6>=d0-.05f);printf("  hairpin closest at 60 fps: %.2f m without swing-out, %.2f m with 60 %%\n",d0,d6);}
     if(sm)fclose(sm);if(tr)fclose(tr);
     printf("%d checks, %d failed\n",checks,bad);printf(bad?"FAILED\n":"follow61 test ok\n");return bad!=0;
 }

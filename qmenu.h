@@ -132,6 +132,7 @@ inline std::string describe(const Item& i){
         {"hud_visible","The same as Space / H: hides the whole overlay for a moment. Your HUD selection stays exactly as it is."},
         {"follow_style","Consistent keeps a fixed gap behind the rider. Dynamic widens and narrows the gap with speed."},
         {"alt_ctrl","How the height is held: Stable (smoothed terrain), Terrain Follow (close to the ground), Dynamic."},
+        {"swing","How far the drone swings to the outside of a corner (Consistent style). 0 keeps it straight behind the rider."},
         {"dist","Follow distance. 1.3 is about 6 m behind the rider, 2.6 about 12 m."},
         {"height","Follow height above the ground under the rider, in metres."},
         {"reset_follow","The drone flies back to its place behind the rider (preset position). Nothing jumps."},
@@ -181,7 +182,7 @@ inline std::vector<Page> pages(const Env& e){
      add(*p,act("recenter","Recenter camera"));add(*p,act("reset_zoom","Reset zoom"));}
     {Page* p=mk("follow","Follow");
      add(*p,chs(e,"follow_style"));add(*p,chs(e,"alt_ctrl"));add(*p,chs(e,"shot_preset"));
-     if(hasNum(e,"dist"))add(*p,num(e,"dist"));if(hasNum(e,"height"))add(*p,num(e,"height"));
+     if(hasNum(e,"dist"))add(*p,num(e,"dist"));if(hasNum(e,"height"))add(*p,num(e,"height"));if(hasNum(e,"swing"))add(*p,num(e,"swing"));
      add(*p,act("reset_follow","Reset follow position"));add(*p,act("line","Centerline"));}
     {Page* p=mk("more","More");
      add(*p,chs(e,"fmode"));add(*p,chs(e,"ctrl_scheme"));add(*p,chs(e,"ctrl_profile"));add(*p,chs(e,"ctl_preset"));

@@ -437,7 +437,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         else crashK=std::max(0.f,crashK-dt/1.5f);
         {form::Form F;F.orbitA=orbitA;F.orbitRate=orbitRate;F.jumpPrep=jumpPrep;F.flipT=formFlipT;
          form::In fi;fi.style=fstyle;fi.useLine=useLine;fi.gap=gap;fi.dist=tune::g("dist");fi.farK=farK;fi.rampAhead=rampAhead;fi.air=air;fi.crashed=crashed;
-         fi.antTurn14=antTurn14;fi.maxOrbitDeg=tune::g("orbit");fi.jumpclimb=tune::g("jumpclimb");fi.dt=dt;
+         fi.antTurn14=antTurn14;fi.swing=tune::g("swing")*.01f;fi.maxOrbitDeg=tune::g("orbit");fi.jumpclimb=tune::g("jumpclimb");fi.dt=dt;
          const form::Out fo=form::step(F,fi);
          orbitA=F.orbitA;orbitRate=F.orbitRate;jumpPrep=F.jumpPrep;formFlipT=F.flipT;dbgWant=fo.want;g2=fo.g2;radius=fo.radius;formClimb=fo.climb;}
         const float manA=tune::g("man_indep")>.5f?man.ang:0.f;   // the pilot's own orbit angle on top of the automatic one
@@ -589,6 +589,14 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
                 if(D<2.f)switchT=0;}}
         else swS.active=false;
         swPrevT=switchT;
+        // alpha.6.1: the follow log for measured fixes (Ctrl+D on, 20 lines a second, one comma separated line each; the header comes first). Everything that decides where
+        // the drone is relative to the rider: his motion, the drone's state and demand, the formation, the rules that interfere.
+        if(debug){static float lc;static bool hdr;lc+=dt;
+            if(!hdr){hdr=true;fx::note("flwcsv,t,id,mode,rx,ry,rz,rvx,rvz,dx,dy,dz,dvx,dvy,dvz,horiz,behind,lat,gap,gx,gz,gdist,orbit,air,ramp,crash,crashK,wall,cut,switchT,dvx_cmd,dvz_cmd,baseY,ref,pace,paceAvg,offFar,offUp,offSide,idleT,dt\n");}
+            if(lc>=.05f){lc=0;const V hv=speed.flat().len()>1.5f?speed.flat().unit():back*-1.f;const V rel=pos-p;
+                fx::note("flwcsv,%.2f,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.1f,%.2f,%.2f,%d,%.2f,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.4f\n",
+                    float(GetTickCount64()%1000000)*.001f,id,mode,p.x,p.y,p.z,speed.x,speed.z,pos.x,pos.y,pos.z,v.x,v.y,v.z,hypotf(rel.x,rel.z),-(rel.x*hv.x+rel.z*hv.z),rel.x*hv.z-rel.z*hv.x,gap,goal.x,goal.z,hypotf(goal.x-pos.x,goal.z-pos.z),
+                    orbitA*57.3f,air,rampAhead,crashed?1:0,crashK,blocked?1:0,cut,switchT,desired.x,desired.z,baseY,groundRef,pace,paceAvg,offFar,offUp,offSide,idleT,dt);}}
         {dbgDist=(pos-p).len();static float lt;lt+=dt;if(debug&&lt>.25f){lt=0;
             fx::note("flw orbit=%+.0f want=%+.0f rate=%+.0f dist=%.1f curv=%+.0f air=%.1f crash=%d wall=%d brake=%d\n",orbitA*57.3f,dbgWant*57.3f,orbitRate*57.3f,dbgDist,antTurn14*57.3f,air,dbgCrash?1:0,blocked?1:0,dbgBrake?1:0);}}
         // alpha.5e: the acceleration of the goal the stick causes goes straight into the force (see manual_form.h: with it the manual part is tracked exactly)

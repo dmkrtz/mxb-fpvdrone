@@ -26,6 +26,7 @@ static P ps[]={
  {"maxspeed","Max speed","follow",75,20,100,5,"%.0f m/s",{65,75,85}},
  {"anticip","Corner anticipation (Dynamic)","follow",1,0,2,.05f,"%.2f",{.85f,1,1.2f}},
  {"orbit","Orbit angle in corners (Dynamic)","follow",65,0,120,5,"%.0f deg",{50,65,80}},
+ {"swing","Corner swing-out (Consistent)","follow",0,0,100,5,"%.0f %%",{0,0,0}},   // alpha.6.1: how far the drone swings to the outside of a corner in the Consistent style (0 = straight behind; Classic Chase 60 %, Broadcast 40 %)
  {"jumpclimb","Climb before jumps (Dynamic)","jumps",1.2f,0,3,.1f,"%.1f m",{1.4f,1.2f,1.f}},
  {"airh","Airborne height (both styles)","jumps",1.6f,.5f,3,.1f,"%.1f m",{1.8f,1.6f,1.4f}},
  {"jumpreact","Jump reaction (Dynamic)","jumps",.45f,.1f,1.2f,.05f,"%.2f s",{.55f,.45f,.35f}},

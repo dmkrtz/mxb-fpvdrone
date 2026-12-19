@@ -39,6 +39,7 @@ struct In{
     float maxOrbitDeg=55.f;                     // tune "orbit"
     float jumpclimb=1.2f;                       // tune "jumpclimb" (m)
     float dt=.016f;
+    float swing=0;                              // alpha.6.1 (Consistent only): strength 0..1 of the corner swing-out (0 = straight behind as in alpha.6; Dynamic ignores it)
 };
 struct Out{float g2=0,radius=0,climb=0,want=0,corner=0;};
 // One frame. Updates F (jumpPrep, orbit angle and rate) and returns what the follower needs. Dynamic reproduces the alpha.4 code exactly
@@ -59,9 +60,10 @@ inline Out step(Form& F,const In& in){
     float wantOrbit=-turnDir*maxOrbit*.01745f;
     {const bool opposite=wantOrbit*F.orbitA<0&&std::fabs(F.orbitA)>.05f&&std::fabs(wantOrbit)>.05f;   // a change of side only after 0.30 s of a stable opposite corner
      F.flipT=opposite?F.flipT+dt:0;if(opposite&&F.flipT<.3f)wantOrbit=0;}
+    const float cornerOrbit=wantOrbit;         // (the corner part alone: Consistent may use it, scaled by `swing`)
     if(F.jumpPrep>.01f){const float side=F.orbitA!=0?(F.orbitA>0?1.f:-1.f):(turnDir>0?-1.f:1.f);
         wantOrbit=wantOrbit+(side*.96f-wantOrbit)*F.jumpPrep*(std::fabs(turnDir)<.5f?1.f:0.f);}
-    if(!dyn)wantOrbit=0;                       // Consistent: straight behind, the corner and the jump decide nothing
+    if(!dyn)wantOrbit=cornerOrbit*std::clamp(in.swing,0.f,1.f);   // Consistent: straight behind, the jump decides nothing; the corner swings the drone out to the outside by `swing` (alpha.6.1; 0 = alpha.6)
     F.want=wantOrbit;o.want=wantOrbit;
     // the orbit angle: in 0.75 s / out 0.95 s, at most 55 deg/s and 110 deg/s^2; frozen in the air and while the rider is crashed
     if(in.air<=1.f&&!in.crashed){const float tau=std::fabs(wantOrbit)>std::fabs(F.orbitA)?.75f:.95f;
@@ -69,9 +71,9 @@ inline Out step(Form& F,const In& in){
         F.orbitRate+=std::clamp(wr-F.orbitRate,-1.92f*dt,1.92f*dt);
         F.orbitA+=F.orbitRate*dt;}
     else F.orbitRate=0;
-    o.radius=o.g2+((in.useLine?4.5f:5.0f)*in.dist*in.farK-o.g2)*std::clamp(std::fabs(F.orbitA)/1.2f,0.f,1.f);
+    o.radius=dyn?o.g2+((in.useLine?4.5f:5.0f)*in.dist*in.farK-o.g2)*std::clamp(std::fabs(F.orbitA)/1.2f,0.f,1.f):in.gap;   // Consistent: the chosen distance, also while it swings out
     o.corner=std::clamp(std::fabs(F.orbitA)/std::max(.2f,in.maxOrbitDeg*.01745f),0.f,1.f);
-    o.climb=dyn?in.jumpclimb*F.jumpPrep:0.f;    // Consistent: the height offset of the pilot, no climb before a jump
+    o.climb=dyn?in.jumpclimb*F.jumpPrep:(in.swing>0?.6f*in.jumpclimb*F.jumpPrep:0.f);    // Consistent: the height offset of the pilot; with the alpha.6.1 shape (swing > 0) a small climb before a jump (height only, never the distance)
     return o;
 }
 }
