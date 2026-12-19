@@ -328,6 +328,10 @@ static void tick(){
     // own pose: only while the drone flies
     if(on&&drone::enabled){memcpy(pose,drone::drawn,sizeof pose);memcpy(poseCam,drone::drawnCam,sizeof poseCam);poseFlags=(acro::active&&acro::armed)?rig::FLAG_ARMED:0;poseFresh=true;}
     tune::onlineMsg=status;
+    // diagnostics: one line whenever the inputs of the room change (what the game gave us, what is missing)
+    if(on){static std::string lastD;char d[400];auto& e=*H->event;int st=H->stage?*H->stage:-1;
+        snprintf(d,sizeof d,"stage=%d server=%s guid=%s num=%d addr=%s lan=%d ready=%d tt=%d status=%s",st,e.server[0]?"yes":"NO",e.guid[0]?"yes":"NO",e.ownNum,srvAddr.empty()?"none":"found",srvLan,int(want.ready),int(GetModuleHandleW(L"mxb_tracktalk.dlo")!=nullptr),status.c_str());
+        if(lastD!=d){lastD=d;fx::note("online: %s\n",d);}}
 }
 // The game drew its 3D view this frame (camera hook main pass): set by the core before drone::frame clears it.
 static bool sceneSeen=false;
