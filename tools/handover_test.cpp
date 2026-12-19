@@ -49,4 +49,40 @@ int main(){
         printf("  release from Watch at %3.0f fps: the picture swung at up to %4.0f deg/s before (to the body), %.1f deg/s after (view held, max deviation %.4f deg); the body ends on the view\n",fps,rateBefore/rig::DEG,rateAfter/rig::DEG,worldDevAfter/rig::DEG);
         CHECK(rateBefore>200.f*rig::DEG);CHECK(rateAfter<.01f*rig::DEG);CHECK(worldDevAfter<1e-4);
     }
+    // ---- the same with both gimbals, as drone.h runs them (alpha 6.1d): Follow with Target Lock on the FPV camera AND the Action camera, Third Person / Action view,
+    //      B: the first frame still runs with the Follow camera control (stale), then Fixed. The Action cam used to snap to the chassis heading. ----
+    for(int viewMode=0;viewMode<2;viewMode++)for(double fps:{30.0,60.0,144.0}){
+        double rate[2][2]={{0,0},{0,0}},devPrimary=0,accOther=0;                    // [handover][primary / other]
+        for(int withHandover=0;withHandover<2;withHandover++){
+            const float dt=float(1/fps);rig::CamState cam,act;rig::resetGimbal(cam.g,0);rig::resetGimbal(act.g,0);float bodyYaw=0;
+            auto step=[&](bool watch,float base){rig::CamIn in;in.cc=watch?rig::CC::TargetLock:rig::CC::Fixed;in.autopilot=watch;in.assist=watch;in.base=base;in.target=watch;in.lookYaw=60.f*rig::DEG;in.limLock=90.f*rig::DEG;in.limFree=45.f*rig::DEG;in.delay=1.f;
+                rig::CamOut o;rig::cameraStep(cam,in,dt,o);bodyYaw=o.body;
+                rig::CamIn a=in;a.assist=false;a.base=bodyYaw;a.limFree=a.limLock=90.f*rig::DEG;rig::CamOut oa;rig::cameraStep(act,a,dt,oa);};
+            for(int i=0;i<int(fps*1.5);i++)step(true,0.f);
+            const float camW=rig::wrap(bodyYaw+cam.g.pan),actW=rig::wrap(bodyYaw+act.g.pan);const bool actPrimary=viewMode==1;
+            ho::Duo h;if(withHandover)h.begin(bodyYaw,actPrimary?actW:camW,true,actPrimary?camW:actW);cam.as=rig::Assist{};act.as=rig::Assist{};
+            float pc=camW,pa=actW,prevOtherRate=0;
+            for(int i=0;i<int(fps*3.0);i++){
+                step(i==0,bodyYaw);                                               // frame 0: still the Follow camera control (stale), afterwards the manual Fixed camera
+                if(h.on()){float b,pp,po;h.step(dt,b,pp,po);bodyYaw=b;if(actPrimary){rig::setPan(act.g,b,pp);rig::setPan(cam.g,b,po);}else{rig::setPan(cam.g,b,pp);rig::setPan(act.g,b,po);}}
+                const float wc=rig::wrap(bodyYaw+cam.g.pan),wa=rig::wrap(bodyYaw+act.g.pan);
+                const float rc=std::fabs(rig::wrap(wc-pc))/dt,ra=std::fabs(rig::wrap(wa-pa))/dt;
+                const float rp=actPrimary?ra:rc,ro=actPrimary?rc:ra;
+                rate[withHandover][0]=std::max(rate[withHandover][0],double(rp));rate[withHandover][1]=std::max(rate[withHandover][1],double(ro));
+                if(withHandover){devPrimary=std::max(devPrimary,double(std::fabs(rig::wrap((actPrimary?wa:wc)-(actPrimary?actW:camW)))));accOther=std::max(accOther,double(std::fabs(ro-prevOtherRate)/dt));prevOtherRate=ro;}
+                pc=wc;pa=wa;}
+            if(withHandover){CHECK(std::fabs(rig::wrap(bodyYaw-(actPrimary?actW:camW)))<.5f*rig::DEG);CHECK(std::fabs(cam.g.pan)<.5f*rig::DEG&&std::fabs(act.g.pan)<.5f*rig::DEG||std::fabs(rig::wrap(bodyYaw-(actPrimary?actW:camW)))<.5f*rig::DEG);}
+        }
+        printf("  Follow -> B, %s view, %3.0f fps: the camera you fly by swung %4.0f deg/s before, %.1f after; the other gimbal %4.0f before, at most %.0f deg/s after (acc %.0f deg/s2)\n",viewMode?"Action":"Third Person / FPV",fps,rate[0][0]/rig::DEG,rate[1][0]/rig::DEG,rate[0][1]/rig::DEG,rate[1][1]/rig::DEG,accOther/rig::DEG);
+        CHECK(rate[0][0]>200.f*rig::DEG);CHECK(rate[1][0]<.5f*rig::DEG);CHECK(rate[1][1]<=ho::RATE*1.05f);CHECK(rate[0][1]>rate[1][1]);CHECK(devPrimary<1e-3);CHECK(accOther<=ho::ACCEL*1.6);
+    }
+    // ---- the other gimbal looks somewhere else than the primary one (35 deg off): it holds its world direction while the body turns, then eases to the body with bounded rates ----
+    for(double fps:{30.0,60.0,144.0}){
+        const float dt=float(1/fps);ho::Duo h;h.begin(0.f,70.f*rig::DEG,true,35.f*rig::DEG);float b=0,pp=0,po=0,prev=0,maxRate=0,maxAcc=0,maxHeldDev=0;bool bodyDone=false;
+        for(int i=0;i<int(fps*8);i++){h.step(dt,b,pp,po);const float ow=rig::wrap(b+po);if(!h.body.on&&!bodyDone)bodyDone=true;
+            if(!bodyDone)maxHeldDev=std::max(maxHeldDev,std::fabs(rig::wrap(ow-35.f*rig::DEG)));
+            const float r=std::fabs(rig::wrap(ow-prev))/dt;if(i>0){maxRate=std::max(maxRate,r);}prev=ow;}
+        printf("  other gimbal 35 deg off the view, %3.0f fps: held until the body arrived (dev %.3f deg), then eased, max %.0f deg/s, ends at pan %.2f deg\n",fps,maxHeldDev/rig::DEG,maxRate/rig::DEG,po/rig::DEG);
+        CHECK(maxHeldDev<1e-3);CHECK(maxRate<=ho::RATE*1.05f);CHECK(std::fabs(po)<.5f*rig::DEG);CHECK(!h.on());
+    }
     printf("%d checks, %d failed\n",checks,bad);return bad?1:0;}
