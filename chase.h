@@ -348,7 +348,9 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         static tele::Buf TB;static const tele::Cfg TC;static V lastP;static bool haveP=false;static int lastId=-1;
         LARGE_INTEGER q,f;QueryPerformanceCounter(&q);QueryPerformanceFrequency(&f);
         double now=double(q.QuadPart)/double(f.QuadPart);
-        if(lastId!=id){TB.reset();haveP=false;lastId=id;}
+        static double lastNow=-1e9;
+        if(lastId!=id||now-lastNow>.5){TB.reset();haveP=false;lastId=id;}   // new rider, or released and locked again (the buffer must not hold the old place)
+        lastNow=now;
         // alpha.5e: tele_filter.h (arrival-time jitter buffer, bounded extrapolation, catch-up limit). A new sample = the position changed.
         if(!haveP||(lastP-p).len()>1e-4f){TB.push(TC,now,{p.x,p.y,p.z});lastP=p;haveP=true;}
         delayNow=TB.delay;const double delay=delayNow;
