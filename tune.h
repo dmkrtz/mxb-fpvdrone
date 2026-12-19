@@ -622,5 +622,45 @@ static int stepCc(bool autopilot){
     setP(id,float(c));if(!autopilot)setP("cinema",c>0?1.f:0.f);
     save();if(ui&&handle>0)ui->Publish(handle,json().c_str());return c;}
 static void toggleSound(){soundOn=!soundOn;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("sound %s (M)\n",soundOn?"on":"off");}
+// ---- alpha.6: MXB-UI API 4, optional. Every function checks api->version (and the pointer) first; without a usable host they answer "not available". ----
+inline bool uiApi4(){return ui&&handle>0&&ui->version>=4;}
+// What MXB-UI has taken for its own interface (MXBUI_CAPTURE_KEYS | MXBUI_CAPTURE_PAD), 0 without a host.
+inline int uiCapture(){return uiApi4()&&ui->GetInputCapture?ui->GetInputCapture():0;}
+// The host's settings key by name ("F8"); "" when unknown - then no shortcut is shown (never a made-up one).
+inline std::string uiSettingsKey(){char n[24]{};if(uiApi4()&&ui->GetSettingsKey&&ui->GetSettingsKey(n,sizeof n)>0)return n;return "";}
+// Is MXB-UI's plugin window open (on any plugin / on the drone's page)?
+inline bool uiWindow(bool* mine=nullptr){if(mine)*mine=false;if(!uiApi4()||!ui->GetWindowState)return false;MXBUI_WindowState w{};w.size=sizeof w;if(!ui->GetWindowState(handle,&w))return false;if(mine)*mine=w.mine!=0;return w.open!=0;}
+// The hand-off: open the window on the drone's page NOW. Returns false when it cannot (no host, host older than API 4, HTML layer off): the caller shows the drone's own pages.
+inline bool uiOpen(){if(!uiApi4()||!ui->OpenWindow)return false;return ui->OpenWindow(handle,"")==1;}
+inline bool uiCanOpen(){return uiApi4()&&ui->OpenWindow;}
+// alpha.6: the Quick Menu changes a setting the way the F8 page does (one store, one save). Returns false for an id it does not know.
+static bool menuSet(const char* id,float v){
+    bool done=true,noSnap=false;
+    if(!strcmp(id,"osd"))osdOn=v>.5f;
+    else if(!strcmp(id,"sound_on"))soundOn=v>.5f;
+    else if(!strcmp(id,"sound_vol"))soundVol=std::clamp(v/100.f,0.f,1.f);
+    else if(!strcmp(id,"fmode")){fmode=std::clamp(int(v+.5f),0,NMODES-1);customOn=false;noSnap=true;}   // like LB / RB: a plain mode never overwrites the saved Custom set-up
+    else if(!strcmp(id,"layout"))layout=std::clamp(int(v+.5f),0,1);
+    else if(!strcmp(id,"thr_in"))thrIn=std::clamp(int(v+.5f),0,2);
+    else if(!strcmp(id,"inv_pitch"))invPitch=v>.5f;
+    else if(!strcmp(id,"air_mode")){airMode=v>.5f;pilot=5;}
+    else if(!strcmp(id,"alt_hold")){altHold=v>.5f;pilot=5;}
+    else if(!strcmp(id,"turtle"))turtle=v>.5f;
+    else if(!strcmp(id,"shot_preset")){const int k=std::clamp(int(v+.5f),0,shots::COUNT-1);if(k>0)applyShot(k);else setP("shot_preset",0);}
+    else if(!strcmp(id,"ctl_preset")){const int k=std::clamp(int(v+.5f),0,ctlp::COUNT-1);if(k<ctlp::CUSTOM)applyCtl(k);else setP("ctl_preset",3);}
+    else if(!strcmp(id,"cc_manual")){setP(id,v);setP("cinema",g("cc_manual")>.5f?1.f:0.f);}
+    else if(!strcmp(id,"menu_key")){static const int vk[]={0,0x2D,0x2E,0x09,0x79,0x7A,0x7B};setP("key_menu",float(vk[std::clamp(int(v+.5f),0,6)]));}
+    else{done=false;for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(v,p.mn,p.mx);done=true;
+            if(!p.keep)preset=3;
+            if(shots::inShot(id))setP("shot_preset",0);
+            if(ctlp::inPreset(id))setP("ctl_preset",3);
+            if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh")&&strcmp(id,"atilt")&&strcmp(id,"tdh"))pilot=5;}}
+    if(!done)return false;
+    if(!noSnap){if(pilot==5&&fmode>0){snapCustom();customOn=true;}else if(pilot<5)customOn=false;}
+    save();if(ui&&handle>0)ui->Publish(handle,json().c_str());return true;
+}
+// Operating-mode helpers of the Quick Menu (alpha.6): LB / RB semantics - a plain mode does not touch the saved Custom set-up, Custom loads it.
+static void menuMode(int fm){customOn=false;fmode=std::clamp(fm,0,NMODES-1);save();if(ui&&handle>0)ui->Publish(handle,json().c_str());}
+static bool menuCustom(){if(!haveCustom)return false;loadCustom();customOn=true;pilot=5;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());return true;}
 static void shutdown(){hideUi(false);if(ui&&handle>0)ui->Unregister(handle);ui=nullptr;handle=0;}
 }

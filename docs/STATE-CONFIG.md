@@ -31,3 +31,7 @@ Tests: `sh tools/rig_test.sh` (Bewegungsbezug, Körperkurs, Kamera-Rig, ab alpha
 
 ## Alpha 5F: neue Schlüssel (cfg_ver bleibt 4)
 `dz_l`, `dz_r`, `dz_t`, `in_sens`, `in_curve`, `cam_sens`, `ac_dz`, `yaw_sens`, `hold_k`, `step_zoom`, `swap_sticks`, `ctrl_profile`, `menu_tap`, `in_diag`, `ctl_preset` (alle `keep`, Standardwerte = 1.3.2-Verhalten). Eine Datei ohne diese Schlüssel (1.3.2, Alpha 4, 5C–5E) lädt mit den Standardwerten und verhält sich wie vorher; keine Migration nötig, kein neues Backup. `man_toggle` (5E) zieht auf die Seite Controller um und gilt für alle Modi.
+
+## Alpha 6: keine neue Version
+
+`cfg_ver` bleibt 4. Das Quick Menu verwendet nur vorhandene Schlüssel (`key_menu`, `menu_tap`, `hold_k`, alle F8-Schlüssel); es speichert keinen eigenen Zustand (Menüposition/Seite sind nicht persistent). Das Menü schreibt nur über `tune::menuSet` in dieselbe Einstellungsdatei wie F8. `tools/cfg_test.sh` prüft Dateien mit und ohne die 5F-/6-Schlüssel und einen unbekannten Schlüssel (nicht migriert, nichts verloren, unbekannter Schlüssel bleibt), eine neuere Datei bleibt unberührt, 1.3.2/2/3 migrieren einmal.

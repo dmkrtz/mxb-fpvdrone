@@ -531,4 +531,50 @@ static void controllerPreview(const GLint* vp){
         const float dzf=C.dzT/255.f;col(1,1,1,.8f);thick(tx-2*u,ty1-(ty1-ty0)*dzf,tx+12*u,ty1-(ty1-ty0)*dzf,1.2f*u);}
     glDisable(GL_TEXTURE_2D);
 }
+
+// alpha.6: the Quick Menu - a side panel, drawn with the OSD's own font and shapes (nothing from MXB-UI). It draws even with the OSD hidden or in the clean Action view
+// and never changes any OSD setting. The model is qmenu.h, the state drone.h (menu, menuView).
+static std::wstring wide(const std::string& s){std::wstring w;for(unsigned char c:s)w+=c<128?wchar_t(c):L'?';return w;}
+static std::wstring fitW(const std::wstring& t,float maxW,float px){if(width(t.c_str(),px)<=maxW)return t;std::wstring u=t;while(u.size()>1&&width((u+L"...").c_str(),px)>maxW)u.pop_back();return u+L"...";}
+static void quickMenuDraw(const GLint* vp){
+    if(!drone::menu.open||!drone::enabled)return;
+    if(!tex)build();if(!tex)return;
+    const float W=float(vp[2]),Hh=float(vp[3]);const qm::Layout L=qm::layout(W,Hh);const float u=Hh/1080.f;
+    drone::menu.visibleRows=L.rows;
+    const qm::Page* pg=qm::findPage(drone::menuView,drone::menu.pageId());
+    glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
+    glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    col(.05f,.07f,.09f,.88f);roundRect(L.x,L.y,L.x+L.w,L.y+L.h,12*u,true);
+    col(1,1,1,.16f);roundRect(L.x,L.y,L.x+L.w,L.y+L.h,12*u,false,1.3f*u);
+    col(OR,OG,OB,1);thick(L.x,L.y+44*u,L.x,L.y+14*u,3.5f*u);thick(L.x+14*u,L.y,L.x+44*u,L.y,3.5f*u);
+    track=3*u;text(L"DRONE",L.x+L.pad+6*u,L.y+L.pad*.7f,L.font*.8f,OR,OG,OB,1,false);track=0;
+    std::wstring title=pg?wide(pg->title):L"";
+    textV(title.c_str(),L.x+L.pad+6*u,L.y+L.pad+L.row*1.15f,L.font*1.08f,1,1,1,1,false);
+    const float ry0=L.y+L.pad+L.row*1.9f;
+    if(pg){
+        const int n=int(pg->items.size());int cur=std::clamp(drone::menu.cursor(),0,std::max(0,n-1));
+        int top=drone::menu.top.back();top=std::clamp(top,0,std::max(0,n-L.rows));
+        for(int r=0;r<L.rows&&top+r<n;r++){
+            const qm::Item& it=pg->items[top+r];const float y=ry0+r*L.row,cy=y+L.row/2;const bool sel=top+r==cur;
+            if(sel){col(OR,OG,OB,.22f);quad(L.x+4*u,y,L.x+L.w-4*u,y,L.x+L.w-4*u,y+L.row,L.x+4*u,y+L.row);col(OR,OG,OB,1);quad(L.x+4*u,y,L.x+9*u,y,L.x+9*u,y+L.row,L.x+4*u,y+L.row);}
+            const float a=it.enabled?1.f:.4f,px=L.font;
+            std::wstring lab=wide(it.label),val=wide(it.value);
+            if(it.k==qm::PAGE)val+=val.empty()?L">":L"  >";
+            if(it.current)lab=L"* "+lab;
+            const float inner=L.w-2*L.pad-12*u;
+            float vw=val.empty()?0:std::min(width(val.c_str(),px*.92f),inner*.5f);
+            if(it.k==qm::INFO)lab=fitW(lab,inner,px*.92f);else lab=fitW(lab,inner-vw-12*u,px);
+            textV(lab.c_str(),L.x+L.pad+10*u,cy,it.k==qm::INFO?px*.92f:px,1,1,1,a*(it.k==qm::INFO?.85f:.95f),false);
+            if(!val.empty()){val=fitW(val,inner*.5f,px*.92f);const float w=width(val.c_str(),px*.92f);
+                const bool on=it.k==qm::TOGGLE&&it.on;textV(val.c_str(),L.x+L.w-L.pad-w,cy,px*.92f,on?OR:.8f,on?OG:.85f,on?OB:.9f,a*.95f,false);}
+        }
+        if(n>L.rows){wchar_t b[24];swprintf(b,24,L"%d/%d",cur+1,n);const float w=width(b,L.font*.7f);textV(b,L.x+L.w-L.pad-w,L.y+L.pad+L.row*1.15f,L.font*.7f,1,1,1,.55f,false);}
+    }
+    const float fy=L.y+L.h-L.pad-L.row*.5f;
+    if(!drone::menuMsg.empty()){std::wstring m=fitW(wide(drone::menuMsg),L.w-2*L.pad,L.font*.8f);textV(m.c_str(),L.x+L.pad+6*u,fy-L.row*.95f,L.font*.8f,OR,OG,OB,1,false);}
+    col(1,1,1,.12f);thick(L.x+L.pad,fy-L.row*.5f,L.x+L.w-L.pad,fy-L.row*.5f,1.f*u);
+    const std::wstring hint=fitW(L"D-pad / arrows: move, adjust   A / Enter: select   B / Esc: back   Select: close",L.w-2*L.pad,L.font*.62f);
+    textV(hint.c_str(),L.x+L.pad+6*u,fy,L.font*.62f,1,1,1,.6f,false);
+    glDisable(GL_TEXTURE_2D);
+}
 }

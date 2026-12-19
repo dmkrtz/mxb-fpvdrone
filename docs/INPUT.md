@@ -68,3 +68,43 @@ Alle Werte stehen in einem Struct (`input::Cal`, `input_core.h`), das `drone.h` 
 **Vorschau** (`osd.h` `controllerPreview`, `input::Diag`): Rohposition (orange), Wirkung nach Totzone/Kurve/Empfindlichkeit (weiß), Totzonenkreis, Trigger-Balken, gemessene Ruhelage (cyan; EMA, nur wenn ein Stick ≥ 0,75 s ruhig und nahe der Mitte ist, nie ohne Fokus) und ein Vorschlag für die Totzone. **Nur Anzeige**: die Neutralstellung wird nie automatisch verändert oder im Flug gelernt.
 
 Tests: `sh tools/ctl_test.sh` (808 Prüfungen: Totzonengrenzen 0–60 %, Monotonie, Symmetrie, Vollausschlag, Empfindlichkeit 25/250 %, Kurve, Trigger 0–100, niedrige/hohe Drift, Diagonalen, Ruhelagen-Messer, Presets gegen die echten Acro-Kurven, Haltedauer ×0,5/1/2 bei 30/60/144 fps, Boost-Umschalter mit allen Abbrüchen, Schrittzoom Modern/Classic, Sticktausch, Single Stick mit je einer Taste, Select-Tipp-Menü, Tastaturbetrieb ohne Pad, 400 zufällige Kalibrierungen inkl. NaN).
+
+## Alpha 6: Quick Menu
+
+Das Quick Menu ist ein **Teil der Drohne**: ein Modell (`qmenu.h`, reine Logik), ein Dispatcher (`drone.h` `menuExec`), ein Renderer (`osd.h` `quickMenuDraw`, eigene Schrift). Es funktioniert mit stock MX Bikes und nur dem Plugin der Drohne. MXB-UI ist **nie** Voraussetzung (nicht vorhanden, ausgeschaltet, alt, API < 4, defekt: alle Menüs und alle Einstellungen sind trotzdem da). Genau ein Besitzer, genau ein Zeichenweg; die Drohne simuliert keine Tastatureingabe und belegt F8 nie.
+
+### Öffnen
+
+| Eingabe | Drohne aus | Drohne an |
+|---|---|---|
+| F6 tippen | schaltet ein (dieser Druck öffnet nie das Menü) | schaltet beim **Loslassen** aus |
+| F6 halten (0,5 s × `hold_k`) | schaltet ein | öffnet das Menü genau einmal; Loslassen tut danach nichts |
+| Modern: Select halten (0,6 s) | – | öffnet das Menü |
+| Modern: Select tippen | – | öffnet das Menü nur mit `menu_tap` (Single Stick Broadcasting: immer) |
+| Classic: R3 + Select | – | öffnet das Menü (verbraucht Select-Tipp/-Halten und den R3-Tipp "Viewpoint") |
+| eigene Taste (`key_menu`: Keine, Einfügen, Entf, Tab, F10, F11, F12) | – | öffnet / schließt; Standard: keine |
+
+**Änderung gegenüber Alpha 5:** F6 schaltete bisher beim Drücken ein/aus. Aktiv schaltet es jetzt beim Loslassen aus, damit ein Halten nicht erst ausschaltet. Ein- und Ausschalten bleibt ein Tipp. Verlust des Fokus beim Halten löst nichts aus.
+
+### Navigation
+
+Pad: D-Pad hoch/runter = Auswahl, links/rechts = Wert ändern (Auswahlwerte rollen, Zahlen in der Schrittweite der Einstellung), A = bestätigen / Aktion, B = zurück (an der Wurzel: schließen), Select/Start = schließen. Tastatur: Pfeile, Enter, Esc (Esc, das das Menü schließt, schaltet die Drohne nicht aus), F6, eigene Taste. Halten wiederholt nach 0,45 s alle 0,12 s (zeitbasiert, bei 30/60/144 fps gleich). Alles, was beim Öffnen gehalten wird, muss erst losgelassen werden ("armed"), nichts leckt hinein oder hinaus. Maus/Mausrad: nicht unterstützt (die Drohne hat auf der Strecke keinen Zeigerzugriff).
+
+### Inhalt
+
+Hauptseite: Betriebsarten (Watch, Follow, Broadcast, Free Flight, Target Lock, FPV Acro, Angle, Horizon, Acro Trainer, Custom), Fahrerwahl (Rennreihenfolge), Kamera, Follow, Mehr (OSD, Controller, Ton, Erweitert, Steuerungsübersicht). Die Seiten zeigen nur, was im aktuellen Zustand gilt (z. B. keine Kamera-/Follow-/Shot-Einträge im manuellen Acro). Erweiterte Seiten (Advanced: Follow, Manual, Camera, Free, Acro, Controller, Sound) decken dieselben Schlüssel ab wie F8; `tools/qmenu_test.sh` prüft, dass jede F8-Einstellung erreichbar ist. Alle Änderungen laufen über **einen** Speicher (`tune::menuSet`, dieselbe Logik wie F8: Presets, Custom, Pilot). **Das Menü ändert nie das OSD** (Sichtbarkeit nur über den eigenen Eintrag "OSD", nie als Nebenwirkung).
+
+**Betriebsarten** (`qmenu::plan`): sie setzen Einstellungen und drücken danach (zwei Bilder später) die 1.3.2-Tasten von `chase::update` (A = Follow/Freigeben, Y = Watch/Wechsel). Watch/Follow/Broadcast brauchen ein Ziel; ohne Fahrer wird das gemeldet, nichts umgestellt. Broadcast = Follow + Preset "Broadcast". Free Flight / Target Lock setzen `cc_manual` 0/2 und beenden einen laufenden Follow.
+
+**Fahrerwahl:** wählt in Follow/Watch den Fahrer (`chase::pickId`), im manuellen Target Lock `tlId`, sonst den Vorzugsfahrer.
+
+**Flug während das Menü offen ist:** die Drohne bekommt ein leeres Eingabebild. Im manuellen Acro hält sie über Emergency Hover (`menuHold`) und gibt erst frei, wenn Sticks und Gas wieder neutral sind. Fokus-/Padverlust oder Pad-Trennung (bei per Pad geöffnetem Menü) schließen das Menü; alle Halte-Zustände werden verworfen (`inp.cancel`).
+
+### MXB-UI (optional, API 4)
+
+API 4 (`OpenWindow`, `CloseWindow`, `GetWindowState`, `GetInputCapture`, `GetSettingsKey`, Ereignis `window`) existiert **nur auf dem Branch `claude/api4` von dmkrtz/mxb-ui** (2dd6360, 647fb36), nicht in Preview 1.2.19 (API 3). `mxbui_plugin_api.h` ist die Kopie dieses Headers (nur lesen). Die Drohne ruft ihn nur mit `api->version >= 4` auf (`tune::uiApi4()`), nie mit veralteten Zeigern.
+- `GetInputCapture` (Tasten/Pad hat MXB-UI): die Drohne ignoriert F6/Esc/Tasten/Pad, bricht Gehaltenes ab und schließt ihr Menü.
+- Eintrag "Open in MXB-UI" erscheint **nur**, wenn `OpenWindow` verfügbar ist (`tune::uiCanOpen`); öffnet das Fenster nur auf Anforderung; erscheint innerhalb von 1,5 s kein Fenster (`GetWindowState`), meldet die Drohne "MXB-UI did not open its window: use these pages" und die eigenen Seiten bleiben nutzbar. Das Kürzel von MXB-UI (`GetSettingsKey`) wird nur gezeigt, wenn es geliefert wird; sonst steht kein Kürzel da.
+- Ohne MXB-UI fehlt der Eintrag; kein Fenster wird je in eine Warteschlange gestellt.
+
+Nicht getestet im Spiel (Stand dieser Zeile): alles, was MXB-UI und das echte Spiel betrifft; getestet sind die Modelle (`tools/qmenu_test.sh`, 301 Prüfungen: Struktur, Relevanz, Pläne aller Kombinationen, Navigation bei 30/60/144 fps, Fahrerwahl, Einstellungsabdeckung, mit/ohne MXB-UI, Steuerungsübersicht, Layout 9 Auflösungen × 2 Skalierungen, Aktivierungswege, Abhängigkeitsscan).

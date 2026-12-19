@@ -135,5 +135,17 @@ int main(){
      auto d=cfg::parse(v132(1,0,0));auto r=cfg::migrate(d,true);CHECK(r.migrated&&cfg::find(d,"horizon_lock")&&!cfg::find(d,"hz_stab")&&!cfg::find(d,"hz_follow"));}   // migration adds the old inactive key, never an hz_* key
     // out-of-range stored values are clamped
     {state::Legacy l;l.chaseMode=2;state::Settings s;s.ccAuto=9;s.returnManual=-4;auto st=state::derive(l,s);CHECK(int(st.cc)==2&&int(st.rb)==0);l.fmode=77;l.view=-3;st=state::derive(l,s);CHECK(int(st.fm)==4);}
+    // --- alpha.5d / 5e / 5f / 6: no format change after cfg_ver 4. A file of any of them is read as it is, migrated NOT, nothing lost; keys of a newer plugin and keys of the next milestones are kept
+    {std::string base4=v132(1,0,0)+"cfg_ver=4\nalt_ctrl=1\nvtrack=100\nman_indep=1\nshot_preset=1\nhint_mode=1\n";
+     const char* later[]={"","dz_l=26\ndz_r=20\ndz_t=30\nin_sens=120\nin_curve=40\ncam_sens=60\nac_dz=12\nyaw_sens=55\nhold_k=150\nstep_zoom=1\nswap_sticks=0\nctrl_profile=1\nmenu_tap=1\nin_diag=0\nctl_preset=0\n","key_menu=45\n"};
+     std::string all=base4;for(auto l:later)all+=l;
+     for(int mask=0;mask<8;mask++){std::string t=base4;for(int i=0;i<3;i++)if(mask&(1<<i))t+=later[i];t+="zz_future_key=7\n";auto d=cfg::parse(t);auto before=kv(d);auto r=cfg::migrate(d,true);
+        CHECK(!r.migrated&&!r.future&&r.from==cfg::VERSION);auto after=kv(d);for(auto& e:before)CHECK(after[e.first]==e.second);CHECK(after.size()==before.size());
+        auto known=[](const char* k){return std::string(k)!="zz_future_key";};auto un=cfg::unknown(d,known);bool kept=false;for(auto& u:un)if(u.find("zz_future_key")==0)kept=true;CHECK(kept);}
+     // a file of a newer plugin (cfg_ver 5, e.g. a later alpha) is read but never rewritten in this format
+     auto d5=cfg::parse(base4+"cfg_ver=5\n");auto r5=cfg::migrate(d5,true);CHECK(r5.future&&!r5.migrated);
+     // the file of 1.3.2 / alpha.4 / 5c migrates once, the second run does nothing (repeatable), the backup suffix is chosen by the version it came from
+     for(int ver:{1,2,3}){std::string t=v132(1,0,0);if(ver>=2)t+="cfg_ver="+std::to_string(ver)+"\n";auto d=cfg::parse(t);auto r=cfg::migrate(d,true);CHECK(r.migrated&&r.from==(ver==1?0:ver));auto r2=cfg::migrate(d,true);CHECK(!r2.migrated&&cfg::version(d)==cfg::VERSION);}
+     printf("alpha.5d-6: files at cfg_ver 4 with / without the 5f and 6 keys and an unknown key: not migrated, nothing lost, unknown key kept; newer file protected; 1.3.2 / 2 / 3 migrate once\n");}
     printf("%d checks, %d failed\n",checks,bad);printf(bad?"FAILED\n":"cfg test ok\n");return bad!=0;
 }

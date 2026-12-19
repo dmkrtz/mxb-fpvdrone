@@ -21,6 +21,7 @@ enum Key : uint8_t {K_F6,K_ESC,K_H,K_SPACE,K_V,K_T,K_Z,K_X,K_M,K_CTRL,K_D,K_G,K_
                     K_SHIFT,K_LEFT,K_RIGHT,K_UP,K_DOWN,K_HOME,K_END,K_PGUP,K_PGDN,K_COMMA,K_PERIOD,K_0,K_1,K_2,K_3,K_4,
                     K_N,K_BACK,   // alpha.5: N = Action gimbal on / off, Backspace = cancel / release (Modern B)
                     K_B,K_Y,      // alpha.5d: B = align the body to the target (Modern, manual Target Lock), Y = Reset Shot
+                    K_ENTER,      // alpha.6: confirm in the Quick Menu
                     K_COUNT,K_NONE=255};
 
 // One sampled instant of all devices.
@@ -29,6 +30,7 @@ struct Raw{
     bool padOk=true;                // a controller is connected (alpha.5: a disconnect cancels the detectors like a focus loss)
     uint16_t buttons=0;int16_t lx=0,ly=0,rx=0,ry=0;uint8_t lt=0,rt=0;
     bool key[K_COUNT]={};
+    bool keyMenu=false;             // alpha.6: the player's own Quick Menu key (a Windows key code in the settings, sampled by input.h); false = none
 };
 
 // Logical actions that have a binding. Axes (sticks, direction keys) are not actions: they are combined in Frame.
@@ -107,7 +109,8 @@ struct Cal{
     bool  swapSticks=false;            // left and right stick swapped (not in Acro)
     bool  single=false;                // Single Stick Broadcasting profile (Modern layer, no right stick, no chords for ordinary operation)
     bool  menuTap=false;               // Select tap opens the Quick Menu (alpha.6) instead of the next view
-    bool operator==(const Cal& o)const{return dzL==o.dzL&&dzR==o.dzR&&dzT==o.dzT&&sens==o.sens&&quad==o.quad&&acDz==o.acDz&&holdK==o.holdK&&toggleBoost==o.toggleBoost&&stepZoom==o.stepZoom&&swapSticks==o.swapSticks&&single==o.single&&menuTap==o.menuTap;}
+    bool  classicChord=false;          // alpha.6: Classic: R3 + Select opens the Quick Menu (drone.h sets it; off = the 1.3.2 evaluation, bit-equal)
+    bool operator==(const Cal& o)const{return dzL==o.dzL&&dzR==o.dzR&&dzT==o.dzT&&sens==o.sens&&quad==o.quad&&acDz==o.acDz&&holdK==o.holdK&&toggleBoost==o.toggleBoost&&stepZoom==o.stepZoom&&swapSticks==o.swapSticks&&single==o.single&&menuTap==o.menuTap&&classicChord==o.classicChord;}
     // Out-of-range or non-finite values (a hand-edited file, a failed import) fall back to the nearest safe value, NaN to the default.
     static float fin(float v,float lo,float hi,float def){return std::isfinite(v)?std::clamp(v,lo,hi):def;}
     Cal safe()const{Cal c=*this;c.dzL=fin(dzL,0.f,.6f,.17f);c.dzR=fin(dzR,0.f,.6f,.17f);c.dzT=std::clamp(dzT,0,100);c.sens=fin(sens,.25f,2.5f,1.f);
@@ -241,6 +244,17 @@ public:
         g.esc=r.focused&&held(A_EXIT_KEY,r);
         return g;
     }
+    // alpha.6: F6 with the drone ACTIVE: a tap (released within hold time) switches the drone off ON RELEASE, a hold (0.5 s x holdK) opens the Quick Menu once and
+    // the release then does nothing. Inactive: the press switches it on at once, and holding that same press never opens the menu (the key must be released first).
+    Global globalActive(const Raw& r,float dt,bool active){
+        Global g;if(!r.focused){fDown=false;fFired=false;fBlock=false;fT=0;return g;}   // focus lost: nothing fires, nothing is half-pressed
+        const bool pressed=held(A_TOGGLE,r);
+        if(pressed&&!fDown){fDown=true;fT=0;fFired=false;fBlock=!active;if(!active)g.toggle=true;}
+        else if(pressed){fT+=dt;if(!fBlock&&!fFired&&fT>=.5f*cal.holdK){g.f6Hold=true;fFired=true;}}
+        else if(fDown){if(!fBlock&&!fFired&&active)g.toggle=true;fDown=false;fT=0;fFired=false;fBlock=false;}   // (a tap while active acts on release)
+        g.esc=r.focused&&held(A_EXIT_KEY,r);
+        return g;
+    }
     // ---- cancellation (alpha.5a) ----
     // Every detector forgets what it was doing and the buttons that are down right now (and, when the meaning of the right stick changes, the right
     // stick) must come back to neutral before they count again. Nothing is "released" on the way: no event is made up.
@@ -249,7 +263,7 @@ public:
         eHud=eView=eLand=eSound=eDebug=eRp=eRn=eCk=eCp=Edge{};for(auto& e:eVp)e=Edge{};
         eA=eB=eX=eY=eU=eD=eL=eR=eR3=eLB=eRB=eCan=eRec=eShotK=eAlignK=eShotC=Edge{};r3h=TapHold{};
         sel=TapHold{};sh=ShoulderTap{};if(shoulders)zp=ZoomPad{};
-        selWas=false;selChord=false;selFired=false;selT=0;selBlock=0;hR3=false;zoomed=false;
+        selWas=false;selChord=false;selFired=false;selT=0;selBlock=0;hR3=false;zoomed=false;chordLatch=false;
         pendingBlock=true;blockAxes=blockAxes||axes;blockShoulders=shoulders;
     }
     void setScheme(Scheme s){if(s!=scheme){scheme=s;cancel(true,true);}}
@@ -267,6 +281,7 @@ public:
             if(cal.single)r.rx=r.ry=0;                                       // Single Stick: the right stick does nothing (drift cannot disturb the shot)
         }
         Frame f=(scheme==Scheme::Modern||cal.single)?modern(r,dt,c):classic(r,dt);
+        if(eQm.rise(r.keyMenu))f.quick=true;                              // alpha.6: the player's own Quick Menu key (a direct single press)
         // toggle Boost: a press (L3 / Shift) switches it; focus loss, pad loss, scheme / profile change and cancel() switch it off
         {const bool hb=f.boost;if(cal.toggleBoost||cal.single){if(hb&&!boostHeld)boostLatch=!boostLatch;boostHeld=hb;f.boost=boostLatch;}else{boostLatch=false;boostHeld=hb;}}
         {float o[4]={f.strafe,f.forward,f.turn,f.tilt};
@@ -280,7 +295,7 @@ public:
     // whether the cinema pan was used. The caller decides whether it applies (not in acro). Classic only.
     bool r3Tap(bool panUsed){
         bool r3=lastR3;
-        if(r3&&!hR3)zoomed=false;if(panUsed)zoomed=true;if(r3&&(lastBtn&(P_LB|P_RB|P_Y)))zoomed=true;
+        if(r3&&!hR3)zoomed=false;if(panUsed)zoomed=true;if(r3&&(lastBtn&(P_LB|P_RB|P_Y)))zoomed=true;if(chordLatch)zoomed=true;
         bool tap=!r3&&hR3&&!zoomed;hR3=r3;return tap;
     }
 private:
@@ -299,7 +314,7 @@ private:
         if(in.padOk&&!wasPad)pendingBlock=true,blockAxes=true,blockShoulders=true;
         wasFocus=in.focused;wasPad=in.padOk;
         Raw r=in;
-        if(!in.focused){r.buttons=0;r.lx=r.ly=r.rx=r.ry=0;r.lt=r.rt=0;for(auto& k:r.key)k=false;}
+        if(!in.focused){r.buttons=0;r.lx=r.ly=r.rx=r.ry=0;r.lt=r.rt=0;for(auto& k:r.key)k=false;r.keyMenu=false;}
         if(!in.padOk){r.buttons=0;r.lx=r.ly=r.rx=r.ry=0;r.lt=r.rt=0;}
         if(pendingBlock&&in.focused&&in.padOk){   // take what is held right now
             blockBtn=r.buttons;if(!blockShoulders)blockBtn&=uint16_t(~(P_LB|P_RB|P_L3));
@@ -318,14 +333,18 @@ private:
     }
     static constexpr int NEUTRAL=7000;   // raw stick units (~0.21): "neutral again" for a reassigned stick
     bool wasFocus=true,wasPad=true,first=true,pendingBlock=false,blockAxes=false,blockShoulders=true;uint16_t blockBtn=0;bool blockKey[K_COUNT]={};
-    float f6T=0;bool f6Fired=false;bool wasSingle=false,boostLatch=false,boostHeld=false;int zoomSign=0;
+    float f6T=0;bool f6Fired=false;float fT=0;bool fDown=false,fFired=false,fBlock=false,chordLatch=false;Edge eQm;bool wasSingle=false,boostLatch=false,boostHeld=false;int zoomSign=0;
     Frame classic(const Raw& r,float dt){
         Frame f;f.dt=dt;f.kb=r.focused;
         f.btn=r.buttons;f.lx=r.lx;f.ly=r.ly;f.rx=r.rx;f.ry=r.ry;f.lt=r.lt;f.rt=r.rt;
         const bool kb=f.kb;auto K=[&](Key k){return int(r.key[k]);};auto P=[&](uint16_t m){return (r.buttons&m)!=0;};
         const bool r3=f.r3=P(P_R3);f.ctrl=r.key[K_CTRL];
         f.hideHud=eHud.rise(held(A_HIDE_HUD,r));
-        {auto s=sel.step(held(A_SELECT,r),dt,.6f*cal.holdK);f.selAim=s.aim;f.selHold=s.hold;f.selTap=s.tap;}
+        {bool selNow=held(A_SELECT,r);
+         if(cal.classicChord){   // alpha.6: R3 + Select = Quick Menu; the chord is consumed (no Land Here, no view change, no viewpoint on the R3 release)
+            if(selNow&&r3&&!chordLatch){chordLatch=true;f.quick=true;sel=TapHold{};}
+            if(chordLatch){if(!selNow&&!r3)chordLatch=false;else selNow=false;}}
+         auto s=sel.step(selNow,dt,.6f*cal.holdK);f.selAim=s.aim;f.selHold=s.hold;f.selTap=s.tap;}
         f.viewKey=eView.rise(held(A_VIEW_KEY,r));f.landKey=eLand.rise(held(A_LAND_KEY,r));
         {bool lb=held(A_SHOULDER_L,r),rb=held(A_SHOULDER_R,r);
          auto s=sh.step(lb,rb,r3&&P(P_LB)&&P(P_RB),r3,dt);f.stepPrev=s.prev;f.stepNext=s.next;}
