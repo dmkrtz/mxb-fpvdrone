@@ -44,7 +44,25 @@ struct Drv{   // drives the menu like drone.h: held levels per frame
 };
 static void sel(Drv& d,const std::string& id){auto P=pages(d.e);auto* pg=findPage(P,d.m.pageId());for(size_t i=0;i<pg->items.size();i++)if(pg->items[i].id==id){d.m.cur.back()=int(i);return;}CHECK(false);}
 
-int main(){
+// SIMULATED previews (not game screenshots): the pages model drawn with the real layout() numbers as SVG, plus the controls overview as text.
+static std::string esc(std::string t){std::string o;for(char c:t){if(c=='<')o+="&lt;";else if(c=='>')o+="&gt;";else if(c=='&')o+="&amp;";else o+=c;}return o;}
+static void previewSvg(const std::string& dir,const std::string& name,const Env& e,const std::string& pageId,int cursor,int W,int H){
+    auto P=pages(e);const Page* pg=findPage(P,pageId);if(!pg)return;Layout L=layout(float(W),float(H));
+    std::ofstream o(dir+"/"+name+".svg");o<<"<svg xmlns='http://www.w3.org/2000/svg' width='"<<W<<"' height='"<<H<<"' viewBox='0 0 "<<W<<" "<<H<<"' font-family='Segoe UI,Arial,sans-serif'>\n";
+    o<<"<rect width='100%' height='100%' fill='#2b3a2b'/><rect y='"<<H*.62f<<"' width='100%' height='"<<H*.38f<<"' fill='#3d3326'/>\n";
+    o<<"<text x='"<<W-20<<"' y='"<<H-16<<"' text-anchor='end' fill='#fff' fill-opacity='.7' font-size='20'>SIMULATED PREVIEW (pages model + layout, not a game screenshot)</text>\n";
+    o<<"<rect x='"<<L.x<<"' y='"<<L.y<<"' width='"<<L.w<<"' height='"<<L.h<<"' rx='10' fill='#0b1218' fill-opacity='.82'/>\n";
+    o<<"<text x='"<<L.x+L.pad+6<<"' y='"<<L.y+L.pad+L.font<<"' fill='#fff' font-size='"<<L.font<<"' font-weight='bold'>"<<esc(pg->title)<<"</text>\n";
+    const float ry0=L.y+L.pad+L.row*1.9f;int n=int(pg->items.size());int top=std::max(0,std::min(cursor-L.rows+1,n-L.rows));if(cursor<L.rows)top=0;
+    for(int r=0;r<L.rows&&top+r<n;r++){const Item& it=pg->items[top+r];const float y=ry0+r*L.row;const bool sel=top+r==cursor;
+        if(sel)o<<"<rect x='"<<L.x+L.pad<<"' y='"<<y<<"' width='"<<L.w-2*L.pad<<"' height='"<<L.row<<"' rx='6' fill='#ff9a1f' fill-opacity='.35'/>\n";
+        o<<"<text x='"<<L.x+L.pad+10<<"' y='"<<y+L.row*.68f<<"' fill='#fff' fill-opacity='"<<(it.enabled?".95":".4")<<"' font-size='"<<L.font<<"'>"<<esc((it.current?"* ":"")+it.label)<<"</text>\n";
+        std::string v=it.value+(it.k==PAGE?"  >":"");if(!v.empty())o<<"<text x='"<<L.x+L.w-L.pad-6<<"' y='"<<y+L.row*.68f<<"' text-anchor='end' fill='"<<(it.k==TOGGLE&&it.on?"#ff9a1f":"#dde")<<"' font-size='"<<L.font*.92f<<"'>"<<esc(v)<<"</text>\n";}
+    const float fy=L.y+L.h-L.pad-L.row*.5f;
+    o<<"<line x1='"<<L.x+L.pad<<"' x2='"<<L.x+L.w-L.pad<<"' y1='"<<fy-L.row*.5f<<"' y2='"<<fy-L.row*.5f<<"' stroke='#fff' stroke-opacity='.12'/>\n";
+    o<<"<text x='"<<L.x+L.pad+6<<"' y='"<<fy<<"' fill='#fff' fill-opacity='.6' font-size='"<<L.font*.62f<<"'>D-pad: move   A: select   B: back   Select: close</text></svg>\n";
+}
+int main(int argc,char** argv){
     TUNE=slurp("tune.h");CHECK(TUNE.size()>1000);
     printf("== alpha.6: Quick Menu ==\n");
     // ---- 1. structure ----
@@ -213,5 +231,17 @@ int main(){
      // no simulated keyboard input for the hand-off
      CHECK(drone.substr(drone.find("alpha.6: Quick Menu")).find("keybd_event")==std::string::npos&&drone.substr(drone.find("alpha.6: Quick Menu")).find("SendInput")==std::string::npos);
      printf("  dependencies: qmenu.h / input_core.h / osd.h contain no MXB-UI import; %d API 4 calls, all behind a version check; drone.h uses only tune::ui* wrappers; no F7 / F8, no simulated keys\n",calls);}
+    if(argc>1){const std::string d=argv[1];
+        {Env e=base();previewSvg(d,"qmenu_main_follow",e,"main",1,1920,1080);}
+        {Env e=base();e.chase=2;previewSvg(d,"qmenu_modes",e,"modes",2,1920,1080);}
+        {Env e=base();e.chase=2;previewSvg(d,"qmenu_riders",e,"riders",1,1920,1080);}
+        {Env e=base();e.acro=true;e.v["fmode"]=1;previewSvg(d,"qmenu_main_acro_manual",e,"main",0,1920,1080);}
+        {Env e=base();previewSvg(d,"qmenu_osd",e,"osd",0,1280,720);}
+        {Env e=base();previewSvg(d,"qmenu_adv_ctl_1080p",e,"adv_ctl",18,1920,1080);}
+        std::ofstream c(d+"/controls_overview.txt");
+        auto dump=[&](const char* t,bool m,bool sg,bool pad,bool keys){c<<"== "<<t<<"\n";for(auto& l:controlsLines(m,sg,false,0,pad,keys))c<<l<<"\n";c<<"\n";};
+        dump("Modern, pad + keyboard",true,false,true,true);dump("Classic (1.3.2), pad + keyboard",false,false,true,true);dump("Single Stick Broadcasting, pad",true,true,true,false);dump("Modern, keyboard only",true,false,false,true);
+        c<<"== Modern in Follow / Watch (state hints)\n";for(int ch:{1,2}){for(auto& l:controlsLines(true,false,false,ch,true,false))c<<(ch==1?"[Watch] ":"[Follow] ")<<l<<"\n";}
+        c<<"\n== Modern in manual Acro\n";for(auto& l:controlsLines(true,false,true,0,true,false))c<<l<<"\n";}
     printf("%d checks, %d failed\n",checks,bad);printf(bad?"FAILED\n":"qmenu test ok\n");return bad!=0;
 }

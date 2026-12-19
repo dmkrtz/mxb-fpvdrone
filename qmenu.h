@@ -267,7 +267,7 @@ inline std::vector<std::string> controlsLines(bool modern,bool single,bool acro,
         if(pad)L.push_back("Quick Menu:  R3 + Select / F6 hold");
     }
     if(keys)L.push_back("Quick Menu:  F6 hold or your own key (More > Controller)");
-    L.push_back("Emergency hover: LB + RB (acro)");
+    if(pad)L.push_back("Emergency hover: LB + RB (acro)");
     return L;
 }
 
