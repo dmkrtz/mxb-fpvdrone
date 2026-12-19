@@ -263,13 +263,19 @@ public:
         eHud=eView=eLand=eSound=eDebug=eRp=eRn=eCk=eCp=Edge{};for(auto& e:eVp)e=Edge{};
         eA=eB=eX=eY=eU=eD=eL=eR=eR3=eLB=eRB=eCan=eRec=eShotK=eAlignK=eShotC=Edge{};r3h=TapHold{};
         sel=TapHold{};sh=ShoulderTap{};if(shoulders)zp=ZoomPad{};
-        selWas=false;selChord=false;selFired=false;selT=0;selBlock=0;hR3=false;zoomed=false;chordLatch=false;
+        selWas=false;selChord=false;selFired=false;selT=0;selBlock=0;prevPb=0;keepSel=false;hR3=false;zoomed=false;chordLatch=false;
         pendingBlock=true;blockAxes=blockAxes||axes;blockShoulders=shoulders;
     }
     void setScheme(Scheme s){if(s!=scheme){scheme=s;cancel(true,true);}}
     // The flight state changed owner (acro on / off, Follow / Watch / manual, camera control): buttons must be let go before they count again,
     // the right stick too when `axes` (its job changed). The shoulders keep zooming (continuous), L3 keeps boosting.
-    void contextChanged(bool axes){cancel(axes,false);}
+    // alpha.6.1: a flight mode step (Select + D-pad) changes the context while Select is still down. Select must stay a layer (the next tap counts at
+    // once); the button that made the step stays blocked until it is let go, everything else is cancelled as before.
+    void contextChanged(bool axes){
+        const bool keep=selWas&&(scheme==Scheme::Modern||cal.single);
+        cancel(axes,false);
+        if(keep){selWas=true;selChord=true;selFired=true;keepSel=true;}
+    }
     // Flying: one call per frame, from the point where 1.3.2 started reading the pad.
     Frame frame(const Raw& in,float dt,const Ctx& c=Ctx{}){
         cal=g_cal.safe();
@@ -317,7 +323,7 @@ private:
         if(!in.focused){r.buttons=0;r.lx=r.ly=r.rx=r.ry=0;r.lt=r.rt=0;for(auto& k:r.key)k=false;r.keyMenu=false;}
         if(!in.padOk){r.buttons=0;r.lx=r.ly=r.rx=r.ry=0;r.lt=r.rt=0;}
         if(pendingBlock&&in.focused&&in.padOk){   // take what is held right now
-            blockBtn=r.buttons;if(!blockShoulders)blockBtn&=uint16_t(~(P_LB|P_RB|P_L3));
+            blockBtn=r.buttons;if(!blockShoulders)blockBtn&=uint16_t(~(P_LB|P_RB|P_L3));if(keepSel)blockBtn&=uint16_t(~P_BACK);keepSel=false;
             for(int k=0;k<K_COUNT;k++)blockKey[k]=r.key[k]&&k!=K_F6&&k!=K_ESC;
             pendingBlock=false;
         }
@@ -389,8 +395,12 @@ private:
         const bool manualAcro=c.acro&&c.chase==0;
         const bool s=held(A_SELECT,r);
         // buttons held when Select goes down / up never count as a new press afterwards
-        if(s!=selWas)selBlock|=r.buttons;
+        // alpha.6.1: only what was already down BEFORE Select goes down (or is still down when Select is let go) is blocked. A button that went down in the
+        // same frame as Select (two fingers "at once", one frame is 33 ms at 30 fps) belongs to the chord. R3 held before Select counts as the chord too.
+        const bool r3First=s&&!selWas&&(r.buttons&P_R3)!=0;
+        if(s!=selWas)selBlock|=s?uint16_t(r.buttons&prevPb):r.buttons;
         selBlock&=r.buttons;
+        if(r3First)selBlock&=uint16_t(~P_R3);
         const uint16_t pb=r.buttons&uint16_t(~selBlock);
         auto P=[&](uint16_t m){return (pb&m)!=0;};
         const bool rA=eA.rise(P(P_A)),rB=eB.rise(P(P_B)),rX=eX.rise(P(P_X)),rY=eY.rise(P(P_Y)),rU=eU.rise(P(P_UP)),rD=eD.rise(P(P_DOWN)),
@@ -413,7 +423,7 @@ private:
             if(rU){f.hideHud=true;used=true;}
             if(rD){f.sound=true;used=true;}
             if(rRB){f.gimbal=true;used=true;}
-            if(rR3){f.resetShot=true;used=true;}                       // alpha.5d: Select + R3 = Reset Shot
+            if(rR3||r3First){if(scheme==Scheme::Classic&&cal.classicChord)f.quick=true;else f.resetShot=true;used=true;}   // alpha.5d: Select + R3 = Reset Shot (either order); Classic scheme + Single Stick: the Quick Menu (alpha.6.1)
             if(rLB){f.align=c.align;used=true;}                         // alpha.5d: Select + LB = align the body (a separate action for players who cannot hold R3)
             if(used)selChord=true;
             if(!selChord&&selT>=.6f*cal.holdK&&!selFired){f.quick=true;selFired=true;}
@@ -422,7 +432,7 @@ private:
             if(selWas&&!selChord&&!selFired){if(cal.menuTap||cal.single)f.quick=true;else f.selTap=true;}   // alpha.5f: the single-press alternative for the Quick Menu
             selT=0;
         }
-        selWas=s;
+        selWas=s;prevPb=r.buttons;
         f.landKey=land;
         // ---- A / Y / B by flight state (the table of concept 15.3): the events reach chase.h as the 1.3.2 buttons ----
         const bool btnA=!s&&(rA||eKA.rise(kb&&r.key[K_L])),btnY=!s&&(rY||eKY.rise(kb&&r.key[K_F])),btnB=!s&&(rB||eKB.rise(kb&&r.key[K_BACK]));
@@ -481,5 +491,6 @@ private:
     Edge eA,eB,eX,eY,eU,eD,eL,eR,eR3,eLB,eRB,eCan,eRec,eKA,eKY,eKB,eGim,eShotK,eAlignK,eShotC;
     TapHold sel,r3h;ShoulderTap sh;ZoomPad zp;
     bool selWas=false,selChord=false,selFired=false;float selT=0;uint16_t selBlock=0;
+    uint16_t prevPb=0;bool keepSel=false;   // alpha.6.1: buttons of the previous frame (what was down BEFORE Select); Select survives a context change
 };
 }
