@@ -59,10 +59,10 @@ static std::vector<Hint> hintsClassic(){
             v.push_back({L"RS",(tune::fmode==2||tune::fmode==3)?L"Tilt":L"Pitch / Roll"});}
         v.push_back({L"LB/RB",L"Flight mode -/+"});v.push_back({L"LB+RB",acro::leveling?L"Hovering":L"Hover (both)"});v.push_back({L"D-PAD UD",L"Camera tilt"});v.push_back(zoomHint());
         v.push_back({L"A",chase::aimId<0?L"Follow (aim at a rider)":L"Follow "+rider(chase::aimId)});v.push_back({L"Y",L"Watch"});
-        v.push_back({L"SEL",std::wstring(L"View: ")+drone::viewName(drone::nextViewId(drone::view))+L" / hold: land"});v.push_back(soundHint());v.push_back({L"SPACE",L"OSD"});v.push_back({L"F6",L"Exit"});
+        v.push_back({L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))+L" / hold: land"});v.push_back({L"R3+SEL",L"Quick Menu"});v.push_back(soundHint());v.push_back({L"SPACE",L"OSD"});v.push_back({L"F6",L"Exit"});
         return v;}
     if(chase::mode==0)return {{L"D-PAD LR",L"Pick rider"},{L"A",chase::aimId<0?L"Follow (aim at a rider)":L"Follow "+rider(chase::aimId)},{L"Y",L"Watch"},{L"LS",L"Move"},{L"RS",L"Look"},
-                              {L"LT/RT",L"Down / Up"},{L"L3",L"Boost"},{L"LB/RB",L"Flight mode -/+"},{L"R3",L"Viewpoint"},cinemaHint(),zoomHint(),{L"SEL",std::wstring(L"View: ")+drone::viewName(drone::nextViewId(drone::view))+L" / hold: land"},soundHint(),{L"F6",L"Exit"}};
+                              {L"LT/RT",L"Down / Up"},{L"L3",L"Boost"},{L"LB/RB",L"Flight mode -/+"},{L"R3",L"Viewpoint"},cinemaHint(),zoomHint(),{L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))+L" / hold: land"},{L"R3+SEL",L"Quick Menu"},soundHint(),{L"F6",L"Exit"}};
     std::wstring who=tune::osdOn?L"":(chase::mode==1?L"Watching ":L"Following ");
     {int pos=0,n=0;auto& F=chase::frame;const race::Rider* me=nullptr;
      for(int i=0;i<F.count;i++)if(F.riders[i].id==chase::id)me=&F.riders[i];
@@ -72,9 +72,9 @@ static std::vector<Hint> hintsClassic(){
     if(chase::mode==2&&chase::debug){wchar_t b[96];swprintf(b,96,L"   Curv %+.0f\u00b0 | Orbit %+.0f/%+.0f\u00b0 | %.1f m | Air %d%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgWant*57.3f,chase::dbgDist,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE");who+=b;}if(chase::mode==2&&chase::debug&&chase::blocked)who+=L" | WALL";
     COLORREF wc=0;{int ms=pingOf(chase::id);if(ms>0){who+=L"  "+std::to_wstring(ms)+L" ms";wc=pingColor(ms);}}
     if(tune::osdOn){whoText=who;whoCol=wc;who=L"Switch rider";wc=0;}   // the OSD shows the rider beside the state
-    if(chase::mode==1)return {{L"D-PAD LR",who,wc},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT/RT",L"Down / Up"},{L"R3",L"Viewpoint"},cinemaHint(),zoomHint(),{L"SEL",std::wstring(L"View: ")+drone::viewName(drone::nextViewId(drone::view))},soundHint(),{L"F6",L"Exit"}};
+    if(chase::mode==1)return {{L"D-PAD LR",who,wc},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT/RT",L"Down / Up"},{L"R3",L"Viewpoint"},cinemaHint(),zoomHint(),{L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))},{L"R3+SEL",L"Quick Menu"},soundHint(),{L"F6",L"Exit"}};
     return {{L"D-PAD LR",who,wc},{L"A",L"Release"},{L"Y",L"Watch"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
-            {L"LS",L"Side/Dist"},{L"LT/RT",L"Lower / Higher"},{L"R3",L"Viewpoint"},cinemaHint(),zoomHint(),{L"SEL",std::wstring(L"View: ")+drone::viewName(drone::nextViewId(drone::view))},soundHint(),{L"F6",L"Exit"}};
+            {L"LS",L"Side/Dist"},{L"LT/RT",L"Lower / Higher"},{L"R3",L"Viewpoint"},cinemaHint(),zoomHint(),{L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))},{L"R3+SEL",L"Quick Menu"},soundHint(),{L"F6",L"Exit"}};
 }
 static Hint cinemaHintModern(){   // Modern: X cycles Fixed / Free Look / Target Lock; the live one for this flight state
     static const wchar_t* n[]={L"Camera: Fixed",L"Camera: Free Look",L"Camera: Target Lock"};
@@ -98,7 +98,10 @@ static std::vector<Hint> hintsModern(){
     else v.push_back({L"A / Y",L"Follow / Release"});
     v.push_back({L"B",man?L"Release target":L"Release"});
     v.push_back(cinemaHintModern());v.push_back({L"R3",L"Recenter camera"});
-    v.push_back({L"SEL",std::wstring(L"View: ")+drone::viewName(drone::nextViewId(drone::view))});
+    v.push_back({L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))});
+    // alpha.6.1: the four things a new pilot needs, from the real bindings: View, Quick Menu, Reset Shot, Exit
+    {const bool one=tune::g("menu_tap")>.5f||tune::g("ctrl_profile")>.5f;
+     v.push_back({one?L"SEL":L"SEL hold",L"Quick Menu"});v.push_back({L"SEL+R3",L"Reset shot"});}
     v.push_back(soundHint());v.push_back({L"SEL+...",L"A land, X line, B reset, Y viewpoint, LR mode, RB gimbal, R3 reset shot, LB align"});v.push_back({L"F6",L"Exit"});
     return v;
 }

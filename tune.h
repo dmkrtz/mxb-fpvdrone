@@ -19,7 +19,7 @@ namespace tune {
 struct P{const char* id;const char* label;const char* page;float v,mn,mx,st;const char* fmt;float def[3];bool keep;};   // keep: not part of the presets
 // def: Smooth, Balanced, Aggressive
 static P ps[]={
- {"dist","Follow distance","follow",1,.5f,2,.05f,"%.2fx",{1.1f,1.f,.95f}},
+ {"dist","Follow distance","follow",1,.5f,3,.05f,"%.2fx",{1.1f,1.f,.95f}},   // x 4.6 m (alpha.6.1: up to 3 for a 12 m Broadcast)
  {"height","Follow height","follow",1.25f,.5f,6,.05f,"%.2f m",{1.3f,1.25f,1.f}},
  {"chase","Catch-up strength","follow",3.4f,1,8,.1f,"%.1f",{2.9f,3.4f,4.2f}},
  {"accel","Acceleration","follow",10.5f,2,20,.5f,"%.1f",{9,10.5f,13}},
@@ -82,7 +82,7 @@ static P ps[]={
  {"man_boost","Repositioning boost (L3)","man",2,1,4,.25f,"x%.2f",{2,2,2},true},
  {"man_toggle","Boost: toggle instead of hold","hidden",0,0,1,1,"%.0f",{0,0,0},true},
  {"sw_smooth","Rider switch: smooth physical","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // 1 the drone flies to the new rider with bounded speed / acceleration / jerk (switch_plan.h), 0 the alpha.5c approach
- {"shot_preset","Follow preset","hidden",0,0,2,1,"%.0f",{0,0,0},true},   // 0 Custom, 1 Broadcast, 2 Hybrid FPV (shots.h)
+ {"shot_preset","Follow preset","hidden",0,0,3,1,"%.0f",{0,0,0},true},   // 0 Custom, 1 Broadcast, 2 Hybrid FPV, 3 Classic Chase (shots.h)
  // 1.4 alpha.5f: controller calibration, accessibility, presets (input_core.h Cal; all keep, the values below are the 1.3.2 behaviour)
  {"dz_l","Left stick dead zone (flight)","ctl",17,0,60,1,"%.0f %%",{17,17,17},true},
  {"dz_r","Right stick dead zone (flight)","ctl",17,0,60,1,"%.0f %%",{17,17,17},true},
@@ -99,7 +99,9 @@ static P ps[]={
  {"menu_tap","Select tap opens the Quick Menu","hidden",0,0,1,1,"%.0f",{0,0,0},true},
  {"in_diag","Controller preview on the OSD","hidden",0,0,1,1,"%.0f",{0,0,0},true},
  {"ctl_preset","Controller response","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // 0 Precise, 1 Standard, 2 Aggressive, 3 Custom
- {"hint_mode","OSD control hints","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // alpha.5d: 0 Minimal, 1 Contextual (default), 2 Extended, 3 Off
+ {"hint_mode","OSD control hints","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // alpha.5d: 0 Minimal, 1 Contextual (default), 2 Extended, 3 Off (alpha.6.1 names: Compact, Full, Full + list, Off - the values keep their meaning)
+ {"osd_telem","HUD: telemetry","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the value cells of the bottom panel
+ {"osd_rider","HUD: rider information","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the rider plate
  // 1.4 alpha.4: camera control. Limits, return behaviour per context (0 Hold, 1 Spring, 2 Smooth Return), horizon stabilization in percent.
  {"pan_limit","Free Look pan limit","cam",45,15,90,5,"+-%.0f deg",{45,45,45},true},
  {"lock_limit","Target Lock pan limit","cam",90,15,120,5,"+-%.0f deg",{90,90,90},true},
@@ -200,7 +202,7 @@ static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
 static void applyShot(int k){   // alpha.5e: Broadcast / Hybrid FPV (shots.h); everything not listed stays as the pilot set it
     int n;const shots::KV* t=shots::table(k,n);if(!t)return;
     for(int i=0;i<n;i++)setP(t[i].key,t[i].v);
-    setP("shot_preset",float(k));preset=3;fmode=0;pilot=5;}
+    setP("shot_preset",float(k));preset=3;if(k!=shots::CLASSIC){fmode=0;pilot=5;}}   // (Classic Chase only sets the follower values: the flight mode and the pilot level stay)
 static void applyCtl(int k){   // alpha.5f: controller response preset (ctl_presets.h); Custom keeps the values
     int n;const ctlp::KV* t=ctlp::table(k,n);
     if(t){bool diff=false;for(int i=0;i<n;i++){for(auto&p:ps)if(!strcmp(p.id,t[i].key)&&fabsf(p.v-t[i].v)>1e-4f)diff=true;setP(t[i].key,t[i].v);}if(diff)pilot=5;}
@@ -243,7 +245,8 @@ static void load(const fs::path& root){
     // horizon stabilization (alpha.4): a profile that already exists keeps the look it had (0 %); the suggested values are for new profiles only. The old inactive horizon_lock is never read as a request.
     if(existed)for(auto id:{"hz_stab","hz_follow","hz_watch","hz_action","hz_acro"})if(!cfg::find(doc,id))setP(id,cfg::horizonDefault(true,false,0.f));
     extraLines=cfg::unknown(doc,knownKey);
-    if(!existed)infoSeen=131;   // no settings yet = a new user: nothing changed for them
+    if(!existed){infoSeen=131;applyShot(shots::CLASSIC);setP("action_gimbal",1.f);}   // (new profile: the Action camera follows the rider by itself; an existing profile keeps its choice, "Action (body fixed)" shows a fixed GoPro)
+      // no settings yet = a new user: F6 starts Follow, Classic Chase (alpha.6.1). An existing profile keeps every value it has
     if(pilot==5&&!haveCustom&&fmode>0){snapCustom();customOn=true;}   // an existing own set-up becomes CUSTOM
 }
 #include "share.h"
@@ -423,8 +426,10 @@ static std::string json(){
             if(layout==1)s+="{\"type\":\"choice\",\"id\":\"thr_in\",\"label\":\"Mode 2 throttle\",\"value\":"+std::to_string(thrIn)+",\"options\":[\"Right trigger\",\"Left stick (centre 50 %)\",\"Left stick (centre = hover)\"]},";
             s+="{\"type\":\"toggle\",\"id\":\"inv_pitch\",\"label\":\"Invert pitch (stick up = nose up)\",\"value\":"+B(invPitch)+"},";
             s+=note("Buttons: L1 + R1 = hover (level, brake, hold height) - your emergency button. L1 / R1 tap = previous / next flight mode (Free, Acro, Angle, Horizon, Trainer, Custom). Select hold = land where you look. D-pad up / down = camera tilt. Long LT on the ground = motors off, throttle up = motors on.");
-            s+="{\"type\":\"toggle\",\"id\":\"osd\",\"label\":\"Pilot OSD (height, speed, tilt, horizon)\",\"value\":"+B(osdOn)+"},";
-            s+="{\"type\":\"choice\",\"id\":\"hint_mode\",\"label\":\"Control hints on the OSD\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("hint_mode")+.5f))+",\"options\":[\"Minimal (3)\",\"Contextual (up to 6, default)\",\"Extended (all, extra column)\",\"Off\"]},";
+            s+="{\"type\":\"toggle\",\"id\":\"osd\",\"label\":\"Drone HUD (master switch)\",\"value\":"+B(osdOn)+"},";
+            s+="{\"type\":\"toggle\",\"id\":\"osd_telem\",\"label\":\"HUD: telemetry (height, speed ...)\",\"value\":"+B(g("osd_telem")>.5f)+"},";
+            s+="{\"type\":\"toggle\",\"id\":\"osd_rider\",\"label\":\"HUD: rider information\",\"value\":"+B(g("osd_rider")>.5f)+"},";
+            s+="{\"type\":\"choice\",\"id\":\"hint_mode\",\"label\":\"Control hints on the OSD\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("hint_mode")+.5f))+",\"options\":[\"Compact (3)\",\"Full (up to 6, default)\",\"Full + list (all, extra column)\",\"Off\"]},";
             s+="{\"type\":\"toggle\",\"id\":\"alt_hold\",\"label\":\"Altitude Hold (throttle = climb / sink)\",\"value\":"+B(altHold)+"},";
             s+="{\"type\":\"toggle\",\"id\":\"air_mode\",\"label\":\"Air Mode (control at zero throttle)\",\"value\":"+B(airMode)+"},";
             s+="{\"type\":\"toggle\",\"id\":\"turtle\",\"label\":\"Turtle mode (flip yourself when upside down)\",\"value\":"+B(turtle)+"},";
@@ -435,7 +440,7 @@ static std::string json(){
             s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"follow_style\",\"label\":\"Follow style\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("follow_style")+.5f))+",\"options\":[\"Consistent\",\"Dynamic\"]},";
             s+="{\"type\":\"note\",\"text\":\"Consistent (default): maintains your selected formation while following the rider. Dynamic: automatically adjusts the drone's position for cinematic shots.\"},";
             s+="{\"type\":\"note\",\"text\":\"Both styles use: Follow distance, Follow height, Catch-up strength, Acceleration, Max speed, Airborne height and the Look settings. Only Dynamic uses: Corner anticipation, Orbit angle, Climb before jumps and Jump reaction. Terrain protection, braking and the collision bubble work in both.\"}";
-            s+=",{\"type\":\"choice\",\"id\":\"shot_preset\",\"label\":\"Follow preset (Broadcast / Hybrid FPV)\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("shot_preset")+.5f))+",\"options\":[\"Custom\",\"Broadcast (stable height, calm, 1.5x / 4 m)\",\"Hybrid FPV (terrain follow, 1.05x / 1.4 m)\"]},";
+            s+=",{\"type\":\"choice\",\"id\":\"shot_preset\",\"label\":\"Follow preset (Classic Chase / Broadcast / Hybrid FPV)\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("shot_preset")+.5f))+",\"options\":[\"Custom\",\"Broadcast (calm, 12 m behind / 4 m)\",\"Hybrid FPV (terrain follow, 1.05x / 1.4 m)\",\"Classic Chase (default: 6 m behind / 1.8 m)\"]},";
             s+="{\"type\":\"choice\",\"id\":\"alt_ctrl\",\"label\":\"Altitude control\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("alt_ctrl")+.5f))+",\"options\":[\"Stable (smoothed terrain, whoops ignored)\",\"Terrain Follow (default)\",\"Dynamic (1.3.2 / alpha 4: lower with speed)\"]},";
             s+="{\"type\":\"note\",\"text\":\"Stable and Terrain Follow keep the chosen Follow height at every speed. Dynamic lowers it to 0.85 m with the speed and lifts it in corners, like 1.3.2 / alpha 4. Terrain protection and the collision bubble work in all three.\"}";
             first=false;}
@@ -564,7 +569,7 @@ static void tick(){
             if(!strcmp(id,"cc_manual"))setP("cinema",g("cc_manual")>.5f?1.f:0.f);
             if(!strcmp(id,"ctl_preset")){const int k=std::clamp(int(num(e,"\"value\":")+.5f),0,ctlp::COUNT-1);if(k<ctlp::CUSTOM)applyCtl(k);else setP("ctl_preset",3);changed=true;}
             else if(ctlp::inPreset(id))setP("ctl_preset",3);   // a hand change of a preset value = Custom
-            if(!strcmp(id,"step_zoom")||!strcmp(id,"swap_sticks")||!strcmp(id,"menu_tap")||!strcmp(id,"in_diag")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
+            if(!strcmp(id,"step_zoom")||!strcmp(id,"swap_sticks")||!strcmp(id,"menu_tap")||!strcmp(id,"in_diag")||!strcmp(id,"osd_telem")||!strcmp(id,"osd_rider")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"man_indep")||!strcmp(id,"man_toggle")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"action_gimbal")){setP("action_gimbal",strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"cinema")){setP("cc_manual",strstr(e,"\"value\":true")?1.f:0.f);setP("cinema",g("cc_manual"));changed=true;}}

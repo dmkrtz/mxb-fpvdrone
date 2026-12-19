@@ -19,6 +19,8 @@ static bool enabled,init,hideHud,thirdPerson,wpOn;
 static int view;static bool tdHad,panUsed;static ULONGLONG infoUntil;static bool infoPending;   // infoUntil: show the "controls changed" note until then
 static const wchar_t* viewShort(int v){static const wchar_t* n[]={L"1ST",L"3RD",L"ACT",L"TOP"};return n[v&3];}
 static const wchar_t* viewName(int v){static const wchar_t* n[]={L"FPV",L"3rd person",L"Action cam",L"Top down"};return n[v&3];}
+// alpha.6.1: the name the pilot reads: an Action camera without its own gimbal is fixed to the body (a GoPro), say so
+static const wchar_t* viewLabel(int v){return (v&3)==2&&tune::g("action_gimbal")<=.5f?L"Action (body fixed)":viewName(v);}
 
 static bool landing;static int landPh;static float landPos[3];   // "land here" (Select hold / T) in acro
 static float fovK=1;static float fovView[4]={1,1,1,1};   // every view keeps its own zoom
@@ -74,7 +76,7 @@ static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true
 static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 // alpha.6: Quick Menu state (the menu itself is below, before controls())
 static qm::Menu menu;static std::vector<qm::Page> menuView;   // menuView: the pages as of the last menu frame (what osd.h draws)
-static bool menuHold,menuByPad;                      // menuHold: Acro manual - Emergency Hover is held while the menu is open and until the throttle is back to neutral
+static bool menuHold,menuByPad,menuHintPad;                      // menuHold: Acro manual - Emergency Hover is held while the menu is open and until the throttle is back to neutral
 static std::string menuMsg;static float menuMsgT;    // a short message at the foot of the menu (a handoff that did not happen, ...)
 static int menuPick=-1,menuPref=-1,menuHand;static float menuHandT;   // a rider chosen in the menu; a pending MXB-UI hand-off (1 asked, 2 ok)
 static struct{int buttons=0,delay=0;bool target=false;}menuBtn;   // chase buttons to issue (bit0 lock = Follow / release, bit1 follow = Watch / switch), after the settings took effect
@@ -174,7 +176,7 @@ static qm::Env menuEnv(){
     {static const int vk[]={0,0x2D,0x2E,0x09,0x79,0x7A,0x7B};int k=int(tune::g("key_menu")+.5f),ix=0;for(int i=0;i<7;i++)if(vk[i]==k)ix=i;e.v["menu_key"]=float(ix);}
     e.chase=chase::mode;e.acro=acro::active;e.haveCustom=tune::haveCustom;e.customOn=tune::customOn;
     e.modern=inp.scheme==input::Scheme::Modern||input::g_cal.single;
-    e.viewName=wide2utf8(viewName(view));
+    e.viewName=wide2utf8(viewLabel(view));
     e.uiHandoff=tune::uiCanOpen();e.uiKey=tune::uiSettingsKey();
     e.rider=chase::mode?chase::id:chase::preferId;
     if(menu.pageId()=="riders"){
@@ -187,7 +189,7 @@ static qm::Env menuEnv(){
 }
 static void menuOpen(bool byPad){
     if(!enabled||!init||menu.open)return;
-    menu.openMenu();menuByPad=byPad;menuMsg.clear();menuHold=acro::active&&chase::mode==0;inp.cancel(true,true);fx::note("quick menu opened\n");
+    menu.openMenu();menuByPad=byPad;menuHintPad=byPad;menuMsg.clear();menuHold=acro::active&&chase::mode==0;inp.cancel(true,true);fx::note("quick menu opened\n");
 }
 static void menuClose(){
     if(!menu.open)return;menu.closeMenu();menuView.clear();menuHand=0;menuMsgT=0;inp.cancel(true,true);fx::note("quick menu closed\n");   // whatever is held must be let go before it counts again
@@ -247,8 +249,13 @@ static void menuFrame(const input::Raw& raw,float dt,const input::Layer::Global&
     qm::Held h;
     h.up=(r.buttons&input::P_UP)||r.key[input::K_UP];h.down=(r.buttons&input::P_DOWN)||r.key[input::K_DOWN];
     h.left=(r.buttons&input::P_LEFT)||r.key[input::K_LEFT];h.right=(r.buttons&input::P_RIGHT)||r.key[input::K_RIGHT];
-    h.confirm=(r.buttons&input::P_A)||r.key[input::K_ENTER];h.back=(r.buttons&input::P_B)||r.key[input::K_ESC];
+    h.confirm=(r.buttons&input::P_A)||r.key[input::K_ENTER];h.back=(r.buttons&input::P_B)||r.key[input::K_ESC]||r.key[input::K_BACK];   // alpha.6.1: Backspace = one level back (closes at the first level)
     h.close=(r.buttons&(input::P_BACK|input::P_START))||r.keyMenu;
+    {   // alpha.6.1: the footer shows the keys of the device used last
+        static uint16_t pb;static bool pk[input::K_COUNT];static int16_t ps[4];bool padAct=r.buttons!=pb||std::abs(int(r.lx)-ps[0])>9000||std::abs(int(r.ly)-ps[1])>9000||std::abs(int(r.rx)-ps[2])>9000||std::abs(int(r.ry)-ps[3])>9000,keyAct=false;
+        for(int k=0;k<input::K_COUNT;k++){if(r.key[k]&&!pk[k])keyAct=true;pk[k]=r.key[k];}
+        pb=r.buttons;ps[0]=r.lx;ps[1]=r.ly;ps[2]=r.rx;ps[3]=r.ry;
+        if(keyAct)menuHintPad=false;else if(padAct&&r.padOk)menuHintPad=true;}
     const qm::Env e=menuEnv();
     menuView=qm::pages(e);
     menuExec(menu.update(h,dt,e));
@@ -367,6 +374,7 @@ static void controls(HDC dc,bool track){
     const rig::CC cc=ccNow();
     // Reset Shot (alpha.5d): a usable default shot for the current mode - temporary zoom, pan, framing and a running viewpoint flight go;
     // the rider, flight mode, saved settings, control scheme and model stay; nothing is teleported (the follower flies back to its formation)
+    if(f.recenter&&modern&&chase::mode==2&&!acro::active)chase::resetForm=true;   // alpha.6.1: R3 tap in Follow also returns softly to the preset's rear position (saved values stay)
     if(f.resetShot){
         fovView[view]=1.f;zoomEase=true;
         if(!acro::active){wpOn=false;if(chase::mode==2)chase::resetForm=true;}

@@ -27,6 +27,8 @@ inline int prioOfKey(const std::wstring& k){
     if(k==L"LS")return 0;
     if(k==L"LB/RB"||k==L"LB+RB"||k==L"D-PAD LR"||k==L"A / Y"||k==L"A"||k==L"F6")return 1;
     if(k==L"RS"||k==L"B"||k==L"X"||k==L"Y"||k==L"SEL"||k==L"LT/RT"||k==L"D-PAD UD")return 2;
+    if(k==L"SEL hold"||k==L"R3+SEL")return 1;
+    if(k==L"SEL+R3")return 2;
     if(k==L"R3"||k==L"RT"||k==L"LT"||k==L"G / R3+Y"||k==L"R3+RB/LB")return 3;
     if(k==L"L3")return 4;
     if(k==L"M"||k==L"SPACE")return 5;
