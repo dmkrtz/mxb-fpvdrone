@@ -30,6 +30,8 @@ struct Env{
     std::string viewName="FPV";
     std::vector<RiderE> riders;int rider=-1;    // riders to pick (race order) and the followed / selected one
     std::vector<std::string> controls;          // the controls overview (derived from the bindings, controlsLines)
+    std::string onlineStatus;                   // alpha.6.1c: the status line of Online (online.h), the same text as the F8 page
+    bool modelActive=false;std::string modelName;   // a Studio drone replaces the built-in quad
     float f(const char* k,float d=0)const{auto i=v.find(k);return i==v.end()?d:i->second;}
 };
 struct Cmd{enum T{SET,ACT,CLOSE,OPEN_UI}t=ACT;std::string id;float v=0;};
@@ -81,6 +83,7 @@ inline int applyButtons(int chase,int buttons,bool target){
 // ---- helpers for the pages ----
 inline std::string fmtNum(const Meta& m,float v){char b[64];snprintf(b,sizeof b,m.fmt.empty()?"%g":m.fmt.c_str(),v);return b;}
 struct ChoiceDef{const char* id;const char* label;std::vector<const char*> opts;};
+inline std::vector<const char*> colorOpts(){return {"Carbon black","White","Red","Orange","Yellow","Green","Blue","Purple","Pink","Gunmetal"};}
 inline const std::vector<ChoiceDef>& choices(){static const std::vector<ChoiceDef> c={
     {"cc_manual","Camera control",{"Fixed","Free Look","Target Lock"}},{"cc_auto","Camera control (Follow / Watch)",{"Fixed","Free Look","Target Lock"}},
     {"follow_style","Follow style",{"Consistent","Dynamic"}},{"alt_ctrl","Altitude control",{"Stable","Terrain Follow","Dynamic"}},
@@ -93,6 +96,9 @@ inline const std::vector<ChoiceDef>& choices(){static const std::vector<ChoiceDe
     {"ret_stab_free","Return: free flight, Free Look",{"Hold","Spring","Smooth"}},{"ret_stab_lock","Return: free flight, Target Lock",{"Hold","Spring","Smooth"}},
     {"ret_follow_free","Return: Follow, Free Look",{"Hold","Spring","Smooth"}},{"ret_follow_lock","Return: Follow, Target Lock",{"Hold","Spring","Smooth"}},
     {"ret_watch_free","Return: Watch, Free Look",{"Hold","Spring","Smooth"}},{"ret_watch_lock","Return: Watch, Target Lock",{"Hold","Spring","Smooth"}},
+    {"preset","Preset",{"Smooth","Balanced","Aggressive","Custom"}},{"pilot","Pilot level",{"1 Beginner","2 Learner","3 Intermediate","4 Advanced","5 Freestyle pro","Custom"}},
+    {"d_frame","Frame (arms, plates)",colorOpts()},{"d_accent","Accents (standoffs, motor caps)",colorOpts()},{"d_props","Props",colorOpts()},{"d_tpu","TPU parts (mounts, antenna caps, strap)",colorOpts()},
+    {"d_ant","Antenna",{"None","One","Two (V)","Two long whips"}},{"d_cam","Action camera",{"None","GoPro","Naked GoPro (small)"}},
     {"menu_key","Quick Menu key",{"None","Insert","Delete","Tab","F10","F11","F12"}},
 };return c;}
 inline const ChoiceDef* choiceDef(const std::string& id){for(auto& c:choices())if(id==c.id)return &c;return nullptr;}
@@ -140,6 +146,17 @@ inline std::string describe(const Item& i){
         {"ctrl_profile","Single Stick Broadcasting: one stick does it all, for players who cannot use both sticks."},
         {"fmode","Flight mode for free flying: Stabilized, Acro, Angle, Horizon or Acro Trainer."},
         {"action_gimbal","Action camera on a gimbal (keeps the rider framed) or fixed to the body like a GoPro."},
+        {"page:adv","Settings: every setting of the drone, with or without MXB-UI. The Quick Menu stays short; the details live here."},
+        {"page:online","Online: other players on the same server see your drone and you see theirs. Off until you switch it on."},
+        {"online","Online is off until you switch it on. On: other players on the same server see your drone and you see theirs. Works with or without MXB-UI."},
+        {"online_info","While Online is on: to servers.mxb-mods.com goes your rider name, Steam ID, race number, server, its address and track (for a room ticket, like TrackTalk). To fpv.mxb-mods.com go the ticket, your rider name, your drone's position about 20 times a second while it flies, and your Studio drone if you loaded one. Only players on the same server get it. Nothing is stored except the drone files (deleted after 7 days without use); no IP addresses are passed on. Other drones are cached in the drone folder and only shown at that player."},
+        {"page:adv_look","The colours and parts of the built-in quad, and loading a drone made in MXB FPV Studio."},
+        {"page:adv_prof","Preset (Smooth, Balanced, Aggressive, Custom) for the follower and flight values, and the pilot level for Acro."},
+        {"page:adv_share","Copy a settings page as a short text code, or load such a code from the clipboard. Values are checked and limited to the allowed range."},
+        {"mdl_imp","Loads a Studio drone from the clipboard (copy the file text from MXB FPV Studio first)."},
+        {"mdl_clear","Back to the built-in quad."},
+        {"mdl_open","Opens the drone folder in Explorer."},
+        {"reset_preset","Sets all follower and flight values back to the chosen preset. Your controls and HUD choices stay."},
         {"close","Closes the menu. Flying goes on exactly where you left it."}};
     const std::string key=i.k==PAGE?i.id:i.id;
     for(auto& x:t)if(key==x.first)return x.second;
@@ -150,20 +167,14 @@ inline std::string describe(const Item& i){
 inline std::vector<Page> pages(const Env& e){
     std::vector<Page> P;const Op op=current(e);const bool acro=e.acro&&e.chase==0;
     auto mk=[&](const char* id,const char* title){P.push_back(Page{id,title,{}});return &P.back();};
-    {Page* p=mk("main","Quick Menu");
+    {Page* p=mk("main","Quick Menu");   // alpha.6.1c: quick = mode, view, rider, Reset Shot, HUD, Controls. Everything else is under Settings.
      {Item i=pg("modes","Operating mode",opName[op]);add(*p,i);}
-     if(!acro)add(*p,chs(e,e.chase?"cc_auto":"cc_manual","Camera control"));
      {Item i=act("view","Camera view",e.viewName);add(*p,i);}
      add(*p,pg("riders","Rider",riderName(e)));
-     if(!acro)add(*p,chs(e,"shot_preset","Follow preset"));
      add(*p,act("reset_shot","Reset Shot"));
-     if(!acro)add(*p,act("vp_next","Next viewpoint"));
      add(*p,pg("osd","HUD",e.f("osd")>.5f?"On":"Off"));
-     if(!acro)add(*p,pg("camera","Camera"));
-     if(!acro)add(*p,pg("follow","Follow"));
      add(*p,pg("controls","Controls"));
-     add(*p,pg("more","More"));
-     add(*p,pg("adv","Advanced settings"));
+     add(*p,pg("adv","Settings"));
      add(*p,act("close","Close menu"));}
     {Page* p=mk("modes","Operating mode");
      for(int o:{OP_WATCH,OP_CLASSIC,OP_FOLLOW,OP_BROADCAST,OP_HYBRID,OP_FREE,OP_TL,OP_ACRO}){Item i=act((std::string("op:")+std::to_string(o)).c_str(),opName[o]);i.value=opNote[o];i.current=op==o;add(*p,i);}
@@ -175,16 +186,16 @@ inline std::vector<Page> pages(const Env& e){
      if(e.riders.empty())add(*p,info("No rider on the track yet"));
      for(auto& r:e.riders){Item i=act((std::string("pick:")+std::to_string(r.id)).c_str(),"");i.label=r.label;i.current=r.id==e.rider;add(*p,i);}}
     {Page* p=mk("camera","Camera");
-     add(*p,chs(e,e.chase?"cc_auto":"cc_manual","Camera control"));
-     add(*p,chs(e,e.chase?"tl_track_auto":"tl_track_manual","Tracking"));
+     if(!acro)add(*p,chs(e,e.chase?"cc_auto":"cc_manual","Camera control"));
+     if(!acro)add(*p,chs(e,e.chase?"tl_track_auto":"tl_track_manual","Tracking"));
      add(*p,tgl(e,"action_gimbal","Action camera gimbal"));
      {const char* hz=e.chase==2?"hz_follow":e.chase==1?"hz_watch":"hz_stab";if(hasNum(e,hz)){Item i=num(e,hz);i.label="Horizon stabilization";add(*p,i);}}
-     add(*p,act("recenter","Recenter camera"));add(*p,act("reset_zoom","Reset zoom"));}
+     add(*p,act("recenter","Recenter camera"));add(*p,act("reset_zoom","Reset zoom"));if(!acro)add(*p,act("vp_next","Next viewpoint"));}
     {Page* p=mk("follow","Follow");
      add(*p,chs(e,"follow_style"));add(*p,chs(e,"alt_ctrl"));add(*p,chs(e,"shot_preset"));
      if(hasNum(e,"dist"))add(*p,num(e,"dist"));if(hasNum(e,"height"))add(*p,num(e,"height"));if(hasNum(e,"swing"))add(*p,num(e,"swing"));
      add(*p,act("reset_follow","Reset follow position"));add(*p,act("line","Centerline"));}
-    {Page* p=mk("more","More");
+    {Page* p=mk("more","Flight and controls");
      add(*p,chs(e,"fmode"));add(*p,chs(e,"ctrl_scheme"));add(*p,chs(e,"ctrl_profile"));add(*p,chs(e,"ctl_preset"));
      add(*p,tgl(e,"man_toggle","Boost: press to switch on / off"));add(*p,tgl(e,"step_zoom","Zoom in steps"));
      add(*p,tgl(e,"sound_on","Drone sound"));
@@ -194,13 +205,20 @@ inline std::vector<Page> pages(const Env& e){
      add(*p,tgl(e,"osd","Drone HUD"));add(*p,tgl(e,"osd_telem","Telemetry"));add(*p,tgl(e,"osd_rider","Rider information"));add(*p,chs(e,"hint_mode"));add(*p,tgl(e,"in_diag","Controller preview"));
      add(*p,tgl(e,"hud_visible","Overlay shown now (Space / H)"));
      add(*p,info("Drone HUD is the master switch. Space / H hides everything for a moment and brings back exactly this selection."));}
+    {Page* p=mk("online","Online");
+     add(*p,tgl(e,"online","Share my drone, see other drones"));
+     add(*p,info("Status: "+(e.onlineStatus.empty()?std::string("Off."):e.onlineStatus)));
+     {Item i=info("What is sent while Online is on (select to read)");i.id="online_info";add(*p,i);}}
     {Page* p=mk("controls","Controls overview");
      if(e.controls.empty())add(*p,info("No controls to show"));for(auto& l:e.controls)add(*p,info(l));}
-    {Page* p=mk("adv","Advanced settings");
-     if(e.uiHandoff){Item i=act("open_ui","Open the settings window",e.uiKey.empty()?"MXB-UI":e.uiKey);add(*p,i);}
+    {Page* p=mk("adv","Settings");   // everything the drone has, drone-owned: the same settings model and the same file as the MXB-UI page
+     if(e.uiHandoff){Item i=act("open_ui","Open the MXB-UI settings window",e.uiKey.empty()?"MXB-UI":e.uiKey);add(*p,i);}
      else if(!e.uiKey.empty())add(*p,info("MXB-UI settings window: "+e.uiKey));
+     add(*p,pg("online","Online",e.f("online")>.5f?"On":"Off"));
+     add(*p,pg("camera","Camera"));add(*p,pg("follow","Follow"));add(*p,pg("more","Flight and controls"));
      add(*p,pg("adv_follow","Follow and jumps"));add(*p,pg("adv_man","Moving the camera drone"));add(*p,pg("adv_camera","Camera control"));add(*p,pg("adv_free","Free flight"));
-     add(*p,pg("adv_acro","Acro and Angle"));add(*p,pg("adv_ctl","Controller and accessibility"));add(*p,pg("adv_sound","Sound and menu"));}
+     add(*p,pg("adv_acro","Acro and Angle"));add(*p,pg("adv_ctl","Controller and accessibility"));add(*p,pg("adv_sound","Sound and menu"));
+     add(*p,pg("adv_prof","Presets and pilot level"));add(*p,pg("adv_look","Drone design"));add(*p,pg("adv_share","Share settings"));}
     auto numList=[&](Page* p,std::initializer_list<const char*> ids){for(auto id:ids)if(hasNum(e,id))add(*p,num(e,id));};
     {Page* p=mk("adv_follow","Follow and jumps");
      add(*p,chs(e,"follow_style"));add(*p,chs(e,"alt_ctrl"));add(*p,chs(e,"shot_preset"));
@@ -222,6 +240,16 @@ inline std::vector<Page> pages(const Env& e){
      numList(p,{"dz_l","dz_r","dz_t","in_sens","in_curve","cam_sens","ac_dz","yaw_sens","hold_k"});
      add(*p,tgl(e,"man_toggle","Boost: press to switch on / off"));add(*p,tgl(e,"step_zoom","Zoom in steps"));add(*p,tgl(e,"swap_sticks","Swap left and right stick"));
      add(*p,tgl(e,"menu_tap","Select tap opens this menu"));add(*p,tgl(e,"in_diag","Controller preview"));add(*p,chs(e,"menu_key"));}
+    {Page* p=mk("adv_prof","Presets and pilot level");
+     add(*p,chs(e,"preset"));add(*p,chs(e,"pilot"));add(*p,act("reset_preset","Reset to preset"));}
+    {Page* p=mk("adv_look","Drone design");
+     if(e.modelActive)add(*p,info("Studio drone: "+(e.modelName.empty()?std::string("active"):e.modelName)+" (its colours come from Studio)"));
+     for(auto id:{"d_frame","d_accent","d_props","d_tpu","d_ant","d_cam"})add(*p,chs(e,id));
+     add(*p,act("mdl_imp","Load drone from clipboard"));if(e.modelActive)add(*p,act("mdl_clear","Back to the built-in quad"));add(*p,act("mdl_open","Open the drone folder"));}
+    {Page* p=mk("adv_share","Share settings");
+     static const std::pair<const char*,const char*> sp[]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"},{"sound","Sound"}};
+     for(auto& x:sp)add(*p,act((std::string("exp_")+x.first).c_str(),(std::string("Copy code: ")+x.second).c_str()));
+     for(auto& x:sp)add(*p,act((std::string("imp_")+x.first).c_str(),(std::string("Load code from clipboard: ")+x.second).c_str()));}
     {Page* p=mk("adv_sound","Sound and menu");add(*p,tgl(e,"sound_on","Drone sound"));
      if(hasNum(e,"sound_vol")){Item i=num(e,"sound_vol");add(*p,i);}add(*p,tgl(e,"osd","Pilot OSD"));add(*p,chs(e,"hint_mode"));}
     for(auto& p:P)for(auto& i:p.items)if(i.desc.empty()){i.desc=describe(i);if(i.desc.empty()&&i.k!=INFO)i.desc=i.label+(i.value.empty()?"":": "+i.value);}   // (no text of its own: the full label and value, nothing cut off)

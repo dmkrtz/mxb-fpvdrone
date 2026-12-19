@@ -253,8 +253,8 @@ static void load(const fs::path& root){
 #include "share.h"
 // Export / import of a page: the code goes to the clipboard and to fpvdrone_export_<page>.txt
 // (next to the settings); import reads the clipboard, else fpvdrone_import.txt.
-static std::string ioMsg,ioPage;
-static void setMsg(std::string m){for(auto&c:m)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';if(m.size()>240)m.resize(240);ioMsg=m;}
+static std::string ioMsg,ioPage;static int ioSeq=0;   // ioSeq: counts the messages (the Quick Menu shows a new one)
+static void setMsg(std::string m){for(auto&c:m)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';if(m.size()>240)m.resize(240);ioMsg=m;ioSeq++;}
 static bool clipPut(const std::string& s){
     if(!OpenClipboard(nullptr))return false;EmptyClipboard();bool ok=false;
     if(HGLOBAL h=GlobalAlloc(GMEM_MOVEABLE,s.size()+1)){if(auto p=(char*)GlobalLock(h)){memcpy(p,s.c_str(),s.size()+1);GlobalUnlock(h);
@@ -543,6 +543,7 @@ static std::string json(){
 static float num(const char* e,const char* key){auto p=strstr(e,key);return p?float(atof(p+strlen(key))):0;}
 static void tick(){
     watchModel();   // (also without MXB-UI)
+    if(!ui&&takePick()&&pendingChanged){pendingChanged=false;save();}   // alpha.6.1c: a file dialog result (Settings) also without MXB-UI
     if(!ui){static ULONGLONG next;auto now=GetTickCount64();if(now<next)return;next=now+2000;
         if((ui=MXBUI_Load())){handle=ui->Register("fpvdrone","MXB FPV Drone",FPV_VERSION,"");if(handle<=0){ui=nullptr;return;}ui->Publish(handle,json().c_str());}else return;}
     char e[512];bool changed=false;
@@ -657,6 +658,10 @@ static bool menuSet(const char* id,float v){
     else if(!strcmp(id,"shot_preset")){const int k=std::clamp(int(v+.5f),0,shots::COUNT-1);if(k>0)applyShot(k);else setP("shot_preset",0);}
     else if(!strcmp(id,"ctl_preset")){const int k=std::clamp(int(v+.5f),0,ctlp::COUNT-1);if(k<ctlp::CUSTOM)applyCtl(k);else setP("ctl_preset",3);}
     else if(!strcmp(id,"cc_manual")){setP(id,v);setP("cinema",g("cc_manual")>.5f?1.f:0.f);}
+    else if(!strcmp(id,"online"))onlineOn=v>.5f;   // alpha.6.1c (Settings > Online): the same consent as the F8 toggle
+    else if(!strcmp(id,"preset")){const int k=std::clamp(int(v+.5f),0,3);if(k<3)apply(k);else preset=3;}
+    else if(!strcmp(id,"pilot"))applyPilot(int(v+.5f));
+    else if(!strncmp(id,"d_",2)){done=false;for(auto& o:dopts)if(!strcmp(o.id,id)){*o.v=std::clamp(int(v+.5f),0,o.n-1);done=true;}}
     else if(!strcmp(id,"menu_key")){static const int vk[]={0,0x2D,0x2E,0x09,0x79,0x7A,0x7B};setP("key_menu",float(vk[std::clamp(int(v+.5f),0,6)]));}
     else{done=false;for(auto&p:ps)if(!strcmp(p.id,id)){p.v=std::clamp(v,p.mn,p.mx);done=true;
             if(!p.keep)preset=3;
@@ -665,6 +670,20 @@ static bool menuSet(const char* id,float v){
             if(!strcmp(p.page,"acro")&&strcmp(id,"uptilt")&&strcmp(id,"landh")&&strcmp(id,"atilt")&&strcmp(id,"tdh"))pilot=5;}}
     if(!done)return false;
     if(!noSnap){if(pilot==5&&fmode>0){snapCustom();customOn=true;}else if(pilot<5)customOn=false;}
+    save();if(ui&&handle>0)ui->Publish(handle,json().c_str());return true;
+}
+// alpha.6.1c: the buttons of the F8 pages that the drone's own Settings pages offer too (share codes via the clipboard, Studio drone, back to the preset).
+// Same functions as the F8 handler; returns false for an id it does not know. A result message is in ioMsg (the Quick Menu shows it).
+static bool menuPress(const char* id){
+    bool ch=false;
+    if(!strncmp(id,"exp_",4)&&sharePage(id+4))exportPage(id+4);
+    else if(!strncmp(id,"imp_",4)&&sharePage(id+4))ch=importPage(id+4,false);
+    else if(!strcmp(id,"mdl_imp"))importModel(false);
+    else if(!strcmp(id,"mdl_open"))openModelFolder();
+    else if(!strcmp(id,"mdl_clear"))clearModel();
+    else if(!strcmp(id,"reset_preset")){apply(preset<3?preset:1);ch=true;}
+    else return false;
+    if(ch){if(pilot==5&&fmode>0){snapCustom();customOn=true;}else if(pilot<5)customOn=false;}
     save();if(ui&&handle>0)ui->Publish(handle,json().c_str());return true;
 }
 // Operating-mode helpers of the Quick Menu (alpha.6): LB / RB semantics - a plain mode does not touch the saved Custom set-up, Custom loads it.
