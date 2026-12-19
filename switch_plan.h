@@ -15,7 +15,7 @@
 #include <cmath>
 #include <algorithm>
 namespace swp{
-struct Cfg{float aUp=4.f,aDown=6.f,jerk=14.f,stop=1.5f,creep=1.0f,capK=.6f,lagMax=6.f;};
+struct Cfg{float aUp=4.f,aDown=6.f,jerk=14.f,stop=1.5f,creep=1.0f,capK=.6f,lagMax=6.f,bandK=1.f;};   // bandK: scale of the speed ceiling by distance (responsiveness; 1 = alpha.5e)
 struct V2{float x=0,z=0;};
 inline float len(V2 a){return std::sqrt(a.x*a.x+a.z*a.z);}
 struct S{V2 rc,ra;float vy=0,vyd=0;bool active=false;};   // vy: the climb command, vyd: the vertical speed handed over
@@ -31,7 +31,7 @@ inline V2 limit(V2 a,float m){const float l=len(a);return l>m&&l>1e-6f?V2{a.x*m/
 // smaller AND points the same way (the last metres): a new selection on the other side must brake through zero, not flip the demand.
 inline V2 step(S& s,const Cfg& c,V2 toGoal,float followMax,V2 actualRel,float dt){
     const float D=len(toGoal);
-    const float vT=std::min({band(D),brake(c,D),followMax*c.capK});
+    const float vT=std::min({band(D)*c.bandK,brake(c,D),followMax*c.capK});
     const V2 vt=D>1e-4f?V2{toGoal.x/D*vT,toGoal.z/D*vT}:V2{};
     V2 aW{(vt.x-s.rc.x)/.5f,(vt.z-s.rc.z)/.5f};
     const bool braking=(vt.x-s.rc.x)*s.rc.x+(vt.z-s.rc.z)*s.rc.z<0;

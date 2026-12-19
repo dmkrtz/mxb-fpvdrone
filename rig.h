@@ -150,6 +150,23 @@ inline void spring(float& x,float& v,float target,float w,float dt,bool angle){
     for(int k=0;k<n;k++){float e=angle?wrap(target-x):target-x;v+=(w*w*e-2*w*v)*h;x+=v*h;if(angle)x=wrap(x);}
 }
 
+// ---------------------------------------------------------------- the camera turn of the follower / lock (alpha.6 review)
+// One frame of chase.h's look block, as a function (tools/switch_test.cpp runs exactly this): both angles on a critically damped spring, then - after the
+// slow phase of a rider switch - the picture's hard limit (the aim stays within 90 % of the half field of view; the pitch within 80 %), then a bound on the
+// yaw turned in ONE frame (maxTurn rad/s; 0 = off, the behaviour before). Why the bound: when the drone passes the rider on (almost) the same line, the direction
+// to him flips by 180 deg between two frames (`solve`: the horizontal distance goes through 0 within a frame; the "steep" gate holds the pan only below 0.3 m),
+// and the hard limit then pulled the view by (180 deg - limit) = ~149 deg in ONE frame. The spring alone turns at most w * error / e (about 2200 deg/s at tau 0.06).
+struct AimState{float hS=0,pS=0,hV=0,pV=0;};
+constexpr float MAX_TURN=6.2832f;   // rad/s (360 deg/s): far above every deliberate camera motion of the follower (< 120 deg/s in the simulations), far below a flip
+inline void aimStep(AimState& a,float wantYaw,float wantPitch,float tau,float half,bool limits,float maxTurn,float dt){
+    const float h0=a.hS;const float w=2/tau;
+    spring(a.hS,a.hV,wantYaw,w,dt,true);spring(a.pS,a.pV,wantPitch,w,dt,false);
+    if(limits){
+        const float lim=half*.9f;float off=wrap(wantYaw-a.hS);if(std::fabs(off)>lim){a.hS=wrap(wantYaw-std::copysign(lim,off));a.hV*=.5f;}
+        if(a.pS<wantPitch-half*.8f)a.pS=wantPitch-half*.8f;if(a.pS>wantPitch+half*.8f)a.pS=wantPitch+half*.8f;}
+    if(maxTurn>0&&dt>0){const float dy=wrap(a.hS-h0),m=maxTurn*dt;if(std::fabs(dy)>m){a.hS=wrap(h0+std::copysign(m,dy));a.hV=std::clamp(a.hV,-maxTurn,maxTurn);}}
+}
+
 // ---------------------------------------------------------------- camera basis
 // Horizon-level camera at yaw / pitch (pitch + = up): x right, y up, z forward (the game's camera rows).
 inline void basis(float yaw,float pitch,float* x,float* y,float* z){
