@@ -121,7 +121,7 @@ static const char* presetNames[]={"Smooth","Balanced","Aggressive","Custom"};
 static int preset=1;
 // Drone sound (buzz.h): outside the presets, kept as set.
 static bool soundOn=true;static float soundVol=.35f;
-static bool onlineOn=false;static std::string onlineMsg="Off.";   // Online (online.h): the player's consent, status line
+static bool onlineOn=false;static std::string onlineMsg="Off.";static std::string published="Off.";   // Online (online.h): the player's consent, status line
 // Flight mode (LB / RB, Z / X): 0 Cinematic (the smooth free flight), 1 Acro, 2 Angle.
 // Throttle input for Acro / Angle: 0 right trigger, 1 left stick (centre 50 %), 2 left stick (centre = hover).
 static int fmode=0,thrIn=2;static int infoSeen;   // infoSeen: the "controls changed" info was shown up to this version code (131 = 1.3.1)
@@ -592,7 +592,9 @@ static void tick(){
     }
     // a hand-made set-up (pilot level Custom) becomes the CUSTOM entry of LB / RB
     if(changed&&pilot==5&&fmode>0){snapCustom();customOn=true;}else if(changed&&pilot<5)customOn=false;
-    if(changed){save();ui->Publish(handle,json().c_str());}
+    if(changed){save();published=onlineMsg;ui->Publish(handle,json().c_str());}
+    // the Online status line changes on its own (network thread): show it, at most once a second
+    else if(onlineMsg!=published){static ULONGLONG nextPub;auto now=GetTickCount64();if(now>=nextPub){nextPub=now+1000;published=onlineMsg;ui->Publish(handle,json().c_str());}}
 }
 // MXB-UI 1.1.13+ (API 3): its interface switch hides menus, pause, replay bar and
 // the riding HUD while the drone flies. Only undone if we were the one hiding it.
