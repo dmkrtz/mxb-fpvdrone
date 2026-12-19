@@ -176,6 +176,7 @@ static float offSide,offUp,offFar=1;
 struct Laps{int n;float last;bool seen;};
 static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
+static bool resetForm;   // Reset Shot / Reset Follow Position: back to the configured formation (drone.h)
 static bool autoStart;static float autoWait;static long seenSpec;   // autoStart: F6 starts in follow
 static int aimId=-1,cycle,preferId=-1;   // preferId (alpha.5, Modern): the rider the pilot selected with the d-pad; A / Y take him instead of the one under the crosshair
 static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash,dbgBrake,debug;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
@@ -213,12 +214,13 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     bool lock=a&&!heldA,follow=y&&!heldY,line=x&&!heldX,zero=b&&!heldB;heldA=a;heldY=y;heldX=x;heldB=b;
     if(mode==2){
         if(line){useLine=!useLine;fx::note("chase centerline=%d\n",int(useLine));}
-        if(zero){offSide=offUp=0;offFar=1;fx::note("chase offset reset\n");}
+        if(zero||resetForm){offSide=offUp=0;offFar=1;manualT=0;idleUp=0;fx::note("chase offset reset%s\n",resetForm?" (Reset Shot)":"");}   // (the manual orbit of a standing rider ends too; the follower flies back to the formation, nothing jumps)
         idleSide=side;
         if(idleT<=1.5f)offSide=std::clamp(offSide+side*7.f*dt,-18.f,18.f);   // idle: the stick orbits instead
         offUp=std::clamp(offUp+climb*5.f*dt,-1.8f,18.f);
         offFar=std::clamp(offFar*expf(-closer*.9f*dt),.45f,6.f);
     }
+    resetForm=false;   // (consumed above)
     if(!mode){int i=pick(camera,proj);aimId=i<0?-1:frame.riders[i].id;}
     // Race distance = laps + lap progress (the feed only gives the lap fraction):
     // count a lap when a rider's progress wraps from the end to the start.

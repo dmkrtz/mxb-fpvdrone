@@ -283,6 +283,35 @@ int main(int argc,char** argv){
             deg(s.maxBodyRate),deg(s.maxCamRate),s.turnChanges,deg(adiff(s.camWorld(),want)),deg(s.cs.as.a));
      CHECK(deg(s.maxBodyRate)<=120.5f&&deg(adiff(s.camWorld(),want))<1.f&&std::isfinite(s.o.body));}
 
+    // ---- 7. alpha.5d: body alignment (rig::alignStep) in manual Target Lock: the body turns to the rider, the camera stays on him ----
+    for(int fps:{30,60,144,0}){
+        TSim s;s.reset(0);s.in.assist=false;s.skip=0;
+        const float R=150*DEG;s.rider[0]=std::sin(R)*10;s.rider[2]=std::cos(R)*10;   // the rider is 150 deg to the side, the pan limit is 90
+        Align al;float ref=0,bodyY=0,maxRate=0,prevBody=0;bool started=false;float tDone=-1,t=0,maxPanErrAfter=0;int ev1=0,done=0;
+        Csv csv(fps==60?"alpha5d_align.csv":nullptr,"t,body_deg,ref_deg,offset_deg,pan_deg,camera_world_deg,target_deg");
+        for(float dt:frames(fps,8)){
+            const bool req=!started&&t>=2.f;if(req)started=true;
+            const int ev=alignStep(al,req,true,false,false,s.tr.yaw,ref,dt);ev1+=ev==AL_START;done+=ev==AL_DONE;if(ev==AL_DONE&&tDone<0)tDone=t;
+            bodyY=wrap(ref+al.off);s.base.yaw=bodyY;s.step(dt);
+            if(t>0)maxRate=std::max(maxRate,adiff(bodyY,prevBody)/dt);prevBody=bodyY;
+            if(tDone>=0&&t>tDone+1.f)maxPanErrAfter=std::max(maxPanErrAfter,adiff(s.camWorld(),wrap(s.tr.yaw)));
+            if(csv.f)fprintf(csv.f,"%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n",t,deg(bodyY),deg(ref),deg(al.off),deg(s.o.pan),deg(s.camWorld()),deg(s.tr.yaw));
+            t+=dt;}
+        printf("  align %-9s: started %d, done %d at %.2f s, max body rate %.1f deg/s, end: body %+.2f deg (target %+.2f), pan %+.2f deg, camera off the rider %.3f deg, reference %+.2f\n",
+            fpsName(fps),ev1,done,tDone,deg(maxRate),deg(bodyY),deg(s.tr.yaw),deg(s.o.pan),deg(maxPanErrAfter),deg(ref));
+        CHECK(ev1==1&&done==1&&tDone>2.f&&tDone<5.5f);CHECK(deg(maxRate)<=90.5f);CHECK(adiff(bodyY,s.tr.yaw)<1.f*DEG);CHECK(ref==0&&adiff(s.camWorld(),s.tr.yaw)<1.f*DEG);
+        CHECK(std::fabs(s.o.pan)<2*DEG);   // the pan is back near the middle of the gimbal: PAN LIMIT is gone
+        CHECK(!s.cs.panLimit);
+    }
+    {   // an explicit turn ends it; the offset stays (the new body direction is kept); leaving Target Lock eases it back, never faster than 90 deg/s
+        Align al;float ref=0;alignStep(al,true,true,false,false,2.f,ref,.016f);for(int i=0;i<10;i++)alignStep(al,false,true,false,false,2.f,ref,.016f);
+        const float mid=al.off;CHECK(al.on&&mid>0);
+        const int e=alignStep(al,false,true,true,false,2.f,ref,.016f);CHECK(e==AL_END_TURN&&!al.on&&al.off==mid);
+        float prev=al.off,worst=0;for(int i=0;i<600;i++){alignStep(al,false,false,false,false,2.f,ref,.016f);worst=std::max(worst,std::fabs(prev-al.off)/.016f);prev=al.off;}
+        CHECK(al.off==0&&deg(worst)<=90.5f);
+        Align b;b.off=1.f;alignStep(b,false,false,false,true,0,0,.016f);CHECK(b.off==0);   // Movement Direction takes over: no offset
+        Align c;CHECK(alignStep(c,true,false,false,false,1.f,0.f,.016f)==AL_NONE&&!c.on);   // not applicable: the request is ignored
+        printf("  align: explicit turn ends it (offset kept %.1f deg), leaving Target Lock eases back at <= %.0f deg/s\n",deg(mid),deg(worst));}
     printf("%s: %d checks, %d failed\n",bad?"FAILED":"ok",checks,bad);
     return bad?1:0;
 }

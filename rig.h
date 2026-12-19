@@ -342,6 +342,26 @@ inline void cameraStep(CamState& s,const CamIn& in,float dt,CamOut& o){
     o.pitch=s.pitch;o.panLimit=s.panLimit;
 }
 
+// ---------------------------------------------------------------- body alignment (alpha.5d)
+// Modern manual Target Lock (Subject Relative): the body turns towards the target (at most 90 deg/s) while cameraStep keeps the camera on it
+// (the pan compensates: the target is the world direction, the body only the base); the reference (stick directions, flight path) never
+// changes: body = reference + off. An explicit turn or leaving Target Lock ends a running alignment; the offset then eases back (<= 90 deg/s).
+struct Align{float off=0;bool on=false;};
+enum AlignEv{AL_NONE=0,AL_START=1,AL_END_TURN=2,AL_END_LEFT=3,AL_DONE=4};
+constexpr float ALIGN_RATE=90.f*DEG,ALIGN_TOL=.5f*DEG;
+inline int alignStep(Align& a,bool request,bool able,bool explicitTurn,bool mdActive,float trkYaw,float refYaw,float dt){
+    int ev=AL_NONE;
+    if(request&&able&&!a.on){a.on=true;ev=AL_START;}
+    if(a.on&&(!able||explicitTurn)){a.on=false;ev=able?AL_END_TURN:AL_END_LEFT;}
+    const float step=ALIGN_RATE*dt;
+    if(a.on){const float want=wrap(trkYaw-refYaw),d=wrap(want-a.off);
+        a.off=wrap(a.off+std::clamp(d*(1-std::exp(-6.f*dt)),-step,step));
+        if(std::fabs(wrap(want-a.off))<ALIGN_TOL){a.on=false;ev=AL_DONE;}}
+    else if(a.off!=0&&(!able||mdActive)){
+        if(mdActive)a.off=0;else{a.off+=std::clamp(-a.off*(1-std::exp(-4.f*dt)),-step,step);if(std::fabs(a.off)<.05f*DEG)a.off=0;}}
+    return ev;
+}
+
 // ---------------------------------------------------------------- Horizon stabilization (concept 5.3, decision of 18.12.)
 // 0 = the camera keeps the roll it has today (Stabilized: the small lean `bank`; acro: the attitude of the frame), 100 = fully level.
 // Never touches flight, body or movement. Near vertical the roll against the horizon is undefined: the correction fades out

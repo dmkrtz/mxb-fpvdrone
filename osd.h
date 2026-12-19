@@ -1,4 +1,5 @@
 #pragma once
+#include "osd_layout.h"
 // Pilot OSD for Acro / Angle / Horizon / Trainer (the user's mock-up, 0.7.7):
 // - top left a plate "FPV / DRONE MODE" with a quad icon and orange slashes
 // - top centre a compass tape (N in orange, orange marker)
@@ -16,6 +17,7 @@ namespace osd {
 static GLuint tex;static float adv[97],inkL[97],inkR[97],capTop=10,capBot=50;   // ink extents (atlas px at 52) for exact centring
 static const int CW=64,CH=72,COLS=16,AW=1024,AH=512;
 static float home[3];static bool haveHome;static float track;   // track: extra letter spacing (px)
+static float pillAnim;static ULONGLONG tipUntil;static int tipMode=-1;   // the state pill's animated width (layout), the acro mode tip timer
 static int slot(wchar_t c){return c==L'°'?96:(c>=32&&c<127)?c-32:0;}
 static void build(){
     HDC dc=CreateCompatibleDC(nullptr);if(!dc)return;
@@ -211,22 +213,60 @@ static void draw(const GLint* vp){
     if(drone::crt>.01f){if(!tex)build();crtStatic(W,Hh,drone::crt);
         glViewport(vp[0],vp[1],vp[2],vp[3]);glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();}
     const float panelA=.62f;
-    // ---- camera control notes (alpha.4): Target Lock without a rider / the rider needs more than the pan limit ----
-    {static const wchar_t* cn[]={L"CAMERA  FIXED",L"CAMERA  FREE LOOK",L"CAMERA  TARGET LOCK"};   // always on: which camera control is live
-     const int c=int(drone::ccNow());track=3*u;text(cn[c],62*u,92*u,20*u,OR,OG,OB,.95f);track=0;
-     if(!AC){const wchar_t* m=drone::noTarget()?L"TARGET LOCK  -  NO RIDER SELECTED  (D-PAD: PICK, OR AIM)":drone::panLimitOn?L"PAN LIMIT":nullptr;
-        if(m){track=3*u;textC(m,cx,128*u,22*u,1,.78f,.2f,.95f);track=0;}}}   // (below the compass, clear of the bottom panel)
+    // ---- layout (osd_layout.h): every rectangle below comes from oslay::frame(), which tools/layout_test.cpp checks at all resolutions ----
+    if(!glyphsTried)loadGlyphs();
+    const auto hl=hud::hints();   // (also fills hud::whoText: the rider has its own plate)
+    static const wchar_t* cn[]={L"CAMERA  FIXED",L"CAMERA  FREE LOOK",L"CAMERA  TARGET LOCK"};
+    const int ccIdx=int(drone::ccNow());
+    auto wt=[&](const wchar_t* t,float px,float tr){const float o=track;track=tr;const float w=width(t,px);track=o;return w;};
+    // acro: status line and the mode tip of 8 s after a mode change (decided here so the layout knows their width)
+    const wchar_t* acroSt=nullptr;bool acroRed=false;const wchar_t* tipT=nullptr;float tipA=0;
+    if(AC){const bool weak=drone::signal<.4f&&(GetTickCount64()/400)%2==0;
+        acroSt=!acro::armed?L"MOTORS OFF  -  THROTTLE UP TO ARM":drone::signal<.4f?(weak?L"SIGNAL LOW  -  TURN BACK":L""):drone::landing?L"LANDING":acro::leveling?L"HOVER":tune::altHold?L"ALT HOLD":nullptr;
+        acroRed=!acro::armed||drone::signal<.4f;
+        ULONGLONG now=GetTickCount64();if(tipMode!=tune::fmode)tipUntil=now+8000;tipMode=tune::fmode;
+        static const wchar_t* tip[]={L"",L"ACRO: stick = rotation speed, let go = it keeps its angle. L1+R1 = hover",
+            L"ANGLE: stick = tilt, let go = it levels itself",L"HORIZON: levels itself, full stick flips",
+            L"TRAINER: stick = rotation speed, tilt limited, no flips. L1+R1 = hover"};
+        if(now<tipUntil){tipT=tip[std::clamp(tune::fmode,1,4)];tipA=std::min(1.f,(tipUntil-now)/1000.f);}}
+    const wchar_t* tlNote=(!AC)?(drone::noTarget()?L"TARGET LOCK  -  NO RIDER SELECTED  (D-PAD: PICK, OR AIM)":drone::panLimitOn?(drone::alignAble?L"PAN LIMIT  -  HOLD R3 TO ALIGN (OR SELECT + LB)":L"PAN LIMIT"):nullptr):nullptr;
+    const int hm=std::clamp(int(tune::g("hint_mode")+.5f),0,3);
+    // hint items: key art + label at scale 1, with their priority
+    const float ks=16*u,ls=19*u,gs=34*u;
+    auto keyW=[&](const wchar_t* key,float k){GLuint g[2];int n=glyphsFor(key,g);return n?n*gs*k-(n-1)*6*u*k:width(key,ks*k)+14*u*k;};
+    std::vector<oslay::Item> items;for(auto& h:hl)items.push_back({keyW(h.key,1.f)+8*u+width(h.label.c_str(),ls),oslay::prioOfKey(h.key)});
+    const float rowAvail=(W-14*u)-14*u-60*u,rowGap=22*u,chipW=width(L"+99",ls)+16*u;
+    oslay::Plan hp;if(hm!=oslay::HINT_OFF)hp=oslay::planRow(items,rowAvail,rowGap,64*u,.85f,oslay::maxGroups(hm),chipW);
+    oslay::Env env;env.W=W;env.H=Hh;env.acro=AC;env.hintMode=hm;
+    env.tagW=wt(cn[ccIdx],20*u,3*u);env.tagShortW=wt(cn[ccIdx]+8,20*u,3*u);env.subW=wt(L"/  DRONE MODE",22*u,5*u);
+    const bool riderOn=!AC&&!hud::whoText.empty();
+    env.riderW=riderOn?width(hud::whoText.c_str(),20*u):0.f;
+    {float mw=0;if(tlNote)mw=std::max(mw,wt(tlNote,22*u,3*u));if(acroSt&&*acroSt)mw=std::max(mw,wt(acroSt,26*u,2*u));if(tipT)mw=std::max(mw,width(tipT,24*u));env.msgW=mw;env.tipOn=tipT!=nullptr;}
+    env.pillW=std::max(pillAnim,80*u);
+    {static const wchar_t* mm[]={L"FREE",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER",L"CUSTOM"};float sw=0;for(auto m:mm)sw+=width(m,17*u)+30*u;env.stripW=sw;}
+    oslay::Rows xr;std::vector<int> xrIdx;
+    oslay::Frame F=oslay::frame(env);
+    if(hm==oslay::HINT_EXTENDED){   // what the row could not take, wrapped into a column at the right
+        std::vector<oslay::Item> rest;for(int i=0;i<int(items.size());i++)if(std::find(hp.show.begin(),hp.show.end(),i)==hp.show.end()){rest.push_back(items[i]);xrIdx.push_back(i);}
+        const float ax=(W-14*u)-F.extraX0-28*u;
+        if(!rest.empty()&&ax>120*u){xr=oslay::wrapRows(rest,ax,18*u,12);float widest=0;
+            for(auto& row:xr.rows){float w=0;for(size_t q=0;q<row.size();q++)w+=std::min(rest[row[q]].w,ax)+(q?18*u:0);widest=std::max(widest,w);}
+            env.extraRows=int(xr.rows.size())+(xr.hidden?1:0);env.extraW=widest;F=oslay::frame(env);}}
+    // ---- camera control tag (alpha.4): always on, which camera control is live; the short form when the compass leaves no room ----
+    if(!F.tag.empty()){track=3*u;text(F.tagShort?cn[ccIdx]+8:cn[ccIdx],F.tag.x0,92*u,20*u,OR,OG,OB,.95f);track=0;}
+    if(tlNote){track=3*u;textC(tlNote,cx,128*u,22*u,1,.78f,.2f,.95f);track=0;}   // (below the compass, clear of the bottom panel)
     // ---- top left plate ----
     {col(.06f,.08f,.1f,panelA+.1f);quad(62*u,26*u,272*u,26*u,256*u,84*u,46*u,84*u);
-     track=5*u;float tw=width(L"/  DRONE MODE",22*u);track=0;float e=286*u+tw+64*u;
-     col(.06f,.08f,.1f,panelA-.15f);quad(278*u,32*u,e,32*u,e-12*u,78*u,266*u,78*u);
      col(1,1,1,1);quadIcon(102*u,55*u,24*u,2.6f*u);
      text(L"FPV",140*u,27*u,46*u,1,1,1);
-     track=5*u;text(L"/  DRONE MODE",286*u,42*u,22*u,1,1,1,.88f);track=0;
-     col(OR,OG,OB,1);thick(e-46*u,74*u,e-34*u,36*u,6*u);thick(e-31*u,74*u,e-19*u,36*u,6*u);}
+     if(F.subOn){const float e=F.tl.x1;
+        col(.06f,.08f,.1f,panelA-.15f);quad(278*u,32*u,e,32*u,e-12*u,78*u,266*u,78*u);
+        track=5*u;text(L"/  DRONE MODE",286*u,42*u,22*u,1,1,1,.88f);track=0;
+        col(OR,OG,OB,1);thick(e-46*u,74*u,e-34*u,36*u,6*u);thick(e-31*u,74*u,e-19*u,36*u,6*u);}
+     else{col(OR,OG,OB,1);thick(276*u,76*u,288*u,38*u,5*u);}}
     // ---- compass tape ----
     {float hd=(AC?atan2f(acro::R[2][0],acro::R[2][2]):drone::camYaw())*57.29578f;if(hd<0)hd+=360;
-     float span=62,k=4.6f*u;
+     float span=62,k=F.compassHalf/span;
      static const wchar_t* nm[]={L"N",L"NE",L"E",L"SE",L"S",L"SW",L"W",L"NW"};
      int d0=int(floorf((hd-span)/5))*5;
      for(int d=d0;d<=hd+span;d+=5){float off=float(d)-hd,x=cx+off*k,a=1-powf(fabsf(off)/span,2);if(a<=0)continue;
@@ -271,16 +311,9 @@ static void draw(const GLint* vp){
         }
     }
     // ---- status under the reticle, mode tip ----
-    if(AC){bool weak=drone::signal<.4f&&(GetTickCount64()/400)%2==0;
-     const wchar_t* st=!acro::armed?L"MOTORS OFF  -  THROTTLE UP TO ARM":drone::signal<.4f?(weak?L"SIGNAL LOW  -  TURN BACK":L""):drone::landing?L"LANDING":acro::leveling?L"HOVER":tune::altHold?L"ALT HOLD":nullptr;
-     if(st&&*st){bool red=!acro::armed||drone::signal<.4f;track=2*u;float w=width(st,26*u);text(st,cx-w/2,drone::thirdPerson?cy-190*u:cy+128*u,26*u,red?1:OR,red?.3f:OG,red?.25f:OB);track=0;}
-     static int lm=-1;static ULONGLONG until;ULONGLONG now=GetTickCount64();
-     if(lm!=tune::fmode)until=now+8000;lm=tune::fmode;
-     static const wchar_t* tip[]={L"",L"ACRO: stick = rotation speed, let go = it keeps its angle. L1+R1 = hover",
-        L"ANGLE: stick = tilt, let go = it levels itself",L"HORIZON: levels itself, full stick flips",
-        L"TRAINER: stick = rotation speed, tilt limited, no flips. L1+R1 = hover"};
-     if(now<until){const wchar_t* t=tip[std::clamp(tune::fmode,1,4)];float a=std::min(1.f,(until-now)/1000.f);
-        text(t,cx-width(t,24*u)/2,cy+170*u,24*u,1,1,1,a);}}
+    if(AC){
+     if(acroSt&&*acroSt){track=2*u;float w=width(acroSt,26*u);text(acroSt,cx-w/2,drone::thirdPerson?cy-190*u:cy+128*u,26*u,acroRed?1:OR,acroRed?.3f:OG,acroRed?.25f:OB);track=0;}
+     if(tipT)text(tipT,cx-width(tipT,24*u)/2,cy+170*u,24*u,1,1,1,tipA);}
     // ---- bottom panel: values, centre sticks and the control help in one piece ----
     float L0=14*u,R0=W-14*u,P0=Hh-164*u,Dy=Hh-70*u,P1=Hh-12*u,NT=P0-26*u;
     {const float NA=132*u,NB=137*u,cr=16*u;   // notch top / bottom half widths, corner radius
@@ -350,7 +383,6 @@ static void draw(const GLint* vp){
     // ---- state pill above the panel: what the drone does right now (ACRO / ANGLE /
     // HORIZON / TRAINER, FOLLOW, WATCH, FREE); beside it the other flight modes greyed,
     // or the followed rider ----
-    auto hl=hud::hints();   // (also fills hud::whoText)
     {static const wchar_t* m[]={L"FREE",L"ACRO",L"ANGLE",L"HORIZON",L"TRAINER",L"CUSTOM"};
      const int nm=tune::haveCustom?6:5,cur=std::clamp(tune::modeSlot(),0,nm-1);const bool ML=chase::mode==0;   // ML: the mode list (LB / RB)
      const wchar_t* st=ML?m[cur]:chase::mode==2?L"FOLLOW":L"WATCH";
@@ -364,11 +396,18 @@ static void draw(const GLint* vp){
      float an=std::clamp((now-chT)/260.f,0.f,1.f),ease=1-powf(1-an,3);
      float h=46*u,fs=28*u,tw=width(st,fs),wT=tw+h*1.3f,px=58*u,py=P0-h-16*u;
      {static ULONGLONG lt;float fdt=lt?std::min(.1f,(now-lt)*.001f):1.f;lt=now;pw=pw<=0?wT:pw+(wT-pw)*(1-expf(-14*fdt));}
-     float w=pw;
+     float w=pw;pillAnim=pw;
      float ox=px+w+20*u,os=17*u,ow=0;
-     std::wstring side=ML?L"":hud::whoText;
+     // the strip: the other flight modes (LB / RB order) - only as many as fit before the raised centre (the rest becomes "...");
+     // in Follow / Watch only the debug line (Ctrl+D). The rider has its own plate at the top right.
+     std::wstring side=(!ML&&chase::debug&&chase::mode==2)?hud::dbgText:std::wstring();
      auto other=[&](int j){return (cur+j)%nm;};   // the next modes in RB order
-     if(ML){for(int j=1;j<nm;j++)ow+=width(m[other(j)],os)+30*u;}else if(!side.empty())ow=width(side.c_str(),os+2*u)+30*u;
+     const float stripMax=std::max(0.f,(cx-147*u)-ox-6*u);int nShow=0;bool more=false;
+     if(ML){float acc=0;const float dotsW=width(L"...",os)+16*u;
+        for(int j=1;j<nm;j++){const float add=width(m[other(j)],os)+30*u;const bool last=j==nm-1;
+            if(acc+add+(last?0.f:dotsW)<=stripMax+1e-3f||(last&&acc+add<=stripMax+1e-3f)){acc+=add;nShow++;}else{more=true;break;}}
+        if(nShow<nm-1)more=true;ow=acc+(more?dotsW:0.f);}
+     else if(!side.empty()){const float aw=std::min(width(side.c_str(),os+2*u),stripMax-30*u);ow=aw>0?aw+30*u:0.f;}
      // the strip starts at the pill's round end (its left edge follows the arc): no
      // double layer showing through the pill
      if(ow>0){col(.06f,.08f,.1f,panelA-.08f);float ccx=px+w-h/2,ccy=py+h/2,rr=h/2,y0=py+7*u,y1=py+h-7*u,xr0=ox+ow+6*u,xr1=ox+ow-4*u;
@@ -383,21 +422,24 @@ static void draw(const GLint* vp){
       if(an<1&&*oldSt)textC(oldSt,px+w/2-sl*ease,py+h/2,fs,1,1,1,1-ease);
       textC(st,px+w/2+sl*(1-ease),py+h/2,fs,1,1,1,an<1?ease:1.f);
       glDisable(GL_SCISSOR_TEST);}
-     if(ML){float xx=ox+6*u;for(int j=1;j<nm;j++){int i=other(j);textV(m[i],xx,py+h/2,os,1,1,1,(j==1?.7f:.45f)*(.4f+.6f*ease),false);xx+=width(m[i],os)+30*u;}}
-     else if(!side.empty()){COLORREF c=hud::whoCol;float r=c?GetRValue(c)/255.f:1,g=c?GetGValue(c)/255.f:1,b=c?GetBValue(c)/255.f:1;
-        textV(side.c_str(),ox+6*u,py+h/2,os+2*u,r,g,b,.95f,false);}}
-    // ---- control help: the lower row of the panel ----
-    {auto& list=hl;
-     float avail=R0-L0-60*u,ks=16*u,ls=19*u,ty=(Dy+P1)/2;
-     if(!glyphsTried)loadGlyphs();
-     const float gs=34*u;   // glyph size
-     auto keyW=[&](const wchar_t* key,float k){GLuint g[2];int n=glyphsFor(key,g);return n?n*gs*k-(n-1)*6*u*k:width(key,ks*k)+14*u*k;};
-     auto natural=[&](float k){float t=0;for(auto& h:list)t+=keyW(h.key,k)+8*u*k+width(h.label.c_str(),ls*k);return t;};
-     float k=1,nat=natural(1),minGap=22*u;
-     if(nat+minGap*(list.size()-1)>avail){k=std::max(.7f,(avail-minGap*(list.size()-1))/nat);nat=natural(k);}
-     float gap=list.size()>1?std::min(64*u,(avail-nat)/(list.size()-1)):0,tot=nat+gap*(list.size()-1);
-     float x=cx-tot/2;
-     for(auto& h:list){float kw=keyW(h.key,k);GLuint g[2];int n=glyphsFor(h.key,g);
+     if(ML){float xx=ox+6*u;for(int j=1;j<=nShow;j++){int i=other(j);textV(m[i],xx,py+h/2,os,1,1,1,(j==1?.7f:.45f)*(.4f+.6f*ease),false);xx+=width(m[i],os)+30*u;}
+        if(more)textV(L"...",xx,py+h/2,os,1,1,1,.45f,false);}
+     else if(ow>0){const float aw=ow-30*u;bool cut=false;std::wstring t=side;
+        auto wf=[&](const std::wstring& q){return width(q.c_str(),os+2*u);};
+        size_t keep=oslay::elideCount(t,aw,wf,cut);if(cut)t=t.substr(0,keep)+L"...";
+        textV(t.c_str(),ox+6*u,py+h/2,os+2*u,1,1,1,.95f,false);}}
+    // ---- rider plate (alpha.5d): the rider information in its own place, outside the hint flow ----
+    if(!F.rider.empty()){const auto& rr=F.rider;
+     col(.06f,.08f,.1f,panelA);roundRect(rr.x0,rr.y0,rr.x1,rr.y1,6*u,true);
+     col(OR,OG,OB,1);thick(rr.x0,rr.y0+3*u,rr.x0,rr.y1-3*u,3*u);
+     bool cut=false;std::wstring t=hud::whoText;auto wf=[&](const std::wstring& q){return width(q.c_str(),20*u);};
+     size_t keep=oslay::elideCount(t,rr.w()-24*u,wf,cut);if(cut)t=t.substr(0,keep)+L"...";
+     COLORREF c=hud::whoCol;float r=c?GetRValue(c)/255.f:1,g=c?GetGValue(c)/255.f:1,b=c?GetBValue(c)/255.f:1;
+     textV(t.c_str(),rr.x0+12*u,(rr.y0+rr.y1)/2,20*u,r,g,b,.95f,false);}
+    // ---- control help: the lower row of the panel (alpha.5d: chosen by priority, never wider than the row; Extended: the rest in a column) ----
+    {const float ty=(Dy+P1)/2,k=hp.k,gap=hp.gap;
+     auto drawItem=[&](const oslay::Item&,const hud::Hint& h,float x,float k,float maxW)->float{   // returns the width drawn
+        const float kw=keyW(h.key,k);GLuint g[2];int n=glyphsFor(h.key,g);
         if(n){float s2=gs*k;glEnable(GL_TEXTURE_2D);glColor4f(1,1,1,1);
             float in=wcsncmp(h.key,L"D-PAD",5)==0?s2*.16f:0;   // the d-pad art fills its square: a little air
             for(int i=0;i<n;i++){float gx=x+i*(s2-6*u*k)+in,s3=s2-2*in;glBindTexture(GL_TEXTURE_2D,g[i]);glBegin(GL_QUADS);
@@ -407,8 +449,37 @@ static void draw(const GLint* vp){
         else{col(1,1,1,.8f);roundRect(x,ty-13*u*k,x+kw,ty+13*u*k,4*u*k,false,1.5f*u);
             textC(h.key,x+kw/2,ty,ks*k,1,1,1,1,false);}
         COLORREF c=h.col;float cr=c?GetRValue(c)/255.f:1,cg=c?GetGValue(c)/255.f:1,cb=c?GetBValue(c)/255.f:1;
-        float lw=textV(h.label.c_str(),x+kw+8*u*k,ty,ls*k,cr,cg,cb,.92f);
-        x+=kw+8*u*k+lw+gap;}}
+        std::wstring lab=h.label;const float room=maxW-kw-8*u*k;bool cut=false;
+        auto wf=[&](const std::wstring& q){return width(q.c_str(),ls*k);};
+        if(room>0){size_t keep=oslay::elideCount(lab,room,wf,cut);if(cut)lab=lab.substr(0,keep)+L"...";}
+        float lw=textV(lab.c_str(),x+kw+8*u*k,ty,ls*k,cr,cg,cb,.92f);
+        return kw+8*u*k+lw;};
+     if(!hp.show.empty()){
+        float x=cx-hp.total/2;
+        for(int idx:hp.show){const auto& h=hl[idx];x+=drawItem(items[idx],h,x,k,items[idx].w*k)+gap;}
+        if(hp.hidden>0){wchar_t b[16];swprintf(b,16,L"+%d",hp.hidden);
+            col(1,1,1,.55f);roundRect(x,ty-13*u,x+chipW-8*u,ty+13*u,13*u,false,1.4f*u);textC(b,x+(chipW-8*u)/2,ty,15*u,1,1,1,.8f,false);}}
+     // Extended: the hints that did not fit, as a column at the right side of the picture
+     if(!F.extra.empty()){const auto& ex=F.extra;col(.06f,.08f,.1f,panelA);roundRect(ex.x0,ex.y0,ex.x1,ex.y1,10*u,true);
+        col(1,1,1,.14f);roundRect(ex.x0,ex.y0,ex.x1,ex.y1,10*u,false,1.2f*u);
+        std::vector<int> rest;for(int i=0;i<int(hl.size());i++)if(std::find(hp.show.begin(),hp.show.end(),i)==hp.show.end())rest.push_back(i);
+        float yy=ex.y0+8*u+17*u;
+        for(auto& row:xr.rows){float xx=ex.x0+14*u;
+            for(int q:row){const int idx=rest[q];const float room=ex.x1-14*u-xx;
+                // (drawItem centres on the panel row: here the row y is passed through ty - a local copy keeps the code above simple)
+                const float iw=std::min(items[idx].w,room);
+                GLuint g[2];int n=glyphsFor(hl[idx].key,g);const float kw=keyW(hl[idx].key,1.f);
+                if(n){glEnable(GL_TEXTURE_2D);glColor4f(1,1,1,1);float in=wcsncmp(hl[idx].key,L"D-PAD",5)==0?gs*.16f:0;
+                    for(int i=0;i<n;i++){float gx=xx+i*(gs-6*u)+in,s3=gs-2*in;glBindTexture(GL_TEXTURE_2D,g[i]);glBegin(GL_QUADS);
+                        glTexCoord2f(0,0);glVertex2f(gx,yy-s3/2);glTexCoord2f(1,0);glVertex2f(gx+s3,yy-s3/2);glTexCoord2f(1,1);glVertex2f(gx+s3,yy+s3/2);glTexCoord2f(0,1);glVertex2f(gx,yy+s3/2);glEnd();}
+                    glDisable(GL_TEXTURE_2D);}
+                else{col(1,1,1,.8f);roundRect(xx,yy-13*u,xx+kw,yy+13*u,4*u,false,1.5f*u);textC(hl[idx].key,xx+kw/2,yy,ks,1,1,1,1,false);}
+                std::wstring lab=hl[idx].label;bool cut=false;auto wf=[&](const std::wstring& t){return width(t.c_str(),ls);};
+                const float lr=iw-kw-8*u;if(lr>0){size_t keep=oslay::elideCount(lab,lr,wf,cut);if(cut)lab=lab.substr(0,keep)+L"...";}
+                textV(lab.c_str(),xx+kw+8*u,yy,ls,1,1,1,.92f);
+                xx+=iw+18*u;}
+            yy+=34*u;}
+        if(xr.hidden){wchar_t b[32];swprintf(b,32,L"+%d more",xr.hidden);textV(b,ex.x0+14*u,yy,ls,1,1,1,.6f,false);}}}
     glDisable(GL_TEXTURE_2D);
 }
 // F8 "Drone design" open: a framed live preview left of the settings window.
