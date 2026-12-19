@@ -22,11 +22,11 @@ static P ps[]={
  {"chase","Catch-up strength","follow",3.4f,1,8,.1f,"%.1f",{2.9f,3.4f,4.2f}},
  {"accel","Acceleration","follow",10.5f,2,20,.5f,"%.1f",{9,10.5f,13}},
  {"maxspeed","Max speed","follow",75,20,100,5,"%.0f m/s",{65,75,85}},
- {"anticip","Corner anticipation","follow",1,0,2,.05f,"%.2f",{.85f,1,1.2f}},
- {"orbit","Orbit angle in corners","follow",65,0,120,5,"%.0f deg",{50,65,80}},
- {"jumpclimb","Climb before jumps","jumps",1.2f,0,3,.1f,"%.1f m",{1.4f,1.2f,1.f}},
- {"airh","Airborne height","jumps",1.6f,.5f,3,.1f,"%.1f m",{1.8f,1.6f,1.4f}},
- {"jumpreact","Jump reaction","jumps",.45f,.1f,1.2f,.05f,"%.2f s",{.55f,.45f,.35f}},
+ {"anticip","Corner anticipation (Dynamic)","follow",1,0,2,.05f,"%.2f",{.85f,1,1.2f}},
+ {"orbit","Orbit angle in corners (Dynamic)","follow",65,0,120,5,"%.0f deg",{50,65,80}},
+ {"jumpclimb","Climb before jumps (Dynamic)","jumps",1.2f,0,3,.1f,"%.1f m",{1.4f,1.2f,1.f}},
+ {"airh","Airborne height (both styles)","jumps",1.6f,.5f,3,.1f,"%.1f m",{1.8f,1.6f,1.4f}},
+ {"jumpreact","Jump reaction (Dynamic)","jumps",.45f,.1f,1.2f,.05f,"%.2f s",{.55f,.45f,.35f}},
  {"lookresp","Look response","look",.06f,.01f,.5f,.01f,"%.2f s",{.08f,.06f,.03f}},
  {"locksmooth","Lock smoothing","look",.22f,.05f,.8f,.01f,"%.2f s",{.32f,.22f,.14f}},
  {"bank","Share of bike lean","look",.20f,0,1,.05f,"%.2f",{.2f,.20f,.35f}},
@@ -69,6 +69,7 @@ static P ps[]={
  {"horizon_lock","Horizon lock (alpha.2, unused)","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // stored by alpha.2 / alpha.3 as an inactive default; the hz_* values below replace it and never read it
  {"action_gimbal","Action camera gimbal","cam",0,0,1,1,"%.0f",{0,0,0},true},
  {"key_menu","Quick Menu key (0 = none)","hidden",0,0,255,1,"%.0f",{0,0,0},true},
+ {"hint_mode","OSD control hints","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // alpha.5d: 0 Minimal, 1 Contextual (default), 2 Extended, 3 Off
  // 1.4 alpha.4: camera control. Limits, return behaviour per context (0 Hold, 1 Spring, 2 Smooth Return), horizon stabilization in percent.
  {"pan_limit","Free Look pan limit","cam",45,15,90,5,"+-%.0f deg",{45,45,45},true},
  {"lock_limit","Target Lock pan limit","cam",90,15,120,5,"+-%.0f deg",{90,90,90},true},
@@ -383,6 +384,7 @@ static std::string json(){
             s+="{\"type\":\"toggle\",\"id\":\"inv_pitch\",\"label\":\"Invert pitch (stick up = nose up)\",\"value\":"+B(invPitch)+"},";
             s+=note("Buttons: L1 + R1 = hover (level, brake, hold height) - your emergency button. L1 / R1 tap = previous / next flight mode (Free, Acro, Angle, Horizon, Trainer, Custom). Select hold = land where you look. D-pad up / down = camera tilt. Long LT on the ground = motors off, throttle up = motors on.");
             s+="{\"type\":\"toggle\",\"id\":\"osd\",\"label\":\"Pilot OSD (height, speed, tilt, horizon)\",\"value\":"+B(osdOn)+"},";
+            s+="{\"type\":\"choice\",\"id\":\"hint_mode\",\"label\":\"Control hints on the OSD\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("hint_mode")+.5f))+",\"options\":[\"Minimal (3)\",\"Contextual (up to 6, default)\",\"Extended (all, extra column)\",\"Off\"]},";
             s+="{\"type\":\"toggle\",\"id\":\"alt_hold\",\"label\":\"Altitude Hold (throttle = climb / sink)\",\"value\":"+B(altHold)+"},";
             s+="{\"type\":\"toggle\",\"id\":\"air_mode\",\"label\":\"Air Mode (control at zero throttle)\",\"value\":"+B(airMode)+"},";
             s+="{\"type\":\"toggle\",\"id\":\"turtle\",\"label\":\"Turtle mode (flip yourself when upside down)\",\"value\":"+B(turtle)+"},";
@@ -391,7 +393,8 @@ static std::string json(){
         if(i==0){s+="{\"type\":\"choice\",\"id\":\"preset\",\"label\":\"Preset\",\"style\":\"dropdown\",\"value\":"+std::to_string(preset)+",\"options\":[\"Smooth\",\"Balanced\",\"Aggressive\",\"Custom\"]}";first=false;}
         if(!strcmp(pg[i][0],"follow")){   // alpha.5c: Follow style
             s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"follow_style\",\"label\":\"Follow style\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("follow_style")+.5f))+",\"options\":[\"Consistent\",\"Dynamic\"]},";
-            s+="{\"type\":\"note\",\"text\":\"Consistent (default): the drone keeps the distance, side and height you chose; jumps, ramps, corners and speed do not change them (terrain protection, braking and the collision bubble still work). Dynamic: the cinematic follower of 1.3.2 - the distance grows with speed, opens and climbs before a jump, swings out to the side in corners and before jumps. The tuning values below belong to Dynamic (Orbit angle, Climb before jumps, Jump reaction, Anticipation) except Follow distance, which both use.\"}";
+            s+="{\"type\":\"note\",\"text\":\"Consistent (default): maintains your selected formation while following the rider. Dynamic: automatically adjusts the drone's position for cinematic shots.\"},";
+            s+="{\"type\":\"note\",\"text\":\"Both styles use: Follow distance, Follow height, Catch-up strength, Acceleration, Max speed, Airborne height and the Look settings. Only Dynamic uses: Corner anticipation, Orbit angle, Climb before jumps and Jump reaction. Terrain protection, braking and the collision bubble work in both.\"}";
             first=false;}
         for(auto&p:ps)if(!strcmp(p.page,pg[i][0])){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
             bool mod=p.keep?fabsf(p.v-p.def[1])>1e-4f:preset<3?false:fabsf(p.v-p.def[1])>1e-4f;

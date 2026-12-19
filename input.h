@@ -9,7 +9,7 @@ static_assert(P_UP==XINPUT_GAMEPAD_DPAD_UP&&P_DOWN==XINPUT_GAMEPAD_DPAD_DOWN&&P_
     P_LB==XINPUT_GAMEPAD_LEFT_SHOULDER&&P_RB==XINPUT_GAMEPAD_RIGHT_SHOULDER&&P_A==XINPUT_GAMEPAD_A&&P_B==XINPUT_GAMEPAD_B&&
     P_X==XINPUT_GAMEPAD_X&&P_Y==XINPUT_GAMEPAD_Y,"pad button values differ from XInput");
 static const int vk[K_COUNT]={VK_F6,VK_ESCAPE,'H',VK_SPACE,'V','T','Z','X','M',VK_CONTROL,'D','G','J','K','L','F','C','R','W','A','S','E','Q',
-    VK_SHIFT,VK_LEFT,VK_RIGHT,VK_UP,VK_DOWN,VK_HOME,VK_END,VK_PRIOR,VK_NEXT,VK_OEM_COMMA,VK_OEM_PERIOD,'0','1','2','3','4','N',VK_BACK};
+    VK_SHIFT,VK_LEFT,VK_RIGHT,VK_UP,VK_DOWN,VK_HOME,VK_END,VK_PRIOR,VK_NEXT,VK_OEM_COMMA,VK_OEM_PERIOD,'0','1','2','3','4','N',VK_BACK,'B','Y'};
 static bool keyDown(int v){return (GetAsyncKeyState(v)&0x8000)!=0;}
 // Frame time from QPC, clamped like 1.3.2 (frameDt). Precise: GetTickCount64 ticks in ~16 ms steps.
 static float tick(){

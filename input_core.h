@@ -20,6 +20,7 @@ enum Pad : uint16_t {P_UP=0x1,P_DOWN=0x2,P_LEFT=0x4,P_RIGHT=0x8,P_START=0x10,P_B
 enum Key : uint8_t {K_F6,K_ESC,K_H,K_SPACE,K_V,K_T,K_Z,K_X,K_M,K_CTRL,K_D,K_G,K_J,K_K,K_L,K_F,K_C,K_R,K_W,K_A,K_S,K_E,K_Q,
                     K_SHIFT,K_LEFT,K_RIGHT,K_UP,K_DOWN,K_HOME,K_END,K_PGUP,K_PGDN,K_COMMA,K_PERIOD,K_0,K_1,K_2,K_3,K_4,
                     K_N,K_BACK,   // alpha.5: N = Action gimbal on / off, Backspace = cancel / release (Modern B)
+                    K_B,K_Y,      // alpha.5d: B = align the body to the target (Modern, manual Target Lock), Y = Reset Shot
                     K_COUNT,K_NONE=255};
 
 // One sampled instant of all devices.
@@ -79,7 +80,8 @@ struct Bindings{
 };
 enum class Scheme{Modern=0,Classic=1};
 // What the detectors need to know about the flight state (alpha.5). Only Modern reads it (A / Y / B and the shoulders depend on it).
-struct Ctx{int chase=0;bool acro=false;bool operator==(const Ctx& o)const{return chase==o.chase&&acro==o.acro;}};
+struct Ctx{int chase=0;bool acro=false;bool align=false;   // align (alpha.5d): the body can be aligned to the target now (Modern, manual Target Lock); not part of the comparison
+    bool operator==(const Ctx& o)const{return chase==o.chase&&acro==o.acro;}};
 
 // Stick curve and trigger dead zone of 1.3.2 (17 % radial-ish, 12/255 for triggers). Unchanged; the dead zones are a later milestone.
 inline float axis(int16_t value){
@@ -146,6 +148,7 @@ struct Frame{
     // events
     bool exitPad=false,hideHud=false,selHold=false,selTap=false,viewKey=false,landKey=false,stepPrev=false,stepNext=false,
          sound=false,debug=false,cinemaKey=false,cinemaPad=false,riderPrev=false,riderNext=false;
+    bool resetShot=false,align=false;                // alpha.5d: Reset Shot (Modern Select + R3, key Y; Classic: key Y and the Quick Menu - the R3 / Select layers of 1.3.2 stay untouched); align the body to the target (R3 held 0.5 s, Select + LB, key B)
     bool recenter=false,vpNext=false,gimbal=false,quick=false,cancelManual=false;   // alpha.5 (Modern): R3, Select+Y, Select+RB, Select hold (reserved), B in manual flight
     bool vp[5]={};                                   // keys 0..4 pressed
     // levels
@@ -178,7 +181,7 @@ public:
     // stick) must come back to neutral before they count again. Nothing is "released" on the way: no event is made up.
     void cancel(bool axes=true,bool shoulders=true){
         eHud=eView=eLand=eSound=eDebug=eRp=eRn=eCk=eCp=Edge{};for(auto& e:eVp)e=Edge{};
-        eA=eB=eX=eY=eU=eD=eL=eR=eR3=eLB=eRB=eCan=eRec=Edge{};
+        eA=eB=eX=eY=eU=eD=eL=eR=eR3=eLB=eRB=eCan=eRec=eShotK=eAlignK=eShotC=Edge{};r3h=TapHold{};
         sel=TapHold{};sh=ShoulderTap{};if(shoulders)zp=ZoomPad{};
         selWas=false;selChord=false;selFired=false;selT=0;selBlock=0;hR3=false;zoomed=false;
         pendingBlock=true;blockAxes=blockAxes||axes;blockShoulders=shoulders;
@@ -263,6 +266,7 @@ private:
          f.hovL=(padL&&(!r3||hov))||(kb&&r.key[K_Z]);f.hovR=(padR&&(!r3||hov))||(kb&&r.key[K_X]);}
         f.keyYaw=!kb?0:K(K_RIGHT)-K(K_LEFT);f.keyPit=!kb?0:K(K_W)-K(K_S);f.keyRol=!kb?0:K(K_D)-K(K_A);
         f.keyE=kb&&r.key[K_E];f.keyQ=kb&&r.key[K_Q];f.keyShift=kb&&r.key[K_SHIFT];
+        if(kb&&eShotK.rise(r.key[K_Y]))f.resetShot=true;else if(!kb)eShotK.rise(false);
         lastR3=r3;lastBtn=r.buttons;
         return f;
     }
@@ -303,6 +307,8 @@ private:
             if(rU){f.hideHud=true;used=true;}
             if(rD){f.sound=true;used=true;}
             if(rRB){f.gimbal=true;used=true;}
+            if(rR3){f.resetShot=true;used=true;}                       // alpha.5d: Select + R3 = Reset Shot
+            if(rLB){f.align=c.align;used=true;}                         // alpha.5d: Select + LB = align the body (a separate action for players who cannot hold R3)
             if(used)selChord=true;
             if(!selChord&&selT>=.6f&&!selFired){f.quick=true;selFired=true;}
             f.selAim=!selChord&&selT>.15f;
@@ -321,7 +327,12 @@ private:
         if(kb&&r.key[K_C])f.line=true;if(kb&&r.key[K_R])f.zero=true;
         f.cinemaKey=eCk.rise(held(A_CINEMA_KEY,r));
         f.cinemaPad=!s&&rX;
-        f.recenter=!s&&rR3;
+        // R3 (alpha.5d): a tap recentres the camera (on release), held 0.5 s it aligns the body to the target where that applies (the hold is
+        // consumed: no recentre follows); elsewhere the hold recentres after the same 0.5 s. Select cancels a running R3.
+        if(s)r3h=TapHold{};
+        {auto q=r3h.step(!s&&P(P_R3),dt,.5f,1e9f);f.recenter=q.tap||(q.hold&&!c.align);if(q.hold&&c.align)f.align=true;}
+        if(kb&&eAlignK.rise(r.key[K_B])&&c.align)f.align=true;
+        if(kb&&eShotK.rise(r.key[K_Y]))f.resetShot=true;else if(!kb){eShotK.rise(false);eAlignK.rise(false);}
         f.riderPrev=eRp.rise((!s&&P(P_LEFT))||(kb&&r.key[K_COMMA]));f.riderNext=eRn.rise((!s&&P(P_RIGHT))||(kb&&r.key[K_PERIOD]));
         if(kb&&eGim.rise(r.key[K_N]))f.gimbal=true;else if(!kb)eGim.rise(false);
         // ---- shoulders: pad = zoom / hover, keyboard Z / X = flight mode - / + (and hover together) ----
@@ -359,8 +370,8 @@ private:
     }
     bool f6=false,startHeld=true,hR3=false,zoomed=false,lastR3=false;uint16_t lastBtn=0;
     Edge eHud,eView,eLand,eSound,eDebug,eRp,eRn,eCk,eCp,eVp[5];
-    Edge eA,eB,eX,eY,eU,eD,eL,eR,eR3,eLB,eRB,eCan,eRec,eKA,eKY,eKB,eGim;
-    TapHold sel;ShoulderTap sh;ZoomPad zp;
+    Edge eA,eB,eX,eY,eU,eD,eL,eR,eR3,eLB,eRB,eCan,eRec,eKA,eKY,eKB,eGim,eShotK,eAlignK,eShotC;
+    TapHold sel,r3h;ShoulderTap sh;ZoomPad zp;
     bool selWas=false,selChord=false,selFired=false;float selT=0;uint16_t selBlock=0;
 };
 }

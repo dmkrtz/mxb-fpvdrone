@@ -36,10 +36,11 @@ static rig::Subj subj;static float tlDx,tlDz,tlSpeed,tlPx,tlPz;static bool tlPOk
 static rig::Tracker trk;static int tlId=-1;static float tlLost;static bool tlHave;   // Target Lock in manual flight: the tracked rider, the time he has been gone, tracker valid
 static rig::Body fbase;static float watchHome;static int modePrev;   // Follow: preferred body heading (movement direction); Watch: the heading it started with
 static float drawnAct[2];static bool drawnActOn;   // the Action camera part on the drawn model: gimbal pan / tilt (deg), gimbal on
+static rig::Align aln;static bool alignOn,alignAble,zoomEase;   // alpha.5d: body offset from the reference (align to the target), an alignment is running, it can be started now (Modern, manual Target Lock, Subject Relative), Reset Shot eases the zoom back
 static float turnIdle=1e9f;   // seconds since the last explicit turn (Movement Direction rests HOLD_AFTER after it)
 static bool mdActive;         // Movement Direction steers the body this frame (Stabilized, manual, Free Look)
 static float camYaw(){return acro::active?body.yaw:rig::wrap(body.yaw+gim.pan);}   // world yaw of the FPV camera
-static void resetCams(float yaw){cam=rig::CamState{};act=rig::CamState{};rig::resetGimbal(cam.g,yaw);rig::resetGimbal(act.g,yaw);rig::resetTracker(trk);rig::resetSubj(subj);tlPOk=false;tlSpeed=0;tlId=-1;tlLost=0;tlHave=false;rig::resetBody(fbase,yaw);watchHome=yaw;modePrev=0;drawnAct[0]=drawnAct[1]=0;}
+static void resetCams(float yaw){cam=rig::CamState{};act=rig::CamState{};rig::resetGimbal(cam.g,yaw);rig::resetGimbal(act.g,yaw);rig::resetTracker(trk);rig::resetSubj(subj);tlPOk=false;tlSpeed=0;tlId=-1;tlLost=0;tlHave=false;rig::resetBody(fbase,yaw);watchHome=yaw;modePrev=0;drawnAct[0]=drawnAct[1]=0;aln=rig::Align{};alignOn=false;zoomEase=false;}
 static void resetRig(float yaw){rig::resetRef(ref,yaw);rig::resetBody(body,yaw);resetCams(yaw);turnIdle=1e9f;mdActive=false;}
 static float agl=-1;static bool aglEst;
 // Video link: full inside the track area, fading over "range" metres outside it;
@@ -176,7 +177,8 @@ static void controls(HDC dc,bool track){
     {static input::Ctx last;static int lastCc=-1;const input::Ctx now{chase::mode,acro::active};const int ccK=int(ccNow());
      if(modern&&lastCc>=0&&(!(now==last)||ccK!=lastCc))inp.contextChanged(true);   // (Classic keeps the alpha.4 behaviour: nothing is cancelled here)
      last=now;lastCc=ccK;}
-    const input::Frame f=inp.frame(raw,dt,input::Ctx{chase::mode,acro::active});
+    input::Ctx ictx{chase::mode,acro::active};ictx.align=alignAble;   // alignAble: from the previous frame (the tracker state of this frame is not known yet)
+    const input::Frame f=inp.frame(raw,dt,ictx);
     const bool r3Held=f.r3;   // Classic: R3 + RB / LB = zoom in / out
     if(f.hideHud&&view!=2)hideHud=!hideHud;
     // Select / V: first person <-> third person (camera behind a small drone model).
@@ -206,7 +208,8 @@ static void controls(HDC dc,bool track){
      if(c!=0){if(wasId&&strcmp(wasId,camId)){tune::set(wasId,roundf(tune::g(wasId)),true);}tune::set(camId,tune::g(camId)+c*camSpd*dt,false);was=true;wasId=camId;}
      else if(was){was=false;tune::set(wasId,roundf(tune::g(wasId)),true);fx::note("%s %.0f\n",wasId,tune::g(wasId));}}
     if(H->abi>=4){float z=f.zoom;   // R3 + RB zoom in, R3 + LB out; PageUp in / PageDown out (not with LB + RB = hover)
-        if(z!=0)fovK=std::clamp(fovK*expf(z*.9f*dt),.1f,1.f);
+        if(z!=0){fovK=std::clamp(fovK*expf(z*.9f*dt),.1f,1.f);zoomEase=false;}
+        else if(zoomEase){fovK+=(1.f-fovK)*(1-expf(-7.f*dt));if(fabsf(fovK-1.f)<.003f){fovK=1.f;zoomEase=false;}}   // Reset Shot: the zoom eases back to 1x
         // Prefer the game's own FOV value (shadows, culling and LOD then fit the
         // wider view); frustum scaling only until it is found or if it is not.
         auto& F=*H->frame3d;float used=F.fovScale>.2f?F.fovScale:1.f;
@@ -221,9 +224,18 @@ static void controls(HDC dc,bool track){
     // Camera control (G / R3 + Y): Fixed / Free Look / Target Lock; the live value is cc_manual (free flight) or cc_auto (Follow / Watch)
     if(f.cinemaKey||f.cinemaPad){const int before=int(tune::g("cc_manual")+.5f);int c=tune::stepCc(chase::mode!=0);if(chase::mode==0&&c==2)ccBeforeTL=before==2?1:before;fx::note("camera control %s%s\n",tune::ccNames[c],chase::mode?" (Follow / Watch)":"");}
     const rig::CC cc=ccNow();
+    // Reset Shot (alpha.5d): a usable default shot for the current mode - temporary zoom, pan, framing and a running viewpoint flight go;
+    // the rider, flight mode, saved settings, control scheme and model stay; nothing is teleported (the follower flies back to its formation)
+    if(f.resetShot){
+        fovView[view]=1.f;zoomEase=true;
+        if(!acro::active){wpOn=false;if(chase::mode==2)chase::resetForm=true;}
+        for(float* q:{&pitch})if(!std::isfinite(*q))*q=0;
+        fx::note("shot reset (%s)\n",acro::active?"zoom only: acro":chase::mode==2?"follow: camera, zoom, formation":chase::mode==1?"watch: camera, zoom":"camera, zoom");
+    }
     const bool manualTL=chase::mode==0&&!acro::active&&cc==rig::CC::TargetLock;
     // Subject Relative movement (alpha.5b): Modern, manual Target Lock with a tracked rider, unless the alpha.4 reference (tl_move) is chosen
     const bool subjActive=modern&&manualTL&&tlHave&&tune::g("tl_move")<.5f;
+    alignAble=subjActive;   // alpha.5d: the body can be aligned to the target (R3 hold, Select + LB, key B)
     // rider selection (not while flying acro: a stray touch must not start Follow); in manual Target Lock it picks the tracked rider
     // Modern: in manual flight the d-pad only SELECTS a rider (manualTarget below); it never starts Follow or Watch and never falls back to the leader.
     if(modern?chase::mode!=0:(!(acro::active&&chase::mode==0)&&!manualTL)){if(f.riderPrev)chase::cycle=-1;if(f.riderNext)chase::cycle=1;}
@@ -258,10 +270,11 @@ static void controls(HDC dc,bool track){
         in.fxLim=atanf(.7f/std::max(lens[0],.1f));in.fyLim=atanf(.7f/std::max(lens[5],.1f));   // the framing stays inside the picture
         in.centre=!ap&&!mdActive;
         in.trackVert=ap?tune::g("tl_track_auto")<.5f:(modern?tune::g("tl_track_manual")<.5f:true);   // Target Lock: Full Tracking / Horizontal Only (Classic keeps the alpha.4 behaviour)
-        in.recenter=f.recenter&&!acro::active&&!toAct;
+        const bool rcAny=f.recenter||f.resetShot;   // Reset Shot includes a recentre
+        in.recenter=rcAny&&!acro::active&&!toAct;
         const float tin=acro::active?0.f:std::clamp(f.tilt+((modern&&!camKeys)?f.camTilt:0.f),-1.f,1.f);   // (Modern: D-pad up / down is a camera tilt nudge where it has no other job)
         rig::CamOut o;
-        if(f.recenter&&!acro::active){   // Modern R3: recentre the camera that is being steered / reset its framing
+        if(rcAny&&!acro::active){   // Modern R3 / Reset Shot: recentre the camera that is being steered / reset its framing
             auto& C=toAct?act:cam;C.fx=C.fy=0;C.axFx=C.axFy=rig::Axis{};
             if(cc!=rig::CC::TargetLock){rig::setPan(C.g,body.yaw,0.f);(toAct?act.pitch:pitch)=0.f;}
             fx::note("camera recentred\n");}
@@ -274,7 +287,7 @@ static void controls(HDC dc,bool track){
         if(aOn){
             if(!actWas){act=rig::CamState{};act.pitch=pitch;rig::resetGimbal(act.g,body.yaw);actWas=true;}
             rig::CamIn a=in;a.assist=false;a.base=body.yaw;a.limFree=a.limLock=90.f*rig::DEG;
-            a.panIn=toAct?panIn:0.f;a.tiltIn=toAct?tin:0.f;a.recenter=f.recenter&&toAct&&!acro::active;
+            a.panIn=toAct?panIn:0.f;a.tiltIn=toAct?tin:0.f;a.recenter=rcAny&&toAct&&!acro::active;
             rig::CamOut oa;rig::cameraStep(act,a,dt,oa);
         }else actWas=false;
         tune::set("pan",(toAct?act.g.pan:cam.g.pan)/rig::DEG,false);
@@ -439,6 +452,13 @@ static void controls(HDC dc,bool track){
          if(chase::mode)rig::resetRef(ref,cc==rig::CC::Fixed?body.yaw:camYaw());   // Watch: forward is where the picture looks
          else rig::updateRef(ref,hypotf(forward,strafe),dTurn,mdActive,cy,dt);}
         if(chase::mode==0){if(mdActive)body.yaw=rig::wrap(body.yaw+dTurn);else body.yaw=ref.yaw;rig::turnRig(gim,dTurn);}
+        // Body alignment (alpha.5d, rig::alignStep): Modern manual Target Lock, Subject Relative. body = reference + offset; the gimbal compensates in cameraStep.
+        if(chase::mode==0){
+            const int ev=rig::alignStep(aln,f.align,subjActive,turnIdle<.02f,mdActive,trk.yaw,ref.yaw,dt);
+            if(ev==rig::AL_START)fx::note("body alignment: started (%.0f deg to go)\n",rig::wrap(trk.yaw-ref.yaw-aln.off)/rig::DEG);
+            else if(ev==rig::AL_END_TURN)fx::note("body alignment: ended by a turn\n");else if(ev==rig::AL_END_LEFT)fx::note("body alignment: ended (target lock left)\n");else if(ev==rig::AL_DONE)fx::note("body alignment: done\n");
+            alignOn=aln.on;if(aln.off!=0&&!mdActive)body.yaw=rig::wrap(ref.yaw+aln.off);
+        }
         float blend=1-expf(-dt*5.f);
         // A gentle lean with the sideways stick only (max ~6 deg, less when locked).
         // Leaning by the measured acceleration rolled the picture 25-30 deg and
@@ -490,6 +510,37 @@ static void controls(HDC dc,bool track){
         float fl=ground::floorFor(eye);acro::onGround=fl>-1e8f&&eye[1]<fl+.3f;{static float lastFl=-1e9f;if(fl>-1e8f){lastFl=fl;aglEst=false;agl=std::max(0.f,eye[1]-fl);}else if(lastFl>-1e8f){aglEst=true;agl=std::max(0.f,eye[1]-lastFl);}else agl=-1;}
         if(acro::resting&&acro::onGround&&velocity[1]<0)velocity[1]=0;}   // lying: no bouncing
 }
+// alpha.5d: the game may change its own camera mode when another rider is selected (standings, MRP3). The drone needs the external one: onboard
+// modes skip the rider's body and carry the (wider) onboard field of view of the game - a candidate for the "fisheye" seen after an MRP3 click.
+static void holdExternalCamera(){
+    auto& saved=H->persist->savedMode;if(!enabled||saved<0)return;
+    auto mode=(int*)((BYTE*)GetModuleHandleW(nullptr)+0x3df798);
+    if(*mode!=2){static ULONGLONG nextNote;const ULONGLONG now=GetTickCount64();
+        if(now>=nextNote){nextNote=now+2000;fx::note("camera mode: the game switched it to %d (rider selected?) - set back to external (2)\n",*mode);}
+        *mode=2;}
+}
+// Diagnostics for the unresolved wide-picture report (Follow after an MRP3 click, zoom shown 1.0x): one line at every change of target, flight
+// state, game camera mode or spectate selection, then twice a second for 10 s. requested = what the drone asks (fovK), measured = what the
+// game's main projection says.
+static void fovDiag(){
+    if(!enabled||H->abi<4)return;
+    auto& F=*H->frame3d;auto& C=*H->camera;
+    const float p5=F.proj[5],p0=F.proj[0];
+    const float fovy=p5>.1f?2*atanf(1/(p5*(F.fovScale>.2f?1.f:1.f)))*57.29578f:0.f,fovx=p0>.1f?2*atanf(1/p0)*57.29578f:0.f;
+    static int lastId=-2,lastMode=-2,lastCam=-99;static long lastSpec;static ULONGLONG watch,nextL;
+    const int cam=*(const int*)((const BYTE*)GetModuleHandleW(nullptr)+0x3df798);
+    const char* ev=nullptr;
+    if(chase::mode&&chase::id!=lastId)ev="target";else if(chase::mode!=lastMode)ev="state";else if(cam!=lastCam)ev="game camera mode";
+    if(H->abi>=6&&H->spectate&&H->spectate->stamp!=lastSpec){lastSpec=H->spectate->stamp;ev="spectate selection";}
+    lastId=chase::mode?chase::id:-1;lastMode=chase::mode;lastCam=cam;
+    const ULONGLONG now=GetTickCount64();if(ev)watch=now+10000;
+    if(!ev&&!(now<watch&&now>=nextL))return;
+    nextL=now+500;
+    float dist=-1;for(int i=0;i<chase::frame.count;i++)if(chase::frame.riders[i].id==(chase::mode?chase::id:tlId)){auto q=chase::point(chase::frame.riders[i]);dist=hypotf(q.x-eye[0],hypotf(q.y-eye[1],q.z-eye[2]));}
+    const float spd=sqrtf(velocity[0]*velocity[0]+velocity[1]*velocity[1]+velocity[2]*velocity[2])*3.6f;
+    fx::note("fovdiag: %s | target %d chase %d | game camera mode %d | measured fovy %.1f fovx %.1f (proj5 %.3f proj0 %.3f) | requested zoom %.2fx fovK %.3f frustum scale %.2f | fov field %s base %g written %g | drone %.0f km/h, rider %.1f m, view %d\n",
+        ev?ev:"watch",chase::id,chase::mode,cam,fovy,fovx,p5,p0,1/std::max(.05f,fovK),fovK,F.fovScale,fovmem::ok()?"yes":"no",C.fovBase,C.fovValue,spd,dist,view);
+}
 // Per frame, from the SwapBuffers hook.
 static void frame(HDC dc){
     releaseSpace();
@@ -519,6 +570,7 @@ static void frame(HDC dc){
     controls(dc,chase::frame.count>0||world);
     if(!enabled)return;
     if(!H->camera->installed){toggle(false);return;}
+    holdExternalCamera();fovDiag();
     {GLint vp[4];glGetIntegerv(GL_VIEWPORT,vp);memset(lens,0,sizeof lens);
      lens[5]=1.73f;lens[0]=vp[2]>0?lens[5]*vp[3]/vp[2]:lens[5];lens[11]=-1;}
     if(!init){

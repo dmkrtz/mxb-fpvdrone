@@ -15,14 +15,14 @@ static int bad=0,checks=0;
 #define CHECK(c) do{checks++;if(!(c)){bad++;printf("FAIL line %d: %s\n",__LINE__,#c);}}while(0)
 
 // A pilot at a given frame rate: sets the snapshot, steps frames and collects the events that happened.
-struct Ev{int lock=0,follow=0,cancel=0,cinema=0,recenter=0,tap=0,quick=0,land=0,line=0,zero=0,vp=0,prev=0,next=0,hud=0,snd=0,gim=0,rp=0,rn=0,exitPad=0,view=0,dbg=0;
+struct Ev{int resetShot=0,align=0,lock=0,follow=0,cancel=0,cinema=0,recenter=0,tap=0,quick=0,land=0,line=0,zero=0,vp=0,prev=0,next=0,hud=0,snd=0,gim=0,rp=0,rn=0,exitPad=0,view=0,dbg=0;
           float zoomMax=0,zoomMin=0;int hover=0,aim=0;float camTilt=0;};
 struct Pilot{
     Layer L;Raw p;Ctx c;double dt;Ev e;Frame f;
     explicit Pilot(double fps=60,Scheme s=Scheme::Modern):dt(1/fps){p.focused=true;L.scheme=s;L.frame(p,float(dt),c);}   // (the first frame takes what is held)
     void step(){
         f=L.frame(p,float(dt),c);
-        e.lock+=f.lock;e.follow+=f.follow;e.cancel+=f.cancelManual;e.cinema+=f.cinemaPad+f.cinemaKey;e.recenter+=f.recenter;e.tap+=f.selTap;e.quick+=f.quick;
+        e.resetShot+=f.resetShot;e.align+=f.align;e.lock+=f.lock;e.follow+=f.follow;e.cancel+=f.cancelManual;e.cinema+=f.cinemaPad+f.cinemaKey;e.recenter+=f.recenter;e.tap+=f.selTap;e.quick+=f.quick;
         e.land+=f.selHold+f.landKey;e.line+=f.line;e.zero+=f.zero;e.vp+=f.vpNext;e.prev+=f.stepPrev;e.next+=f.stepNext;e.hud+=f.hideHud;e.snd+=f.sound;e.gim+=f.gimbal;
         e.rp+=f.riderPrev;e.rn+=f.riderNext;e.exitPad+=f.exitPad;e.view+=f.viewKey;e.dbg+=f.debug;
         e.zoomMax=std::max(e.zoomMax,f.zoom);e.zoomMin=std::min(e.zoomMin,f.zoom);e.hover+=(f.hovL||f.hovR);e.aim+=f.selAim;e.camTilt+=f.camTilt;
@@ -166,7 +166,7 @@ int main(){
             if(a.L.scheme==Scheme::Modern){
                 CHECK(std::isfinite(f.zoom)&&std::isfinite(f.turn)&&std::isfinite(f.forward)&&std::isfinite(f.strafe)&&std::isfinite(f.climb)&&std::isfinite(f.camTilt));
                 {const float kz=a.p.focused?float(a.p.key[K_PGDN])-float(a.p.key[K_PGUP]):0.f;const bool both=a.p.focused&&a.p.padOk&&(a.p.buttons&P_LB)&&(a.p.buttons&P_RB);
-                 if(both&&f.hovL&&f.hovR&&!a.p.key[K_PGUP]&&!a.p.key[K_PGDN])CHECK(f.zoom==0);(void)kz;}   // (both shoulders: the pad adds no zoom)
+                 if(both&&f.hovL&&f.hovR&&!a.p.key[K_PGUP]&&!a.p.key[K_PGDN]&&!a.p.key[K_Z]&&!a.p.key[K_X])CHECK(f.zoom==0);(void)kz;}   // (both shoulders: the pad adds no zoom)
                 CHECK(!(f.recenter&&f.vpNext));
                 const int o=f.selTap+f.quick+f.line+f.zero+f.vpNext+f.stepPrev+f.stepNext+f.gimbal+f.landKey;
                 (void)o;
@@ -175,6 +175,22 @@ int main(){
             if(!a.p.padOk){CHECK(f.btn==0&&f.lx==0&&f.ly==0&&f.rx==0&&f.lt==0&&f.rt==0&&!f.recenter&&!f.selTap&&!f.exitPad&&!f.cinemaPad);}
         }
         (void)selPress;(void)outcomes;(void)selDown;
+    }
+    // ---- 8) alpha.5d: R3 tap / hold, Select + R3 (Reset Shot), Select + LB and keys B / Y (align the body) ----
+    for(double fps:RATES){
+        {Pilot a(fps);a.c.align=true;a.press(P_R3,.2);CHECK(a.e.recenter==0&&a.e.align==0);a.release(P_R3);CHECK(a.e.recenter==1&&a.e.align==0);}                   // tap: recentre on release
+        {Pilot a(fps);a.c.align=true;a.press(P_R3,.45);CHECK(a.e.align==0);a.press(P_R3,.1);CHECK(a.e.align==1&&a.e.recenter==0);a.release(P_R3);CHECK(a.e.recenter==0);} // hold: align once, no recentre after
+        {Pilot a(fps);a.c.align=true;a.press(P_R3,3.0);a.release(P_R3);CHECK(a.e.align==1&&a.e.recenter==0);}                                                           // a long hold aligns once
+        {Pilot a(fps);a.c.align=false;a.press(P_R3,.7);CHECK(a.e.align==0&&a.e.recenter==1);a.release(P_R3);CHECK(a.e.recenter==1);}                            // not applicable: the hold recentres once
+        {Pilot a(fps);a.c.align=true;a.press(P_BACK,.05);a.tap(P_R3);a.release(P_BACK);CHECK(a.e.resetShot==1&&a.e.recenter==0&&a.e.align==0&&a.e.tap==0);}   // Select + R3
+        {Pilot a(fps);a.c.align=true;a.press(P_R3,.2);a.press(P_BACK,.1);a.release(P_R3,.1);a.release(P_BACK);CHECK(a.e.recenter==0&&a.e.align==0);}            // R3 held, then Select: no recentre
+        {Pilot a(fps);a.c.align=true;a.press(P_BACK,.05);a.tap(P_LB);a.release(P_BACK);CHECK(a.e.align==1&&a.e.tap==0&&a.e.zoomMax==0);}
+        {Pilot a(fps);a.c.align=false;a.press(P_BACK,.05);a.tap(P_LB);a.release(P_BACK);CHECK(a.e.align==0&&a.e.tap==0);}
+        {Pilot a(fps);a.c.align=true;a.tapKey(K_B);CHECK(a.e.align==1);}
+        {Pilot a(fps);a.c.align=false;a.tapKey(K_B);CHECK(a.e.align==0);}
+        {Pilot a(fps);a.tapKey(K_Y);CHECK(a.e.resetShot==1);}
+        {Pilot a(fps,Scheme::Classic);a.tapKey(K_Y);CHECK(a.e.resetShot==1);a.tap(P_R3);CHECK(a.e.recenter==0);}
+        {Pilot a(fps);a.c.align=true;a.press(P_R3,.2);a.L.cancel();a.release(P_R3,.2);CHECK(a.e.recenter==0);}                                                       // a cancel (focus loss ...) drops the tap
     }
     printf("%d checks, %d failed\n",checks,bad);
     printf(bad?"FAILED\n":"input modern test ok\n");
