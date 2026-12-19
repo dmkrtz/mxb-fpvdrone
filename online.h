@@ -194,9 +194,11 @@ static DWORD WINAPI netLoop(LPVOID){
     while(!quit){
         Want w;{std::lock_guard<std::mutex> g(mx);w=want;}
         if(!w.on){setStatus("Off.");Sleep(300);continue;}
-        if(w.server.empty()){setStatus("Waiting for a multiplayer server (online works on servers only).");Sleep(500);continue;}
+        // (a caster joining by replay / spectator mode has no race number and often no server name in EventInit:
+        //  the address found from the game's packets is enough, the number goes as 0)
+        if(w.server.empty()&&w.addr.empty()&&w.lanPort<=0){setStatus("Waiting for a multiplayer server (online works on servers only).");Sleep(500);continue;}
         if(w.guid.empty()){setStatus("Waiting: the game gave no Steam ID.");Sleep(1000);continue;}
-        if(w.num<=0){setStatus("Waiting for your race number (ride a moment on the track).");Sleep(500);continue;}
+        if(w.num<0){setStatus("Waiting for your race number (ride a moment on the track).");Sleep(500);continue;}
         if(!w.ready){setStatus("Finding the server's address...");Sleep(500);continue;}
         setStatus("Joining the room...");
         if(!join(w)){for(int i=0;i<200&&!quit;i++)Sleep(100);continue;}
@@ -311,12 +313,16 @@ static void tick(){
     std::lock_guard<std::mutex> g(mx);
     want.on=on;
     if(on){auto& e=*H->event;
-        watchAddr(e.server[0]!=0);
+        watchAddr(H->stage&&*H->stage>=1);   // (the stage, not the server name: a replay join may have no name)
         // (waits up to 10 s for the address, then goes by the server name; a found address later moves to its room)
         {static std::string base;static ULONGLONG since;std::string b=std::string(e.server)+"|"+e.track+"|"+std::to_string(e.ownNum)+"|"+e.guid;
          if(b!=base){base=b;since=GetTickCount64();}
          want.ready=!srvAddr.empty()||srvLan>0||H->abi<8||GetTickCount64()-since>=10000;}
-        want.rider=e.rider;want.server=e.server;want.track=e.track;want.trackId=e.trackId;want.guid=e.guid;want.num=e.ownNum;
+        want.rider=e.rider;want.server=e.server;want.track=e.track;want.trackId=e.trackId;want.guid=e.guid;
+        {static ULONGLONG numSince;static unsigned numStamp;int n=e.ownNum;
+         if(n<=0){const int st=H->stage?*H->stage:0;if(numStamp!=unsigned(e.stamp)||st!=2){numStamp=unsigned(e.stamp);numSince=GetTickCount64();}
+            n=(st==2&&GetTickCount64()-numSince<10000)?-1:0;}   // spectating / replay: 0 at once; riding: up to 10 s for the number
+         want.num=n;}
         want.addr=srvAddr;want.lanPort=srvLan;
         if(want.modelVer!=modelVer){want.modelVer=modelVer;want.modelText=rtmodel::active?rtmodel::curText:std::string();}}
     // own pose: only while the drone flies
