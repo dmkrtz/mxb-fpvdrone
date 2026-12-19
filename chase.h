@@ -661,22 +661,20 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // short "Look response"; after a switch it starts slow (0.6 s) and tightens
     // again over about a second. Taking over from free flight starts from the
     // drone's own view.
-    {static float hS,pS,hV,pV;
-     if(springInit){hS=camYaw;pS=lookPitch;hV=pV=0;springInit=false;}
+    {static rig::AimState AS;
+     if(springInit){AS.hS=camYaw;AS.pS=lookPitch;AS.hV=AS.pV=0;springInit=false;}
      if(pan>0)pan=std::max(0.f,pan-dt*.8f);
      float base=mode==1?tune::g("locksmooth"):std::max(.04f,tune::g("lookresp"));
      float tau=base+(std::max(base,.9f)-base)*pan*pan*(3-2*pan);
-     // in steps of at most 10 ms (A13: one step of up to 50 ms was near the stability limit for short look times)
-     float w=2/tau;
-     rig::spring(hS,hV,wantYaw,w,dt,true);rig::spring(pS,pV,wantPitch,w,dt,false);
      // the rider must never leave the picture: hard limits as before
      // (not during a rider switch: the limit snapped the view onto the new, far
-     // rider in one frame - the "immediate switch" - instead of the spring turning)
-     if(pan<.05f){float half=proj&&proj[5]>.1f?atanf(1/proj[5]):.6f;float lim=half*.9f;
-      float off=wrap(wantYaw-hS);if(fabsf(off)>lim){hS=wrap(wantYaw-copysignf(lim,off));hV*=.5f;}
-      if(pS<wantPitch-half*.8f)pS=wantPitch-half*.8f;if(pS>wantPitch+half*.8f)pS=wantPitch+half*.8f;}
-     yawSpeed=hV;
-     lookYaw=hS;lookPitch=pS;}
+     // rider in one frame - the "immediate switch" - instead of the spring turning).
+     // rig::aimStep (A13 sub-steps inside) also bounds the yaw turned in ONE frame (360 deg/s): a flyover of the rider on the same line flips the
+     // direction by 180 deg between two frames, and the limit above pulled the view ~149 deg in a single frame (alpha.6 review, tools/switch_test.cpp C)
+     const float half=proj&&proj[5]>.1f?atanf(1/proj[5]):.6f;
+     rig::aimStep(AS,wantYaw,wantPitch,tau,half,pan<.05f,rig::MAX_TURN,dt);
+     yawSpeed=AS.hV;
+     lookYaw=AS.hS;lookPitch=AS.pS;}
     return mode==2;
 }
 }
