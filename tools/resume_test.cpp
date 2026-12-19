@@ -26,5 +26,15 @@ int main(){
         {Sim s;s.enabled=false;s.stage=2;s.run(10,fps);CHECK(s.resumed==0);}   // never armed: a drone that is off stays off
         {Sim s;s.sessionChange(1);s.enabled=true;s.run(1,fps);CHECK(!s.k.armed);}   // switched on by hand while waiting
     }
+    // teardown guard: 15 riders -> 0 outside stage 2 = 3 s hands off, nothing else
+    for(double fps:{30.0,60.0,144.0}){const double dt=1/fps;
+        {resume::Guard g;bool any=false;for(int i=0;i<int(fps);i++)any|=g.update(15,1,dt);CHECK(!any);   // a normal feed: never
+         int n=0;bool first=g.update(0,1,dt);CHECK(first);for(double t=dt;t<5;t+=dt){if(g.update(0,1,dt))n++;}CHECK(n>=int(2.8*fps)&&n<=int(3.1*fps));   // ~3 s, then it ends
+         CHECK(!g.update(0,1,dt));}
+        {resume::Guard g;g.update(2,1,dt);CHECK(!g.update(0,1,dt));}      // two riders: a quiet spot, not an event
+        {resume::Guard g;g.update(15,2,dt);CHECK(!g.update(0,2,dt));}     // own riding (stage 2): no guard
+        {resume::Guard g;g.update(15,1,dt);g.update(0,1,dt);bool b=g.update(10,1,dt);CHECK(b);}   // riders back right away: the hold still runs out, nothing breaks
+    }
+    printf("  guard: 3 s hands off after a feed drop 15 -> 0 outside stage 2, never for a normal feed / stage 2 / small groups\n");
     printf("  resume: back once on the same event after the session change, never after F6 / Esc, another event or the window\n");
     printf("%d checks, %d failed\n",checks,bad);return bad?1:0;}
