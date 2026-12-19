@@ -260,6 +260,8 @@ int main(int argc,char** argv){
         {Env e=base();e.acro=true;e.v["fmode"]=1;previewSvg(d,"qmenu_main_acro_manual",e,"main",0,1920,1080);}
         {Env e=base();previewSvg(d,"qmenu_osd",e,"osd",0,1280,720);}
         {Env e=base();previewSvg(d,"qmenu_adv_ctl_1080p",e,"adv_ctl",18,1920,1080);}
+        {Env e=base();e.onlineStatus="Joining the room...";previewSvg(d,"qmenu_settings_1080p",e,"adv",0,1920,1080);}
+        {Env e=base();e.onlineStatus="Connected: 3 other drones in the room.";e.v["online"]=1;previewSvg(d,"qmenu_online_1080p",e,"online",0,1920,1080);}
         std::ofstream c(d+"/controls_overview.txt");
         auto dump=[&](const char* t,bool m,bool sg,bool pad,bool keys){c<<"== "<<t<<"\n";for(auto& l:controlsLines(m,sg,false,0,pad,keys))c<<l<<"\n";c<<"\n";};
         dump("Modern, pad + keyboard",true,false,true,true);dump("Classic (1.3.2), pad + keyboard",false,false,true,true);dump("Single Stick Broadcasting, pad",true,true,true,false);dump("Modern, keyboard only",true,false,false,true);
