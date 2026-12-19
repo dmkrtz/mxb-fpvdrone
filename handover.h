@@ -21,4 +21,24 @@ inline float step(S& s,float dt){
     if(std::fabs(rig::wrap(s.view-s.body))<DONE){s.body=s.view;s.on=false;s.v=0;}
     return s.body;
 }
+
+// The two gimbals (FPV camera and Action camera) of the drone. The one the player flies by (`primary`: the Action camera in the Action view, else the
+// FPV camera) keeps its world direction exactly; the body turns to it. The other one - the Action cam you see on the model in the third-person view -
+// holds its world direction while the body turns and only then (if still off the body) eases to it with the same bounded rates: no snap, no wobble.
+struct Duo{
+    S body,other;bool haveOther=false;
+    bool on()const{return body.on||(haveOther&&other.on);}
+    void begin(float bodyYaw,float primaryWorld,bool haveOtherGimbal,float otherWorld){
+        ho::begin(body,bodyYaw,primaryWorld);haveOther=haveOtherGimbal;if(haveOther)ho::begin(other,otherWorld,bodyYaw);}
+    void cancel(){ho::cancel(body);ho::cancel(other);}
+    // One frame: the body yaw, the primary gimbal's pan and the other one's pan (both relative to the body). The other gimbal holds ITS world direction while
+    // the body turns (usually it looks at the same rider as the primary one: then both arrive at pan 0 together); only if it is still off the body then, it turns to it.
+    void step(float dt,float& b,float& panPrimary,float& panOther){
+        const bool turning=body.on;
+        b=ho::step(body,dt);panPrimary=rig::wrap(body.view-b);
+        if(!haveOther){panOther=0;return;}
+        if(turning){panOther=rig::wrap(other.body-b);return;}   // (held: its world yaw does not move)
+        other.view=b;const float w=ho::step(other,dt);panOther=rig::wrap(w-b);
+    }
+};
 }
