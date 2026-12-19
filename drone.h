@@ -1,4 +1,5 @@
 #pragma once
+#include "qmenu.h"
 #include "input.h"
 #include "spatial.h"
 #include "ground.h"
@@ -56,7 +57,7 @@ static Read readPad;
 static int pad=-1;
 static bool down(int key){return (GetAsyncKeyState(key)&0x8000)!=0;}
 static float axis(SHORT value){return input::axis(value);}   // (the curve lives in the input layer)
-static float trigger(BYTE value){return input::trigger(value);}
+static float trigger(BYTE value){return input::triggerC(value,input::g_cal.safe().dzT);}   // (alpha.5f: the trigger dead zone of the settings; default = 1.3.2)
 static state::State st;   // separate state axes (state.h), derived every frame from the variables below; informational in alpha.2
 static input::Layer inp;   // the input layer (input_core.h): bindings + detectors; everything below reads its Frame
 // Replays / spectating: the game's replay overlay is hidden with Space; do that
@@ -71,8 +72,16 @@ static void sendSpace(bool up){
 static void tapSpace(){sendSpace(false);spaceUp=GetTickCount64()+100;}
 static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true);spaceUp=0;}}
 static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
+// alpha.6: Quick Menu state (the menu itself is below, before controls())
+static qm::Menu menu;static std::vector<qm::Page> menuView;   // menuView: the pages as of the last menu frame (what osd.h draws)
+static bool menuHold,menuByPad;                      // menuHold: Acro manual - Emergency Hover is held while the menu is open and until the throttle is back to neutral
+static std::string menuMsg;static float menuMsgT;    // a short message at the foot of the menu (a handoff that did not happen, ...)
+static int menuPick=-1,menuHand;static float menuHandT;   // a rider chosen in the menu; a pending MXB-UI hand-off (1 asked, 2 ok)
+static struct{int buttons=0,delay=0;bool target=false;}menuBtn;   // chase buttons to issue (bit0 lock = Follow / release, bit1 follow = Watch / switch), after the settings took effect
+static bool mShot,mVp,mRecenter,mZero,mLine;          // one-frame requests of menu items (Reset Shot, next viewpoint, recenter camera, reset follow offset, centerline)
 static void toggle(bool on){
-    tune::set("pan",0.f,false);resetCams(body.yaw);inp.resetToggles();   // (a toggled Boost does not survive a switch off / on)
+    tune::set("pan",0.f,false);resetCams(body.yaw);inp.resetToggles();
+    menu.closeMenu();menuHold=false;menuBtn=decltype(menuBtn){};menuPick=-1;menuHand=0;   // (a toggled Boost does not survive a switch off / on)
     if(on&&tune::infoSeen<131)infoPending=true;   // shown (8 s) and marked as seen when the HUD really draws it
     // Replay / spectate overlay: the game toggles it with Space. Until the loader's
     // UI hiding catches the overlay, press Space for it (as before).
@@ -147,13 +156,111 @@ static float hzPct(){return tune::g(view==2?"hz_action":acro::active?"hz_acro":c
 static bool noTarget(){return enabled&&chase::mode==0&&!acro::active&&ccNow()==rig::CC::TargetLock&&!tlHave;}
 static int ccBeforeTL;   // the manual camera control before Target Lock was switched on (Modern B goes back to it)
 static bool panLimitOn;   // the picture shows PAN LIMIT (the rider needs more than the limit; the body turns in Follow / Watch)
+// ======================= alpha.6: Quick Menu ========================================================================================================
+// A feature of the drone: it works with MXB-UI absent, old or broken (the model is qmenu.h, the settings are tune.h, the drawing osd.h). MXB-UI, when it is
+// there and offers API 4, only adds the optional "Open the settings window" entry and tells the drone when it owns the keyboard / pad (tune::uiCapture).
+static std::string wide2utf8(const wchar_t* w){std::string o;for(;*w;w++)o+=*w<128?char(*w):'?';return o;}
+static std::string riderText(int id,int pos){
+    char n[128]{};std::string t;if(pos>0)t="P"+std::to_string(pos)+"  ";t+="#"+std::to_string(id);
+    if(H&&H->riderName&&H->riderName(id,n,sizeof n)&&n[0]){t+=" ";t+=n;}return t;}
+static bool riderOk(int id){if(id<0)return false;for(int i=0;i<chase::frame.count;i++)if(chase::frame.riders[i].id==id&&chase::valid(chase::frame.riders[i]))return true;return false;}
+static int nearestRider(){float best=1e30f;int id=-1;for(int i=0;i<chase::frame.count;i++){auto& r=chase::frame.riders[i];if(!chase::valid(r))continue;auto q=chase::point(r);float dx=q.x-eye[0],dy=q.y-eye[1],dz=q.z-eye[2],d=dx*dx+dy*dy+dz*dz;if(d<best){best=d;id=r.id;}}return id;}
+static qm::Env menuEnv(){
+    qm::Env e;
+    for(auto& p:tune::ps){e.v[p.id]=p.v;if(p.mx>p.mn&&strcmp(p.page,"hidden")){qm::Meta m;m.label=p.label;m.fmt=p.fmt;m.mn=p.mn;m.mx=p.mx;m.st=p.st;e.meta[p.id]=m;}}
+    {qm::Meta m;m.label="Volume";m.fmt="%.0f %%";m.mn=0;m.mx=100;m.st=5;e.meta["sound_vol"]=m;}
+    e.v["osd"]=tune::osdOn;e.v["sound_on"]=tune::soundOn;e.v["sound_vol"]=std::round(tune::soundVol*100);e.v["fmode"]=float(tune::fmode);e.v["layout"]=float(tune::layout);e.v["thr_in"]=float(tune::thrIn);
+    e.v["inv_pitch"]=tune::invPitch;e.v["air_mode"]=tune::airMode;e.v["alt_hold"]=tune::altHold;e.v["turtle"]=tune::turtle;e.v["hud_visible"]=!hideHud;
+    {static const int vk[]={0,0x2D,0x2E,0x09,0x79,0x7A,0x7B};int k=int(tune::g("key_menu")+.5f),ix=0;for(int i=0;i<7;i++)if(vk[i]==k)ix=i;e.v["menu_key"]=float(ix);}
+    e.chase=chase::mode;e.acro=acro::active;e.haveCustom=tune::haveCustom;e.customOn=tune::customOn;
+    e.modern=inp.scheme==input::Scheme::Modern||input::g_cal.single;
+    e.viewName=wide2utf8(viewName(view));
+    e.uiHandoff=tune::uiCanOpen();e.uiKey=tune::uiSettingsKey();
+    e.rider=chase::mode?chase::id:chase::preferId;
+    if(menu.pageId()=="riders"){
+        std::vector<int> order;for(int i=0;i<chase::frame.count;i++)if(chase::valid(chase::frame.riders[i]))order.push_back(i);
+        std::sort(order.begin(),order.end(),[](int a,int b){return chase::raceDist(chase::frame.riders[a])>chase::raceDist(chase::frame.riders[b]);});
+        int pos=0;for(int i:order){pos++;qm::RiderE r;r.id=chase::frame.riders[i].id;r.label=riderText(r.id,pos);e.riders.push_back(r);}}
+    else if(e.rider>=0){qm::RiderE r;r.id=e.rider;r.label=riderText(e.rider,0);e.riders.push_back(r);}
+    if(menu.pageId()=="controls")e.controls=qm::controlsLines(e.modern,input::g_cal.single,acro::active&&chase::mode==0,chase::mode,true,true);
+    return e;
+}
+static void menuOpen(bool byPad){
+    if(!enabled||!init||menu.open)return;
+    menu.openMenu();menuByPad=byPad;menuMsg.clear();menuHold=acro::active&&chase::mode==0;inp.cancel(true,true);fx::note("quick menu opened\n");
+}
+static void menuClose(){
+    if(!menu.open)return;menu.closeMenu();menuView.clear();inp.cancel(true,true);fx::note("quick menu closed\n");   // whatever is held must be let go before it counts again
+}
+static void menuModePlan(qm::Op want){
+    const qm::Plan pl=qm::plan(want,chase::mode);if(!pl.ok)return;
+    if(pl.custom){if(!tune::menuCustom())menuMsg="No custom set-up saved yet";}
+    else{
+        if(pl.fmode>=0)tune::menuMode(pl.fmode);
+        if(pl.ccManual>=0)tune::menuSet("cc_manual",float(pl.ccManual));
+        if(pl.shot>=0)tune::menuSet("shot_preset",float(pl.shot));
+    }
+    menuBtn.buttons=pl.buttons;menuBtn.delay=2;menuBtn.target=pl.needTarget;
+    if(pl.needTarget&&chase::mode==0&&!riderOk(chase::preferId)){const int n=nearestRider();if(n>=0)menuPick=n;else{menuMsg="No rider to follow yet";menuBtn.buttons=0;}}
+}
+static void menuExec(const std::vector<qm::Cmd>& cmds){
+    for(auto& c:cmds){
+        if(c.t==qm::Cmd::CLOSE){menuClose();return;}
+        if(c.t==qm::Cmd::OPEN_UI){
+            if(tune::uiOpen()){menuHand=1;menuHandT=0;}else{menuMsg="MXB-UI cannot open its window now: use these pages";}
+            continue;}
+        if(c.t==qm::Cmd::SET){
+            if(c.id=="hud_visible"){hideHud=!(c.v>.5f);continue;}
+            if(c.id=="fmode"){const int v=int(c.v+.5f);if(v>0&&chase::mode!=0)menuModePlan(v==1?qm::OP_ACRO:v==2?qm::OP_ANGLE:v==3?qm::OP_HORIZON:qm::OP_TRAINER);else tune::menuMode(v);continue;}
+            if(!tune::menuSet(c.id.c_str(),c.v))fx::note("quick menu: unknown setting %s\n",c.id.c_str());
+            continue;}
+        const std::string& id=c.id;
+        if(id.rfind("op:",0)==0){menuModePlan(qm::Op(atoi(id.c_str()+3)));}
+        else if(id.rfind("pick:",0)==0){menuPick=atoi(id.c_str()+5);}
+        else if(id=="reset_shot")mShot=true;
+        else if(id=="vp_next")mVp=true;
+        else if(id=="view")nextView();
+        else if(id=="recenter")mRecenter=true;
+        else if(id=="reset_zoom"){fovView[view]=1.f;zoomEase=true;}
+        else if(id=="reset_follow")mZero=true;
+        else if(id=="line")mLine=true;
+        else if(id=="land"){menuClose();landHere();return;}
+    }
+}
+// One frame of the menu: its own input (the layer is not read meanwhile), the MXB-UI hand-off, the emergency hover handover.
+static void menuFrame(const input::Raw& raw,float dt,const input::Layer::Global& gl){
+    if(menuMsgT>0&&(menuMsgT-=dt)<=0)menuMsg.clear();
+    if(menuHand==1){   // verify a hand-off: the host's window must really be open on the drone's page, else the drone's pages stay and say so
+        menuHandT+=dt;bool mine=false;
+        if(tune::uiWindow(&mine)&&mine){menuHand=2;menuClose();}
+        else if(menuHandT>1.5f){menuHand=0;menuMsg="MXB-UI did not open its window: use these pages";}}
+    if(menuHand==2){bool mine=false;if(!tune::uiWindow(&mine)||!mine)menuHand=0;}   // the host's window closed again: back to normal
+    if(!menu.open)return;
+    if(!raw.focused||(menuByPad&&!raw.padOk)){menuClose();return;}   // focus loss / controller gone: the menu closes, flight is the player's again (held buttons must be let go)
+    if(gl.toggle||gl.f6Hold){menuClose();return;}                  // F6 (tap or hold) closes it
+    input::Raw r=raw;
+    qm::Held h;
+    h.up=(r.buttons&input::P_UP)||r.key[input::K_UP];h.down=(r.buttons&input::P_DOWN)||r.key[input::K_DOWN];
+    h.left=(r.buttons&input::P_LEFT)||r.key[input::K_LEFT];h.right=(r.buttons&input::P_RIGHT)||r.key[input::K_RIGHT];
+    h.confirm=(r.buttons&input::P_A)||r.key[input::K_ENTER];h.back=(r.buttons&input::P_B)||r.key[input::K_ESC];
+    h.close=(r.buttons&(input::P_BACK|input::P_START))||r.keyMenu;
+    const qm::Env e=menuEnv();
+    menuView=qm::pages(e);
+    menuExec(menu.update(h,dt,e));
+}
 static void controls(HDC dc,bool track){
     static ULONGLONG scan;
     const float dt=input::tick();   // QPC frame time (input.h), clamped like 1.3.2
     input::Raw raw;raw.focused=GetForegroundWindow()==WindowFromDC(dc);
     input::sampleKeys(raw,false);   // F6 and Esc only until the drone flies
-    const auto gl=inp.global(raw,dt);
-    if(gl.toggle&&track)toggle(!enabled);
+    // alpha.6: MXB-UI (API 4) says when it has the keyboard / pad (its window, the chat): the drone's own input - also F6 and Esc - waits meanwhile. Without a host: 0.
+    const int cap=tune::uiCapture();
+    if(cap&MXBUI_CAPTURE_KEYS){raw.key[input::K_F6]=raw.key[input::K_ESC]=false;}
+    // F6: inactive = on at the press; active = a tap switches off on release, a hold (0.5 s) opens the Quick Menu once (and never toggles on release)
+    const auto gl0=inp.globalActive(raw,dt,enabled&&init&&!menu.open);
+    static bool escBlock;if(menu.open&&gl0.esc)escBlock=true;else if(!gl0.esc)escBlock=false;   // Esc that closed the menu must not also switch the drone off
+    input::Layer::Global gl=gl0;gl.esc=gl0.esc&&!escBlock&&!menu.open;
+    if(gl.toggle&&track&&!menu.open)toggle(!enabled);
     if(!enabled)return;
     if(!track||gl.esc){toggle(false);return;}
     if(!input){
@@ -169,13 +276,17 @@ static void controls(HDC dc,bool track){
     }
     if(!init)return;
     // Without focus keep flying (follower keeps tracking), but ignore pad and keyboard (the layer zeroes both).
-    input::sampleKeys(raw,true);input::samplePad(raw,state.Gamepad);raw.padOk=pad>=0;
+    input::sampleKeys(raw,true,int(tune::g("key_menu")+.5f));input::samplePad(raw,state.Gamepad);raw.padOk=pad>=0;
+    {static int capWas;if(cap!=capWas){inp.cancel(true,true);capWas=cap;}   // MXB-UI took or gave back the input: nothing held counts until it is let go
+     if(cap&MXBUI_CAPTURE_PAD)raw.padOk=false;
+     if(cap&MXBUI_CAPTURE_KEYS){for(auto& k:raw.key)k=false;raw.keyMenu=false;}
+     if(menu.open&&cap)menuClose();}
     // Control scheme (alpha.5a): Modern (default) or Classic (the 1.3.2 / alpha.4 controls). A change cancels the detectors (setScheme).
     inp.setScheme(tune::g("ctrl_scheme")>.5f?input::Scheme::Classic:input::Scheme::Modern);
     // alpha.5f: calibration and accessibility (F8 Controller, Quick Menu): one struct for the layer, the sticks of Acro and the zoom / hold behaviour
     {input::Cal c;c.dzL=tune::g("dz_l")/100.f;c.dzR=tune::g("dz_r")/100.f;c.dzT=int(tune::g("dz_t")+.5f);c.sens=tune::g("in_sens")/100.f;c.quad=tune::g("in_curve")/100.f;
      c.acDz=tune::g("ac_dz")/100.f;c.holdK=tune::g("hold_k")/100.f;c.toggleBoost=tune::g("man_toggle")>.5f;c.stepZoom=tune::g("step_zoom")>.5f;
-     c.swapSticks=tune::g("swap_sticks")>.5f;c.single=tune::g("ctrl_profile")>.5f;c.menuTap=tune::g("menu_tap")>.5f;input::g_cal=c;
+     c.swapSticks=tune::g("swap_sticks")>.5f;c.single=tune::g("ctrl_profile")>.5f;c.menuTap=tune::g("menu_tap")>.5f;c.classicChord=true;input::g_cal=c;
      acro::dead=input::g_cal.safe().acDz;acro::yawSens=std::clamp(tune::g("yaw_sens")/100.f,.2f,2.5f);}
     const bool modern=inp.scheme==input::Scheme::Modern||input::g_cal.single;   // (Single Stick runs on the Modern layer, the stored scheme stays)
     // The flight state or the camera control changed owner: what is held must be let go before it counts again (no accidental press carries over)
@@ -183,7 +294,23 @@ static void controls(HDC dc,bool track){
      if(modern&&lastCc>=0&&(!(now==last)||ccK!=lastCc))inp.contextChanged(true);   // (Classic keeps the alpha.4 behaviour: nothing is cancelled here)
      last=now;lastCc=ccK;}
     input::Ctx ictx{chase::mode,acro::active};ictx.align=alignAble;   // alignAble: from the previous frame (the tracker state of this frame is not known yet)
-    const input::Frame f=inp.frame(raw,dt,ictx);
+    const bool menuWas=menu.open;
+    if(menuWas)menuFrame(raw,dt,gl);
+    else if(gl.f6Hold)menuOpen(false);
+    input::Frame fr;fr.dt=dt;fr.kb=raw.focused;   // (an empty frame while the menu owns the input: the flight sees no stick, no button)
+    if(!menu.open)fr=inp.frame(raw,dt,ictx);
+    if(!menu.open&&!menuWas&&fr.quick){menuOpen(true);if(menu.open){fr=input::Frame{};fr.dt=dt;fr.kb=raw.focused;}}   // Select hold / tap, R3 + Select (Classic), the player's own key
+    // chase buttons and one-frame requests of the menu (after the settings took effect a frame or two earlier)
+    if(menuBtn.buttons){if(menuBtn.delay>0)menuBtn.delay--;else{if(menuBtn.buttons&1)fr.lock=true;if(menuBtn.buttons&2)fr.follow=true;menuBtn.buttons=0;}}
+    if(mShot){fr.resetShot=true;mShot=false;}if(mVp){fr.vpNext=true;mVp=false;}if(mRecenter){fr.recenter=true;mRecenter=false;}if(mZero){fr.zero=true;mZero=false;}if(mLine){fr.line=true;mLine=false;}
+    // Acro manual: Emergency Hover while the menu is open, and after it closes until the throttle is back to neutral (no throttle spike, no flight mode change)
+    if(menuHold&&!menu.open){
+        const bool sticks=std::abs(int(raw.lx))<7000&&std::abs(int(raw.ly))<7000&&std::abs(int(raw.rx))<7000&&std::abs(int(raw.ry))<7000;
+        const bool thr=tune::layout==1&&tune::thrIn==0?std::fabs(input::triggerC(raw.rt,input::g_cal.safe().dzT)-acro::hoverThr())<.12f:(raw.lt<25&&raw.rt<25);
+        if(!raw.padOk||(sticks&&thr))menuHold=false;}
+    if(menuHold||(menu.open&&acro::active&&chase::mode==0)){fr.hovL=fr.hovR=true;}
+    if(chase::mode&&menuPick>=0){chase::pickId=menuPick;menuPick=-1;}
+    const input::Frame f=fr;
     input::g_diag=inp.diag;   // (the controller preview on the OSD, osd.h)
     const bool r3Held=f.r3;   // Classic: R3 + RB / LB = zoom in / out
     if(f.hideHud&&view!=2)hideHud=!hideHud;
@@ -306,6 +433,8 @@ static void controls(HDC dc,bool track){
     auto manualTarget=[&]{
         auto find=[&](int id)->const race::Rider*{for(int i=0;i<chase::frame.count;i++){auto& r=chase::frame.riders[i];if(r.id==id&&chase::valid(r))return &r;}return nullptr;};
         auto reset=[&]{tlId=-1;tlHave=false;tlLost=0;rig::resetTracker(trk);rig::resetSubj(subj);tlPOk=false;tlSpeed=0;};
+        if(menuPick>=0&&chase::mode==0){   // a rider picked in the Quick Menu (no MRP3 needed): he is the selected / tracked one
+            if(find(menuPick)){tlId=menuPick;tlLost=0;tlPOk=false;cam.fx=cam.fy=act.fx=act.fy=0;fx::note("rider selected %d (menu)\n",tlId);}menuPick=-1;}
         auto rel=[&](auto q){tlDx=q.x-eye[0];tlDz=q.z-eye[2];   // (the rider's own speed from his position: for the distance hold of a standing rider only)
             if(tlPOk&&dt>1e-4f){float sp=hypotf(q.x-tlPx,q.z-tlPz)/dt;if(sp>150.f)sp=0;tlSpeed+=(sp-tlSpeed)*(1-expf(-dt*4.f));}else tlSpeed=0;
             tlPx=q.x;tlPz=q.z;tlPOk=true;};
@@ -362,7 +491,7 @@ static void controls(HDC dc,bool track){
         else{if(!saved[i].set)return;memcpy(wpPos,saved[i].p,12);wpHead=saved[i].h;wpPitch=saved[i].pt;}
         wpOn=true;wpAt=i;if(chase::mode==2)chase::mode=1;   // keep watching the rider from there
         fx::note("viewpoint %d: fly to %.0f %.0f %.0f\n",i,wpPos[0],wpPos[1],wpPos[2]);};
-     if((modern?f.vpNext:inp.r3Tap(panUsed))&&!acro::active){int n=wpOn?wpAt:-1;for(int k=0;k<5;k++){n=(n+1)%5;if(n==0||saved[n].set)break;}go(n);}   // R3 tap (on release) = next viewpoint
+     if((modern?f.vpNext:(inp.r3Tap(panUsed)||f.vpNext))&&!acro::active){int n=wpOn?wpAt:-1;for(int k=0;k<5;k++){n=(n+1)%5;if(n==0||saved[n].set)break;}go(n);}   // R3 tap (on release) = next viewpoint
      for(int i=0;i<5;i++){
         if(f.vp[i]){if(i>0&&f.ctrl){saved[i].set=true;memcpy(saved[i].p,eye,12);saved[i].h=camYaw();saved[i].pt=pitch;fx::note("viewpoint %d saved\n",i);}
                       else go(i);}}

@@ -101,6 +101,7 @@ static void overlay(HDC dc){
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
     try{osd::designPreview(vp);}catch(...){}
     try{osd::controllerPreview(vp);}catch(...){}
+    try{osd::quickMenuDraw(vp);}catch(...){}   // (alpha.6: also with the OSD hidden or the Action view clean; never touches the OSD setting)
     if(!drone::hideHud&&drone::view!=2&&drone::enabled)try{hud::draw(vp);}catch(...){}
     activeTex(0x84C0);glMatrixMode(GL_TEXTURE);glPopMatrix();
     glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();

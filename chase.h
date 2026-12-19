@@ -186,6 +186,7 @@ static std::unordered_map<int,Laps> laps;
 static float raceDist(const race::Rider& r){auto it=laps.find(r.id);return (it==laps.end()?0:it->second.n)+r.progress;}
 static bool resetForm;   // Reset Shot / Reset Follow Position: back to the configured formation (drone.h)
 static bool autoStart;static float autoWait;static long seenSpec;   // autoStart: F6 starts in follow
+static int pickId=-1;   // alpha.6: a rider picked in the Quick Menu: switches the followed rider (like a click in the game's list) or becomes the one A / Y take
 static int aimId=-1,cycle,preferId=-1;   // preferId (alpha.5, Modern): the rider the pilot selected with the d-pad; A / Y take him instead of the one under the crosshair
 static float switchT,dbgAir;static int dbgOk;static bool blocked,dbgCrash,dbgBrake,debug;static float orbitRate,dbgWant,dbgDist;   // rider under the crosshair; d-pad request (-1/+1)
 static float idleT,orbitAng,idleSide,manualT,idleUp;
@@ -276,6 +277,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
         const bool spec=H->abi>=6&&H->spectate;
         long sp=spec?H->spectate->stamp:0;bool clicked=spec&&sp!=seenSpec;seenSpec=sp;
         int want=-1;
+        if(pickId>=0){if(mode)want=pickId;else preferId=pickId;pickId=-1;}
         if(clicked&&mode&&H->spectate->num>=0)want=H->spectate->num;
         if(!mode&&autoStart){
             autoWait+=dt;
