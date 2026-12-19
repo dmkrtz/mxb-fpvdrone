@@ -255,8 +255,9 @@ API void Shutdown(){
     netwatch::stop();
     for(auto& i:imports)if(i.slot)replace(i.slot,i.hook,*i.original);
 }
-API void EventInit(void* p,int size){netwatch::reset();eventInit(p,size);stage=1;}
-API void EventDeinit(){race::reset(true);eventDeinit();stage=0;}
+API void EventInit(void* p,int size){netwatch::reset();eventInit(p,size);stage=1;
+    {auto& e=race::event;fx::note("EventInit: size=%d rider='%s' trackId='%s' track='%s' server='%s' guid=%s%s\n",size,e.rider,e.trackId,e.track,e.server,e.guid[0]?"ok":"none",size>=720+19?"":" (struct short)");}}
+API void EventDeinit(){fx::note("EventDeinit\n");race::reset(true);eventDeinit();stage=0;}
 API void RunInit(void*,int){}
 API void RunDeinit(){stage=1;}
 API void RunStart(){stage=2;}
