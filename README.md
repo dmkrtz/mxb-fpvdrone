@@ -7,10 +7,16 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 ## Install
 
 1. Download `mxb_fpvdrone-<version>.zip` from the [latest release](https://github.com/dmkrtz/mxb-fpvdrone/releases/latest).
-2. Unpack it into `MX Bikes\plugins` (with the game closed). You get `plugins\mxb_fpvdrone.dlo` and the folder `plugins\mxb_fpvdrone` (core, controller icons).
+2. Unpack it into `MX Bikes\plugins` (with the game closed). You get `plugins\mxb_fpvdrone.dlo` and the folder `plugins\mxb_fpvdrone` (core, controller icons, lang folder).
 3. Start the game, get on the track and press **F6** (or Options on the pad).
 
-Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin has its own **Quick Menu** (hold **F6** for 0.5 s while the drone flies, hold **Select** on the pad in Modern, **R3 + Select** in Classic): operating modes (Watch, Follow, Broadcast, Free Flight, Target Lock, Acro, Angle, Horizon), rider selection, camera, OSD and every setting. MXB-UI is never required for it (details in `docs/INPUT.md`, "Alpha 6"). Updates arrive through MXB-UI's plugin updater. The drone only changes your own camera: it works in single player and online, but other riders do not see your drone (yet; see [docs/ROADMAP.md](docs/ROADMAP.md)). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
+Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin has its own **Quick Menu** (hold **F6** for 0.5 s while the drone flies, hold **Select** on the pad in Modern, **R3 + Select** in Classic): operating modes (Watch, Follow, Broadcast, Free Flight, Target Lock, Acro, Angle, Horizon), rider selection, camera, OSD and every setting. MXB-UI is never required for it (details in `docs/INPUT.md`, "Alpha 6"). Updates arrive through MXB-UI's plugin updater. Online visibility is optional via the [relay](relay/PROTOCOL.md). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
+
+## Alpha 7 test build
+
+Keep the entire lang folder alongside the core. MXB-UI selects the language. The drone remembers it across launches. Untranslated text stays in English. See [language support](docs/I18N.md).
+
+The flight hints switch on keyboard presses, mouse clicks, controller buttons or stick/trigger deflection above 30%. F8 starts with Follower, Camera control and Controller. The flight tuning and default dead zones match 6.1e.
 
 ## Controls
 
@@ -40,10 +46,10 @@ Two control schemes (F8 > Free flight > Control scheme; independent of the Game 
 | Select + ← → | Z / X | Flight mode - / + |
 | Select + ↑ / ↓ | H / M | OSD / sound |
 | Select + RB | N | Action camera gimbal on / off |
-| Select hold (0.6 s) | | reserved for the Quick Menu (alpha.6, does nothing yet) |
+| Select hold (0.6 s) | | Open Quick Menu |
 | | Ctrl+D | Debug line in the HUD and `flw` lines in the log |
 
-The Select combinations are the accessible alternatives until the Quick Menu of alpha.6.
+The Quick Menu provides alternatives to the Select combinations.
 
 ### Classic
 
@@ -93,6 +99,7 @@ The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thr
 - [docs/FOLLOWER.md](docs/FOLLOWER.md) - how the follower camera works, all current values
 - [docs/ACRO.md](docs/ACRO.md) - Acro / Angle flight: controls, physics, settings
 - [docs/SOUND.md](docs/SOUND.md) - drone sound: synthesis, thrust model, fades, settings
+- [docs/I18N.md](docs/I18N.md) - languages: de, es, fi, fr, it, pt, ru; how texts and `lang/*.json` work, the check tool, adding a language
 - [docs/FINDINGS.md](docs/FINDINGS.md) - what we learned about the game (addresses, render order, audio, pitfalls)
 - [docs/ROADMAP.md](docs/ROADMAP.md) - open work, known weaknesses, design for drones visible to other players (relay)
 - [MXBUI-UPDATES.md](MXBUI-UPDATES.md) - releasing through MXB-UI's updater

@@ -33,6 +33,24 @@ struct Raw{
     bool keyMenu=false;             // alpha.6: the player's own Quick Menu key (a Windows key code in the settings, sampled by input.h); false = none
 };
 
+// Presentation only. Edges switch hints, a held stick or trigger cannot steal them back.
+struct HintDevice {
+    bool pad=false,analog=false,mouse=false;
+    Raw prev{};
+    void sample(const Raw& r,bool clicked=false){
+        if(!r.focused){prev=r;mouse=clicked;return;}
+        bool keys=(clicked&&!mouse)||(r.keyMenu&&!prev.keyMenu);
+        for(int i=0;i<K_COUNT;++i)keys|=r.key[i]&&!prev.key[i];
+        const int peak=std::max({std::abs(int(r.lx)),std::abs(int(r.ly)),std::abs(int(r.rx)),std::abs(int(r.ry)),
+                                 int(r.lt)*128,int(r.rt)*128});
+        const bool strong=r.padOk&&peak>9830;
+        if(!r.padOk||keys)pad=false;
+        else if((r.buttons&~prev.buttons)||(strong&&!analog))pad=true;
+        analog=strong||(r.padOk&&analog&&peak>6553);
+        prev=r;mouse=clicked;
+    }
+};
+
 // Logical actions that have a binding. Axes (sticks, direction keys) are not actions: they are combined in Frame.
 enum Act : uint8_t {A_TOGGLE,A_EXIT_KEY,A_EXIT_PAD,A_SELECT,A_HIDE_HUD,A_VIEW_KEY,A_LAND_KEY,A_SHOULDER_L,A_SHOULDER_R,A_SOUND,A_DEBUG,
                     A_CINEMA_KEY,A_CINEMA_PAD,A_RIDER_PREV,A_RIDER_NEXT,A_LOCK,A_FOLLOW,A_LINE,A_ZERO,A_BOOST,

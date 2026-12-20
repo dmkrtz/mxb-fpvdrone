@@ -209,7 +209,7 @@ static Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
     if(!host||(host->abi!=CORE_ABI&&host->abi!=7&&host->abi!=6&&host->abi!=5&&host->abi!=4&&host->abi!=3))return nullptr;
     core.abi=host->abi;   // an older loader keeps working: 7 online without the server address (room by name), 6 without online (no event data), 5 without the spectate selection, 4 without the game FOV (frustum scaling), 3 without FOV control
-    H=host;root=host->root;tune::load(root);tune::loadModelFile();restorePending=true;ground::lineHeight=chase::lineHeight;
+    H=host;root=host->root;tune::load(root);tune::loadModelFile();tune::loadLanguage();restorePending=true;ground::lineHeight=chase::lineHeight;
     fx::note("core %s (%s) build %s %s\n",FPV_VERSION,FPV_BUILD_LABEL,__DATE__,__TIME__);
     return &core;
 }

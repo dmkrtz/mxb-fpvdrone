@@ -98,7 +98,7 @@ static std::vector<Hint> hintsModern(){
     else v.push_back({L"A / Y",L"Follow / Release"});
     v.push_back({L"B",man?L"Release target":L"Release"});
     v.push_back(cinemaHintModern());v.push_back({L"R3",L"Recenter camera"});
-    v.push_back({L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))});
+    if(!input::g_cal.menuTap)v.push_back({L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))});
     // alpha.6.1: the four things a new pilot needs, from the real bindings: View, Quick Menu, Reset Shot, Exit
     {const bool one=tune::g("menu_tap")>.5f||tune::g("ctrl_profile")>.5f;
      v.push_back({one?L"SEL":L"SEL hold",L"Quick Menu"});v.push_back({L"SEL+R3",L"Reset shot"});}
@@ -120,7 +120,52 @@ static void riderInfo(){
     whoText=who;
     if(chase::mode==2&&chase::debug){wchar_t b[128];swprintf(b,128,L"Curv %+.0f\u00b0 | Orbit %+.0f/%+.0f\u00b0 | %.1f m | Air %d%s%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgWant*57.3f,chase::dbgDist,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE",chase::blocked?L" | WALL":L"");dbgText=b;}
 }
-static std::vector<Hint> hints(){auto v=tune::g("ctrl_scheme")>.5f?hintsClassic():hintsModern();if(tune::osdOn)riderInfo();return v;}
+static std::vector<Hint> keyboardHints(bool modern){
+    using namespace input;
+    static const Bindings classic=Bindings::defaults(),current=Bindings::modern();
+    const auto& bindings=modern?current:classic;
+    // Storage for the key strings must outlive the returned Hint list.
+    static const auto names=[]{
+        std::vector<std::wstring> v;
+        for(int k=0;k<K_COUNT;k++)v.push_back(i18n::widen(qm::keyName(k)));
+        return v;
+    }();
+    auto key=[&](Act a){for(auto& b:bindings.b[a])if(b.dev==D_KEY)return names[b.code].c_str();return L"";};
+    const bool ac=acro::active&&!chase::mode;
+    std::vector<Hint> v={{L"WASD",chase::mode==2?L"Side/Dist":ac?L"Pitch / Roll":L"Move"}};
+    const wchar_t* a=key(A_LOCK),*b=key(A_FOLLOW);
+    v.push_back({a,chase::mode==2||(!modern&&chase::mode==1)?L"Release":L"Follow"});
+    v.push_back({b,chase::mode==1?(modern?L"Release":L"Follow"):L"Watch"});
+    v.push_back({L"F6 hold",L"Quick Menu"});
+    v.push_back({key(A_EXIT_KEY),L"Exit"});
+    if(!ac||modern)v.push_back({L", / .",L"Pick rider"});
+    v.push_back({L"Q / E",L"Down / Up"});
+    v.push_back({L"Arrows",ac?L"Yaw":L"Look"});
+    if(!ac)v.push_back({key(A_CINEMA_KEY),L"Camera control"});
+    if(chase::mode==2)v.push_back({key(A_LINE),chase::useLine?L"Centerline ON":L"Centerline OFF"});
+    v.push_back({L"Y",L"Reset shot"});
+    v.push_back({key(A_VIEW_KEY),L"View"});
+    v.push_back({L"PgDn / PgUp",L"Zoom out / in"});
+    if(!chase::mode)v.push_back({L"Z / X",L"Flight mode -/+"});
+    if(ac)v.push_back({L"Z+X",L"Emergency hover"});
+    v.push_back({key(A_BOOST),L"Boost"});
+    v.push_back(soundHint());
+    return v;
+}
+static std::vector<Hint> hints(){
+    const bool single=input::g_cal.single,modern=single||tune::g("ctrl_scheme")<.5f;
+    std::vector<Hint> v;
+    if(!drone::hintDevice.pad)v=keyboardHints(modern);
+    else if(single&&(!acro::active||chase::mode)){
+        v={{L"LS",chase::mode==2?L"Side/Dist":L"Move"},{L"SEL",L"Quick Menu"},
+           {L"A / Y",!chase::mode?L"Follow / Watch":chase::mode==2?L"Release / Watch":L"Follow / Release"},
+           {L"X",L"Reset shot"},{L"D-PAD LR",L"Pick rider"},{L"LB/RB",L"Zoom out / in"},
+           {L"LT/RT",L"Down / Up"},{L"L3",L"Boost"},{L"B",L"Release"},{L"Start",L"Exit"}};
+    }else v=modern?hintsModern():hintsClassic();
+    if(drone::hintDevice.pad)for(auto& h:v)if(!wcscmp(h.key,L"F6"))h.key=L"Start";
+    for(auto& h:v)h.label=i18n::tw(h.label.c_str());
+    if(tune::osdOn)riderInfo();return v;
+}
 // Hint visibility (alpha.5d): Minimal 3 groups, Contextual 6 (default), Extended all, Off none - chosen by priority, kept in list order.
 static void filterByMode(std::vector<Hint>& l){
     const int hm=std::clamp(int(tune::g("hint_mode")+.5f),0,3);

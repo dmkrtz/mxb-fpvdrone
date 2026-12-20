@@ -329,7 +329,7 @@ inline std::vector<std::string> controlsLines(bool modern,bool single,bool acro,
             if(!acro){if(chase==0){L.push_back("A: Follow   Y: Watch   B: release target");}else if(chase==2){L.push_back("A / B: release   Y: Watch");}else{L.push_back("A: Follow   Y / B: release");}}
             L.push_back(single?"X: Reset Shot   LB / RB: zoom   LT / RT: height   L3: boost":"X: camera control   R3 tap: recenter   LB / RB: zoom   L3: boost");
             L.push_back("D-pad left / right: rider");if(!single)L.push_back("Select + R3: Reset Shot   Select + LB: align body");}
-        if(keys){L.push_back("Keys: F follow, L watch, Y reset shot, G camera control, N action gimbal");}
+        if(keys){L.push_back("Keys: L follow, F watch, Y reset shot, G camera control, N action gimbal");}
     }else{
         L.push_back("Classic controls (1.3.2)");
         line(A_LOCK,"Follow");line(A_FOLLOW,"Watch");line(A_LINE,"Centerline");line(A_ZERO,"Reset follow offset");line(A_BOOST,"Boost");line(A_RIDER_PREV,"Previous rider");line(A_RIDER_NEXT,"Next rider");

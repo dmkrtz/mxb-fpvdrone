@@ -135,3 +135,11 @@ Nicht getestet im Spiel (Stand dieser Zeile): alles, was MXB-UI und das echte Sp
 - `handover.h` (+ `tools/handover_test.sh`): leaving Watch / Follow (B or automatic) keeps the view direction exactly; the body turns to the view (max 150 deg/s, 720 deg/s2) and the gimbal pan shrinks by as much. Cancelled by a turn / pan / recentre input, Target Lock, acro, Movement Direction or a viewpoint flight. Before: the picture swung to the body at 420-470 deg/s.
   Alpha 6.1d: both gimbals (FPV camera and Action camera) are handled. The one you fly by (Action cam in the Action view, else the FPV cam) keeps its world direction; the other holds its world direction while the body turns and eases to the body afterwards with the same bounded rates. 6.1c used the camera control from BEFORE the release (stale Target Lock) and the Movement-Direction state of the release frame, so the hand-over never started in Follow + Third Person.
 - Ctrl+D log: `flwcsv` (see FOLLOWER.md).
+
+## Alpha 7 test checklist
+
+- F6 opens the drone. Switch between a keyboard key, a mouse click and a pad button. Deflect a stick or trigger past 30%, press a key while holding it, then release below 20% and deflect again. Hints should change once per action. Focus loss and MXB-UI capture should not change flight inputs.
+- Check Modern and Classic in Free, Follow and Watch. L corresponds to A and F to Y. Modern Watch uses L to follow and F to release. Classic Watch uses L to release and F to follow. Check Single Stick and Select tap separately.
+- F8 starts with Follower, Camera control and Controller. Check the original profile before adjusting dead zones. Flight defaults are 17% per stick and Acro defaults to 5%. The 3%, 5% and 7% Acro boundaries are covered offline.
+- Switch the MXB-UI language while the drone is active. Check F8, telemetry labels, hints, Quick Menu navigation and fallback to English. Verify the language after a restart. Some longer help text remains English.
+- Compare Classic Chase, Broadcast and Hybrid FPV with the same 6.1e profile. Test Watch to Free and Follow to Free with both gimbals. No change to flight parameters is intended.
