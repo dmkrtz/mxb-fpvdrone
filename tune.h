@@ -198,8 +198,21 @@ static void applyPilot(int k){
     setP("crate",L.crate);setP("rate",L.rate);setP("ycrate",L.ycrate);setP("yawrate",L.yrate);setP("expo",L.expo);
     setP("uptilt",L.uptilt);setP("maxtilt",L.maxtilt);setP("trainer",L.trainer);
 }
+// Both F8 and the drone menu use the same reset policy.
 static void applyShot(int k);
-static void apply(int k){preset=k;if(k<3)for(auto&p:ps)if(!p.keep)p.v=p.def[k];}
+static void apply(int k){preset=k;if(k<3){setP("shot_preset",0);for(auto&p:ps)if(!p.keep)p.v=p.def[k];}}
+static void resetPreset(){
+    const int shot=int(g("shot_preset")+.5f);
+    if(shot>0&&shot<shots::COUNT)applyShot(shot);
+    else apply(preset<3?preset:1);
+}
+static void resetAcroPage(){
+    for(auto& p:ps)if(!strcmp(p.page,"acro"))p.v=p.def[1];
+    pilot=5;
+    // Expo and tilt also belong to the controller profile. Keep its label if still accurate.
+    int n;const auto* t=ctlp::table(int(g("ctl_preset")),n);
+    if(t)for(int i=0;i<n;++i)if(g(t[i].key)!=t[i].v){setP("ctl_preset",ctlp::CUSTOM);break;}
+}
 static void applyShot(int k){   // alpha.5e: Broadcast / Hybrid FPV (shots.h); everything not listed stays as the pilot set it
     int n;const shots::KV* t=shots::table(k,n);if(!t)return;
     for(int i=0;i<n;i++)setP(t[i].key,t[i].v);
@@ -586,7 +599,7 @@ static void tick(){
             else if(!strcmp(id,"mdl_pick")){startPick(0,"");ui->Publish(handle,json().c_str());}
             else if(!strcmp(id,"mdl_open")){openModelFolder();ui->Publish(handle,json().c_str());}
             else if(!strcmp(id,"mdl_clear")){clearModel();ui->Publish(handle,json().c_str());}}
-        else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\"")){for(auto&p:ps)if(p.keep)p.v=p.def[1];}else apply(preset<3?preset:1);changed=true;}
+        else if(strstr(e,"\"type\":\"action\"")){if(strstr(e,"\"page\":\"acro\""))resetAcroPage();else resetPreset();changed=true;}
         else if(strstr(e,"\"type\":\"open\"")){ui->Publish(handle,json().c_str());}
         if(strstr(e,"\"type\":\"open\"")||strstr(e,"\"type\":\"page\"")||strstr(e,"\"type\":\"preview\""))
             {designPage=strstr(e,"\"page\":\"design\"")&&!strstr(e,"\"on\":false");ctlPage=strstr(e,"\"page\":\"ctl\"")&&!strstr(e,"\"on\":false");}
@@ -681,7 +694,7 @@ static bool menuPress(const char* id){
     else if(!strcmp(id,"mdl_imp"))importModel(false);
     else if(!strcmp(id,"mdl_open"))openModelFolder();
     else if(!strcmp(id,"mdl_clear"))clearModel();
-    else if(!strcmp(id,"reset_preset")){apply(preset<3?preset:1);ch=true;}
+    else if(!strcmp(id,"reset_preset")){resetPreset();ch=true;}
     else return false;
     if(ch){if(pilot==5&&fmode>0){snapCustom();customOn=true;}else if(pilot<5)customOn=false;}
     save();if(ui&&handle>0)ui->Publish(handle,json().c_str());return true;

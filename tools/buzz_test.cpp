@@ -7,6 +7,7 @@
 #include <cstring>
 namespace fx{static void note(const char*,...){}}
 namespace tune{static bool soundOn=true;static float soundVol=.5f;}
+namespace acro{static bool active=false,armed=true;static float thrustG=1.f;}
 namespace chase{inline float wrap(float a){return a;}}
 namespace drone{static bool enabled,init;static float eye[3],camEye[3],bank;struct Body{float yaw;};static Body body;}
 #include "../buzz.h"

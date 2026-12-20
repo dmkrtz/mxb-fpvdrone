@@ -40,7 +40,7 @@ static std::map<int,Peer> peers;        // network -> game thread
 static std::map<std::string,std::shared_ptr<rtmodel::Model>> models;   // id -> checked model (cache)
 static std::string status="Off.";       // network -> page
 static std::string iid;                 // install id (random, only for the API's rate limit)
-static HANDLE netThread=nullptr,sendThread=nullptr;
+static HANDLE netThread=nullptr;
 static volatile LONG quit=0,running=0,sendQuit=0;
 static HINTERNET wsSession=nullptr,ws=nullptr;   // the live socket (closed by stop() to end a waiting receive)
 static std::mutex sendMx;               // one send at a time on the socket
@@ -132,10 +132,14 @@ static HINTERNET wsOpen(){
     HINTERNET c=s?WinHttpConnect(s,RELAY_HOST,INTERNET_DEFAULT_HTTPS_PORT,0):nullptr;
     HINTERNET r=c?WinHttpOpenRequest(c,L"GET",L"/relay/ws",nullptr,WINHTTP_NO_REFERER,WINHTTP_DEFAULT_ACCEPT_TYPES,WINHTTP_FLAG_SECURE):nullptr;
     HINTERNET w=nullptr;
-    if(r){WinHttpSetTimeouts(r,3000,3000,4000,0);
+    if(r){WinHttpSetTimeouts(r,3000,3000,4000,4000); // bound the HTTP upgrade even if shutdown races it
         if(WinHttpSetOption(r,WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET,nullptr,0)&&WinHttpSendRequest(r,WINHTTP_NO_ADDITIONAL_HEADERS,0,nullptr,0,0,0)&&WinHttpReceiveResponse(r,nullptr)){
             DWORD code=0,sz=sizeof code;WinHttpQueryHeaders(r,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,WINHTTP_HEADER_NAME_BY_INDEX,&code,&sz,WINHTTP_NO_HEADER_INDEX);
-            if(code==101)w=WinHttpWebSocketCompleteUpgrade(r,0);}
+            if(code==101){
+                // Restore the original idle receive behaviour for the upgraded socket.
+                WinHttpSetTimeouts(r,3000,3000,4000,0);
+                w=WinHttpWebSocketCompleteUpgrade(r,0);
+            }}
         WinHttpCloseHandle(r);}
     if(c)WinHttpCloseHandle(c);
     if(!w){if(s)WinHttpCloseHandle(s);return nullptr;}
@@ -202,16 +206,20 @@ static DWORD WINAPI netLoop(LPVOID){
         if(!w.ready){setStatus("Finding the server's address...");Sleep(500);continue;}
         setStatus("Joining the room...");
         if(!join(w)){for(int i=0;i<200&&!quit;i++)Sleep(100);continue;}
+        if(quit)break;
         std::string tok;{std::lock_guard<std::mutex> g(mx);tok=token;}
         std::string mid=w.modelText.empty()?std::string():uploadModel(w.modelText,tok);
         ownModelVer=w.modelVer;ownModelId=mid;
         key=w.key();
         setStatus("Connecting to the relay...");
+        if(quit)break;
         if(!wsOpen()){setStatus("Could not reach the relay at fpv.mxb-mods.com (retrying).");for(int i=0;i<100&&!quit;i++)Sleep(100);continue;}
+        if(quit){wsClose();break;}
         if(!wsText("{\"t\":\"hello\",\"v\":1,\"token\":"+jesc(tok)+",\"name\":"+jesc(w.rider.substr(0,24))+",\"model\":"+jesc(mid)+"}")){wsClose();continue;}
         setStatus("Online.");
         InterlockedExchange(&sendQuit,0);
-        HANDLE snd=CreateThread(nullptr,0,sendLoop,nullptr,0,nullptr);sendThread=snd;
+        HANDLE snd=CreateThread(nullptr,0,sendLoop,nullptr,0,nullptr);
+        if(!snd){wsClose();Sleep(100);continue;}
         std::string msg;std::vector<unsigned char> buf(70000);
         while(!quit){
             HINTERNET h;{std::lock_guard<std::mutex> g(sendMx);h=ws;}if(!h)break;
@@ -227,7 +235,9 @@ static DWORD WINAPI netLoop(LPVOID){
         }
         // end of this connection: stop the sender, close, forget the room
         InterlockedExchange(&sendQuit,1);wsClose();
-        if(snd){WaitForSingleObject(snd,5000);CloseHandle(snd);}sendThread=nullptr;
+        // Only the worker waits here. Never reuse sender state until the old sender has exited.
+        while(WaitForSingleObject(snd,INFINITE)!=WAIT_OBJECT_0)Sleep(100);
+        CloseHandle(snd);
         {std::lock_guard<std::mutex> g(mx);peers.clear();token.clear();tokenExp=0;}
         leave();
         if(!quit){setStatus("Connection closed (reconnecting).");for(int i=0;i<50&&!quit;i++)Sleep(100);}
@@ -246,21 +256,42 @@ static std::string installId(const std::wstring& dir){
     if(auto h=_wfopen(f.c_str(),L"w")){fputs(o,h);fclose(h);}
     return o;
 }
+// Own one DLL reference for the entire network tree. A slow HTTP request may
+// outlive the loader's detach timeout. Release only after both threads have
+// finished using core code (including destruction of netLoop locals).
+static DWORD WINAPI runNetwork(LPVOID module){
+    DWORD result=netLoop(nullptr);
+    FreeLibraryAndExitThread(static_cast<HMODULE>(module),result);
+}
 static void start(){
     if(running)return;
     cacheDir=std::wstring(H->root)+L"\\cache";
     iid=installId(H->root);
     InterlockedExchange(&quit,0);
-    netThread=CreateThread(nullptr,0,netLoop,nullptr,0,nullptr);
+    HMODULE self=nullptr;
+    if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                           reinterpret_cast<LPCWSTR>(&runNetwork),&self))return;
+    netThread=CreateThread(nullptr,0,runNetwork,self,0,nullptr);
+    if(!netThread)FreeLibrary(self);
     if(netThread)InterlockedExchange(&running,1);
 }
-// Ends both threads (core reload, game exit, Online switched off). Waits at most ~4 s.
-static void stop(){
-    if(!running)return;
-    InterlockedExchange(&quit,1);wsClose();
-    if(netThread){WaitForSingleObject(netThread,4000);CloseHandle(netThread);netThread=nullptr;}
+// The game thread owns netThread. During a pending stop keep running set:
+// toggling Online back on must not restart over a still-active worker.
+static bool stop(DWORD wait=4000){
+    if(!running)return true;
+    if(!InterlockedExchange(&quit,1))wsClose();
+    if(!netThread)return false;
+    if(WaitForSingleObject(netThread,wait)!=WAIT_OBJECT_0){
+        if(wait){ // final detach/shutdown only: the worker owns its DLL reference
+            fx::note("online: deferred shutdown, worker keeps core loaded\n");
+            CloseHandle(netThread);netThread=nullptr;
+        }
+        return false;
+    }
+    CloseHandle(netThread);netThread=nullptr;
     InterlockedExchange(&running,0);
     std::lock_guard<std::mutex> g(mx);peers.clear();
+    return true;
 }
 // The game server's address (loader ABI 8, netwatch.h): every 5 s the public destination with the most packets
 // (at least 5 in 5 s), as in TrackTalk. A server in the own network: its port (the API completes the address).
@@ -332,7 +363,8 @@ static unsigned modelVer=1;static bool lastActive=false;static unsigned lastStam
 // Per frame: hand the room data and the own pose over, keep the threads running while Online is on.
 static void tick(){
     bool on=tune::onlineOn&&H->abi>=7&&H->event;
-    if(!on){if(running)stop();std::lock_guard<std::mutex> g(mx);want.on=false;status=H->abi>=7?"Off.":"Needs a game restart after the update (new loader).";srvAddr.clear();srvLan=0;}
+    if(running&&(!on||quit)&&!stop(0)){setStatus("Disconnecting...");return;}
+    if(!on){std::lock_guard<std::mutex> g(mx);want.on=false;status=H->abi>=7?"Off.":"Needs a game restart after the update (new loader).";srvAddr.clear();srvLan=0;}
     else{if(!running)start();if(H->abi>=8&&H->netStart&&H->net&&!H->net->state&&(!GetModuleHandleW(L"mxb_tracktalk.dlo")||ttFallback))H->netStart();steamAsk();}
     // own Studio drone: a new version number when it changes
     if(rtmodel::active!=lastActive||rtmodel::curStamp!=lastStamp){lastActive=rtmodel::active;lastStamp=rtmodel::curStamp;modelVer++;}
@@ -364,11 +396,11 @@ static void tick(){
 // The game drew its 3D view this frame (camera hook main pass): set by the core before drone::frame clears it.
 static bool sceneSeen=false;
 // Something to draw while the drone is off (the core then runs its overlay for us).
-static bool wantsOverlay(){if(!running||!sceneSeen||H->abi<8)return false;std::lock_guard<std::mutex> g(mx);return !peers.empty();}
+static bool wantsOverlay(){if(!running||quit||!sceneSeen||H->abi<8)return false;std::lock_guard<std::mutex> g(mx);return !peers.empty();}
 // Draw the other drones (inside the overlay, after the own one): 100 ms in the past, linear between samples.
 // Always, also while riding or spectating without the drone: then from the game's own camera.
 static void draw(){
-    if(!running)return;
+    if(!running||quit)return;
     struct D{float p[6];std::shared_ptr<rtmodel::Model> m;bool custom;float cam[2];bool hasCam;};
     std::vector<D> list;auto now=GetTickCount64();auto at=now-100;
     {std::lock_guard<std::mutex> g(mx);
