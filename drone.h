@@ -282,6 +282,7 @@ static void controls(HDC dc,bool track){
     const auto gl0=inp.globalActive(raw,dt,enabled&&init&&!menu.open);
     static bool escBlock;if(menu.open&&gl0.esc)escBlock=true;else if(!gl0.esc)escBlock=false;   // Esc that closed the menu must not also switch the drone off
     input::Layer::Global gl=gl0;gl.esc=gl0.esc&&!escBlock&&!menu.open;
+    if(!enabled&&(gl.esc||gl.toggle))resumeK.disarm();
     if(gl.toggle&&track&&!menu.open){toggle(!enabled);resumeK.disarm();}   // (the player's own switch: no automatic return after it)
     if(!enabled)return;
     if(!track||gl.esc){toggle(false);if(gl.esc)resumeK.disarm();return;}
@@ -732,11 +733,17 @@ static void frame(HDC dc){
     // Off the track (pit menu, replay, spectate) the game's UI is made invisible by the loader.
     H->frame3d->hideUi=enabled&&*H->stage!=2;
     {static int was=-1;int now=H->frame3d->hideUi*10+*H->stage;if(now!=was){was=now;fx::note("ui hide=%d stage=%d\n",H->frame3d->hideUi,*H->stage);}}
-    {static int lastStage=-1;int st=*H->stage;
-     if(enabled&&lastStage>=0&&st!=lastStage){fx::note("drone off: session changed (%d -> %d), it comes back when this event has a rider on the track again\n",lastStage,st);toggle(false);resumeK.arm(eventKey());}
-     lastStage=st;
-     // replay from the main menu closed (back to the menu): no riders for 1.5 s
-     static ULONGLONG gone;if(enabled&&st==0&&chase::frame.count==0){if(!gone)gone=GetTickCount64();else if(GetTickCount64()-gone>1500){fx::note("drone off: replay closed\n");toggle(false);gone=0;}}else gone=0;}
+    static int lastStage=-1;
+    static std::string lastKey;
+    const int stage=*H->stage;
+    const auto key=eventKey();
+    if(enabled&&lastStage>=0&&stage!=lastStage){
+        fx::note("drone: stage %d -> %d, waiting for same event\n",lastStage,stage);
+        toggle(false);
+        if(!lastKey.empty()&&lastKey!="||")resumeK.arm(lastKey);
+        else resumeK.disarm();
+    }
+    lastStage=stage;lastKey=key;
     // Another track or server (event info, ABI 7): the learned ground of the old one must not stay (the race feed's revision does the same; this also covers a switch that keeps the feed)
     if(H->abi>=7&&H->event){char b[300];snprintf(b,sizeof b,"%s|%s|%s",H->event->trackId,H->event->track,H->event->server);
         static char last[300];if(strcmp(b,last)){if(last[0]){zbuf::forget();ground::seen.clear();fx::note("event changed (%s): learned ground cleared\n",b);}snprintf(last,sizeof last,"%s",b);}}
@@ -752,15 +759,28 @@ static void frame(HDC dc){
     bool world=now-scene<1000;
     {static int lastState=-1;int st=(chase::frame.count>0)*2+world;
      if(st!=lastState){lastState=st;fx::note("scene state: race feed=%d riders, 3d scene=%d\n",chase::frame.count,int(world));}}
-    {static ULONGLONG rt;const ULONGLONG t=GetTickCount64();const double dt=rt?std::min(1.0,double(t-rt)/1000.0):0;rt=t;
-     if(resumeK.update(enabled,*H->stage,chase::frame.count>0||world,eventKey(),dt)){fx::note("drone: the session is back - the drone starts again\n");toggle(true);}}
+    static ULONGLONG rt,lastPass;
+    static long pass;
+    const double elapsed=rt?std::min(1.0,double(now-rt)/1000.0):0;rt=now;
+    // Unlike "world", a live pass cannot be inferred merely from enabled.
+    if(H->abi>=5&&pass!=H->camera->rawStamp){pass=H->camera->rawStamp;lastPass=now;}
+    const bool live=H->abi>=5?(lastPass&&now-lastPass<1000):world;
+    static resume::EmptyScene empty;
+    if(!enabled)empty={};
+    else if(empty.closed(stage,chase::frame.count,chase::frame.stamp!=0,live,elapsed)){
+        fx::note("drone off: spectator scene closed\n");toggle(false);
+    }
+    if(resumeK.update(enabled,stage,live&&H->camera->installed,key,elapsed)){
+        fx::note("drone: same event resumed, stage %d\n",stage);toggle(true);
+        if(!chase::frame.count)chase::autoStart=false;
+    }
     controls(dc,chase::frame.count>0||world);
     if(!enabled)return;
     if(!H->camera->installed){toggle(false);return;}
     {static ULONGLONG gt;static bool was;const ULONGLONG t=GetTickCount64();const double dt=gt?std::min(1.0,double(t-gt)/1000.0):0;gt=t;
      const bool hands=guardK.update(chase::frame.count,*H->stage,dt);
      if(hands!=was){was=hands;fx::note(hands?"drone: the race feed fell to 0 outside the track (event ending?) - hands off the game camera for 3 s\n":"drone: hands-off period over\n");}
-     if(hands){H->camera->override_=false;return;}}
+     if(hands||empty.absent>0){H->camera->override_=false;return;}}
     holdExternalCamera();fovDiag();
     {GLint vp[4];glGetIntegerv(GL_VIEWPORT,vp);memset(lens,0,sizeof lens);
      lens[5]=1.73f;lens[0]=vp[2]>0?lens[5]*vp[3]/vp[2]:lens[5];lens[11]=-1;}
