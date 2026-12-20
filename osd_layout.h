@@ -24,7 +24,9 @@ inline int maxGroups(int mode){return mode==HINT_MINIMAL?3:mode==HINT_CONTEXTUAL
 
 // Hint priority (0 = always the first one chosen). Keys as in hud.h; unknown keys are low priority.
 inline int prioOfKey(const std::wstring& k){
-    if(k==L"LS")return 0;
+    if(k==L"LS"||k==L"WASD")return 0;
+    if(k==L"L"||k==L"F"||k==L"F6 hold"||k==L", / ."||k==L"Esc"||k==L"Start")return 1;
+    if(k==L"Arrows"||k==L"Q / E"||k==L"Backspace"||k==L"Y"||k==L"G")return 2;
     if(k==L"LB/RB"||k==L"LB+RB"||k==L"D-PAD LR"||k==L"A / Y"||k==L"A"||k==L"F6")return 1;
     if(k==L"RS"||k==L"B"||k==L"X"||k==L"Y"||k==L"SEL"||k==L"LT/RT"||k==L"D-PAD UD")return 2;
     if(k==L"SEL hold"||k==L"R3+SEL")return 1;

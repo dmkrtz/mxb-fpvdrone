@@ -40,6 +40,15 @@ int main(int argc,char** argv){
         puts("");
     }
 #ifndef TRACE_ONLY
+    // Check the displayed keys against the actual action mapping in each mode.
+    for(bool modern:{false,true})for(int m:{0,1,2}){
+        mode=m;
+        const auto h=hud::keyboardHints(modern);
+        CHECK(!wcscmp(h[1].key,L"L")&&!wcscmp(h[2].key,L"F"));
+        CHECK(h[1].label==((m==2||(!modern&&m==1))?L"Release":L"Follow"));
+        CHECK(h[2].label==(m==1?(modern?L"Release":L"Follow"):L"Watch"));
+    }
+    mode=2;
     // Invalid line after a valid corner: discard its ramp and decay curvature.
     useLine=true;r.progress=-1;antTurn14=2;rampAhead=.4f;tick();
     CHECK(!dbgOk&&rampAhead==0&&antTurn14<2);

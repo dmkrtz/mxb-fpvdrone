@@ -58,42 +58,42 @@ static void material(const std::string& m,float& spec,float& shin){
     spec=.45f;shin=60;for(auto&x:t)if(m==x.n){spec=x.sp;shin=x.sh;return;}}
 // Reads and checks a file's text. On success fills 'out'.
 static Result parse(const std::string& text,Model& out){
-    if(text.size()>MAX_BYTES)return{false,"The file is too big (more than 256 KB)."};
+    if(text.size()>MAX_BYTES)return{false,i18n::tr("The file is too big (more than 256 KB).")};
     Rd r{text};V root=r.val();r.ws();
-    if(r.bad||root.t!='o'||r.i!=text.size())return{false,"Not a valid drone file (JSON could not be read)."};
-    auto f=root.get("fmt");if(!f||f->t!='s'||f->s!="mxbfpv1")return{false,"Not a Studio drone file (fmt must be mxbfpv1)."};
+    if(r.bad||root.t!='o'||r.i!=text.size())return{false,i18n::tr("Not a valid drone file (JSON could not be read).")};
+    auto f=root.get("fmt");if(!f||f->t!='s'||f->s!="mxbfpv1")return{false,i18n::tr("Not a Studio drone file (fmt must be mxbfpv1).")};
     Model m;
     if(auto n=root.get("name");n&&n->t=='s'){for(char c:n->s)if((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c==' '||c=='-'||c=='.')m.name+=c;if(m.name.size()>32)m.name.resize(32);}
-    auto pr=root.get("props");if(!pr||pr->t!='o')return{false,"The file has no props section."};
+    auto pr=root.get("props");if(!pr||pr->t!='o')return{false,i18n::tr("The file has no props section.")};
     float v1=0;
-    if(!num1(pr->get("R"),m.R,3,150))return{false,"Propeller radius is missing or out of range."};
-    if(!num1(pr->get("y"),v1,0,100))return{false,"Propeller height is missing or out of range."};
+    if(!num1(pr->get("R"),m.R,3,150))return{false,i18n::tr("Propeller radius is missing or out of range.")};
+    if(!num1(pr->get("y"),v1,0,100))return{false,i18n::tr("Propeller height is missing or out of range.")};
     m.py=std::max(0.f,v1-1.f);
-    if(!nums(pr->get("color"),3,3,m.pc,0,1))return{false,"Propeller colour is missing or out of range."};
-    auto hubs=pr->get("hubs");if(!hubs||hubs->t!='a'||hubs->a.empty()||hubs->a.size()>8)return{false,"The file needs 1 to 8 motors."};
-    for(auto&h:hubs->a){float x[3];if(h.t!='a'||h.a.size()!=3){return{false,"A motor entry is not valid."};}
-        for(int i=0;i<3;i++){if(h.a[i].t!='n'||std::fabs(h.a[i].n)>500)return{false,"A motor position is out of range."};x[i]=float(h.a[i].n);}
+    if(!nums(pr->get("color"),3,3,m.pc,0,1))return{false,i18n::tr("Propeller colour is missing or out of range.")};
+    auto hubs=pr->get("hubs");if(!hubs||hubs->t!='a'||hubs->a.empty()||hubs->a.size()>8)return{false,i18n::tr("The file needs 1 to 8 motors.")};
+    for(auto&h:hubs->a){float x[3];if(h.t!='a'||h.a.size()!=3){return{false,i18n::tr("A motor entry is not valid.")};}
+        for(int i=0;i<3;i++){if(h.a[i].t!='n'||std::fabs(h.a[i].n)>500)return{false,i18n::tr("A motor position is out of range.")};x[i]=float(h.a[i].n);}
         m.hubs.push_back({x[0],x[1],x[2]<0?-1.f:1.f});}
-    auto parts=root.get("parts");if(!parts||parts->t!='a'||parts->a.empty())return{false,"The file has no parts."};
-    if(parts->a.size()>MAX_PARTS)return{false,"Too many parts (limit "+std::to_string(MAX_PARTS)+")."};
+    auto parts=root.get("parts");if(!parts||parts->t!='a'||parts->a.empty())return{false,i18n::tr("The file has no parts.")};
+    if(parts->a.size()>MAX_PARTS)return{false,i18n::tr("Too many parts (limit {0}).",{std::to_string(MAX_PARTS)})};
     long cost=0;
-    for(size_t k=0;k<parts->a.size();k++){auto& p=parts->a[k];Part q{};std::string at=" (part "+std::to_string(k+1)+")";
-        if(p.t!='o')return{false,"A part is not valid"+at+"."};
-        auto s=p.get("s");if(!s||s->t!='s')return{false,"A part has no shape"+at+"."};
-        size_t lo,hi;if(s->s=="box"){q.kind='b';lo=hi=6;}else if(s->s=="cyl"){q.kind='c';lo=6;hi=7;}else if(s->s=="arm"){q.kind='a';lo=hi=8;}else return{false,"Unknown shape \""+s->s.substr(0,12)+"\""+at+"."};
-        if(!nums(p.get("a"),lo,hi,q.a,-500,500))return{false,"Shape values are missing or out of range"+at+"."};
-        q.n=16;if(q.kind=='c'){if(q.a[3]<0||q.a[4]<0||q.a[5]<0)return{false,"A cylinder has a negative size"+at+"."};
-            if(q.a[3]>300||q.a[4]>300)return{false,"A cylinder is too big"+at+"."};
-            if(hi==7&&p.get("a")->a.size()==7){q.n=int(q.a[6]);if(q.n<3||q.n>48)return{false,"A cylinder has an unsupported segment count"+at+"."};}cost+=q.n*2;}
-        else if(q.kind=='b'){for(int i=3;i<6;i++)if(q.a[i]<0)return{false,"A box has a negative size"+at+"."};cost+=6;}
+    for(size_t k=0;k<parts->a.size();k++){auto& p=parts->a[k];Part q{};const std::string at=std::to_string(k+1);   // part number: the messages say "(part {0})"
+        if(p.t!='o')return{false,i18n::tr("A part is not valid (part {0}).",{at})};
+        auto s=p.get("s");if(!s||s->t!='s')return{false,i18n::tr("A part has no shape (part {0}).",{at})};
+        size_t lo,hi;if(s->s=="box"){q.kind='b';lo=hi=6;}else if(s->s=="cyl"){q.kind='c';lo=6;hi=7;}else if(s->s=="arm"){q.kind='a';lo=hi=8;}else return{false,i18n::tr("Unknown shape \"{1}\" (part {0}).",{at,s->s.substr(0,12)})};
+        if(!nums(p.get("a"),lo,hi,q.a,-500,500))return{false,i18n::tr("Shape values are missing or out of range (part {0}).",{at})};
+        q.n=16;if(q.kind=='c'){if(q.a[3]<0||q.a[4]<0||q.a[5]<0)return{false,i18n::tr("A cylinder has a negative size (part {0}).",{at})};
+            if(q.a[3]>300||q.a[4]>300)return{false,i18n::tr("A cylinder is too big (part {0}).",{at})};
+            if(hi==7&&p.get("a")->a.size()==7){q.n=int(q.a[6]);if(q.n<3||q.n>48)return{false,i18n::tr("A cylinder has an unsupported segment count (part {0}).",{at})};}cost+=q.n*2;}
+        else if(q.kind=='b'){for(int i=3;i<6;i++)if(q.a[i]<0)return{false,i18n::tr("A box has a negative size (part {0}).",{at})};cost+=6;}
         else cost+=6;
-        if(!nums(p.get("c"),3,3,q.col,0,1))return{false,"Colour is missing or out of range"+at+"."};
+        if(!nums(p.get("c"),3,3,q.col,0,1))return{false,i18n::tr("Colour is missing or out of range (part {0}).",{at})};
         auto mt=p.get("m");material(mt&&mt->t=='s'?mt->s:std::string(),q.spec,q.shin);
-        if(auto t=p.get("r");t&&t->t=='a'){float tt[3];if(!nums(t,3,3,tt,-500,500)||std::fabs(tt[2])>180)return{false,"A tilt is out of range"+at+"."};q.tilt=true;if(auto pn=p.get("pn");pn&&pn->t=='n'&&pn->n!=0)q.pan=true;
+        if(auto t=p.get("r");t&&t->t=='a'){float tt[3];if(!nums(t,3,3,tt,-500,500)||std::fabs(tt[2])>180)return{false,i18n::tr("A tilt is out of range (part {0}).",{at})};q.tilt=true;if(auto pn=p.get("pn");pn&&pn->t=='n'&&pn->n!=0)q.pan=true;
             if(auto pk=p.get("pk");pk&&pk->t=='n'&&(pk->n==1||pk->n==2)){q.pk=int(pk->n);q.pan=q.pk==1;}q.ty=tt[0];q.tz=tt[1];q.deg=tt[2];}
         m.parts.push_back(q);}
-    if(cost>40000)return{false,"The model is too detailed to draw."};
-    out=std::move(m);return{true,std::to_string(out.parts.size())+" parts, "+std::to_string(out.hubs.size())+" motors"};
+    if(cost>40000)return{false,i18n::tr("The model is too detailed to draw.")};
+    out=std::move(m);return{true,i18n::tr("{0} parts, {1} motors",{std::to_string(out.parts.size()),std::to_string(out.hubs.size())})};
 }
 // The model in use (empty = the built-in quad).
 static Model cur;static bool active=false;

@@ -1,6 +1,13 @@
 // Offline check of the F8 description (tune::json) that MXB-UI parses with JSON.parse: every page, every control scheme and
 // setting combination must be strictly valid JSON (no double comma, no trailing comma) and well formed as a plugin description.
 // Windows names come from tools/stubs (no game, no Windows).   sh tools/json_test.sh
+#ifdef _WIN32
+#include <windows.h>
+#include <vector>
+#include <algorithm>
+#include <cmath>
+#include <string>
+#endif
 #include <filesystem>
 namespace fs=std::filesystem;
 namespace fx{static void note(const char*,...){}}

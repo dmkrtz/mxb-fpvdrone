@@ -78,6 +78,7 @@ static void releaseSpace(){if(spaceUp&&GetTickCount64()>=spaceUp){sendSpace(true
 static bool menuReplay(){return *H->stage==0&&chase::frame.count>0;}
 // alpha.6: Quick Menu state (the menu itself is below, before controls())
 static qm::Menu menu;static std::vector<qm::Page> menuView;   // menuView: the pages as of the last menu frame (what osd.h draws)
+static input::HintDevice hintDevice;
 static bool menuHold,menuByPad,menuHintPad;                      // menuHold: Acro manual - Emergency Hover is held while the menu is open and until the throttle is back to neutral
 static ho::Duo hoS;static int hoFrame;   // alpha.6.1c: leaving Watch / Follow: the view stays, the body turns to it (handover.h)
 static resume::Guard guardK;static resume::Keeper resumeK;   // alpha.6.1c: a drone that a session change switched off comes back by itself (resume.h)
@@ -181,7 +182,7 @@ static qm::Env menuEnv(){
     {static const int vk[]={0,0x2D,0x2E,0x09,0x79,0x7A,0x7B};int k=int(tune::g("key_menu")+.5f),ix=0;for(int i=0;i<7;i++)if(vk[i]==k)ix=i;e.v["menu_key"]=float(ix);}
     e.v["online"]=tune::onlineOn;e.v["preset"]=float(tune::preset);e.v["pilot"]=float(tune::pilot);
     for(auto& o:tune::dopts)e.v[o.id]=float(*o.v);
-    e.onlineStatus=tune::onlineMsg;e.modelActive=rtmodel::active;if(rtmodel::active)e.modelName=rtmodel::cur.name;
+    e.onlineStatus=tune::statusText(tune::onlineMsg);e.modelActive=rtmodel::active;if(rtmodel::active)e.modelName=rtmodel::cur.name;
     e.chase=chase::mode;e.acro=acro::active;e.haveCustom=tune::haveCustom;e.customOn=tune::customOn;
     e.modern=inp.scheme==input::Scheme::Modern||input::g_cal.single;
     e.viewName=wide2utf8(viewLabel(view));
@@ -302,6 +303,7 @@ static void controls(HDC dc,bool track){
      if(cap&MXBUI_CAPTURE_PAD)raw.padOk=false;
      if(cap&MXBUI_CAPTURE_KEYS){for(auto& k:raw.key)k=false;raw.keyMenu=false;}
      if(menu.open&&cap)menuClose();}
+    if(!cap)hintDevice.sample(raw,raw.focused&&(input::keyDown(VK_LBUTTON)||input::keyDown(VK_RBUTTON)));
     // Control scheme (alpha.5a): Modern (default) or Classic (the 1.3.2 / alpha.4 controls). A change cancels the detectors (setScheme).
     inp.setScheme(tune::g("ctrl_scheme")>.5f?input::Scheme::Classic:input::Scheme::Modern);
     // alpha.5f: calibration and accessibility (F8 Controller, Quick Menu): one struct for the layer, the sticks of Acro and the zoom / hold behaviour

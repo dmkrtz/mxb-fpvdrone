@@ -89,7 +89,7 @@ static bool join(const Want& w){
     setStatus(st==404?"Waiting: this server is not in the server list yet (it shows up within a few minutes).":
               st==409?"Waiting: the server name is not unique or your race number is taken (retrying).":
               st==503?"The online service is paused right now (retrying later).":
-              st==0?"No connection to servers.mxb-mods.com (retrying).":"Could not join the room ("+std::to_string(st)+(e.empty()?"":" "+e.substr(0,40))+").");
+              st==0?"No connection to servers.mxb-mods.com (retrying).":"Could not join the room ({0}).\x1f"+std::to_string(st)+(e.empty()?"":" "+e.substr(0,40)));
     return false;
 }
 static void leave(){
@@ -160,7 +160,7 @@ static void onText(const std::string& msg){
     else if(t=="model"){int id=int(jnum(v,"id",-1));std::string m=jstr(v,"model");
         {std::lock_guard<std::mutex> g(mx);auto it=peers.find(id);if(it!=peers.end())it->second.model=validId(m)?m:"";}
         if(validId(m))haveModel(m);}
-    else if(t=="error"){std::string e=jstr(v,"error");setStatus("The relay closed the connection ("+e.substr(0,20)+").");}
+    else if(t=="error"){std::string e=jstr(v,"error");setStatus("The relay closed the connection ({0}).\x1f"+e.substr(0,20));}
 }
 static void onBinary(const unsigned char* b,DWORD n){
     int id;Sample s;if(!rig::decodePose(b,n,id,s.p,s.cam,s.hasCam))return;s.t=GetTickCount64();   // (rig.h, tested in tools/rig_test.cpp)

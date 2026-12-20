@@ -11,6 +11,12 @@ namespace tune{static int fmode=1;static int layout=0,thrIn=2;static bool airMod
 #include "../acro.h"
 int main(){
     using namespace acro;float v[3]={0,0,0};const float dt=1/120.f;int bad=0;
+    for(float dz:{.03f,.05f,.07f}){
+        dead=dz;
+        const SHORT edge=SHORT(dz*32767);
+        if(stick(edge)!=0||stick(-edge)!=0||stick(edge+1)<=0||stick(-edge-1)>=0||fabsf(stick(32767)-1)>1e-5f)bad++;
+    }
+    dead=.05f;
     begin(0.3f);float hv=hoverThr();
     for(int i=0;i<240;i++)fly(hv,0,0,0,false,false,dt,v);
     printf("hover 2 s: vy %.2f m/s (thr %.3f)\n",v[1],hv);if(fabsf(v[1])>.3f)bad++;

@@ -47,6 +47,16 @@ int main(int argc,char** argv){
     {int diff=0;for(int v=-32768;v<=32767;v++){if(axisC(int16_t(v),.17f,.65f,1.f)!=axis(int16_t(v)))diff++;}
      CHECK(diff==0);int tdiff=0;for(int v=0;v<256;v++)if(triggerC(uint8_t(v),12)!=trigger(uint8_t(v)))tdiff++;CHECK(tdiff==0);
      Cal d;CHECK(d.safe()==d);printf("  defaults: all 65536 stick values and 256 trigger values equal the 1.3.2 functions (%d / %d differences)\n",diff,tdiff);}
+    {HintDevice h;Raw r;r.focused=true;r.padOk=true;
+     r.lx=9700;h.sample(r);CHECK(!h.pad);
+     r.lx=10000;h.sample(r);CHECK(h.pad);
+     r.key[K_W]=true;h.sample(r);CHECK(!h.pad);
+     r.lx=32000;h.sample(r);CHECK(!h.pad); // held, no new edge
+     r.lx=0;h.sample(r);r.buttons=P_A;h.sample(r);CHECK(h.pad);
+     h.sample(r,true);CHECK(!h.pad);
+     r.rt=100;h.sample(r);CHECK(h.pad);
+     r.padOk=false;h.sample(r);CHECK(!h.pad);
+     r.focused=false;r.padOk=true;r.buttons=P_Y;h.sample(r);CHECK(!h.pad);}
     // ---- 2. dead zone boundaries, monotony, symmetry, full stick ----
     {int bounds=0;for(float dz=0;dz<=.6f;dz+=.01f){
         const int16_t edge=int16_t(dz*32768.f);
