@@ -336,11 +336,11 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     for(int i=0;i<frame.count;i++)if(frame.riders[i].id==id&&valid(frame.riders[i]))rider=&frame.riders[i];
     V pos{eye[0],eye[1],eye[2]},v{velocity[0],velocity[1],velocity[2]};
     // Short dropouts (packet loss, a rider respawning or warping) must not end the
-    // chase: coast on the last known motion for up to 4 s, then give up. A warp
+    // chase: coast for up to 4 s, but release to Free after 0.5 s on an empty track. A warp
     // just resets the speed estimate instead of dropping the lock.
         if(!rider){
         missing+=dt;
-        if(missing>4){mode=0;springInit=true;missing=0;std::fill_n(velocity,3,0.f);fx::note("chase lost\n");return false;}
+        if(missing>(frame.count==0?.5f:4.f)){mode=0;springInit=true;missing=0;std::fill_n(velocity,3,0.f);fx::note("chase lost\n");return false;}
         speed=speed*expf(-1.5f*dt);
         prev=prev+speed*dt;
     }else missing=0;

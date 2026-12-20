@@ -57,6 +57,12 @@ int main(int argc,char** argv){
     pickId=9;tick();CHECK(id==9&&crashR>10);
     man.ang=1;switchT=10;tick(true);CHECK(!mode);tick();
     preferId=9;tick(true);CHECK(mode==2&&man.ang==0&&switchT==0);
+    // A brief empty packet keeps the lock. A sustained empty field releases it.
+    chase::frame.count=0;
+    for(int i=0;i<fps/4;i++)tick();
+    CHECK(mode==2);
+    for(int i=0;i<fps/2;i++)tick();
+    CHECK(!mode&&vel[0]==0&&vel[1]==0&&vel[2]==0);
     tune::applyShot(shots::CLASSIC);tune::resetPreset();
     CHECK(tune::g("dist")==1.3f&&tune::g("swing")==60);
     tune::applyShot(shots::BROADCAST);tune::resetPreset();
