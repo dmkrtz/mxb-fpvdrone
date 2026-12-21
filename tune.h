@@ -408,7 +408,7 @@ static void openModelFolder(){
     ioPage="design";setMsg(i18n::tr("Opened the drone folder: put Studio drone files there if you like; Load drone (choose file) can pick them from anywhere."));}
 static std::string modelItems(){
     std::string s=",{\"type\":\"heading\",\"label\":\"Studio drone\"}";
-    std::string st=rtmodel::active?i18n::tr("Active: {0} ({1} parts). Its colours are set in Studio; the choices above only apply to the built-in quad.",{rtmodel::cur.name.empty()?i18n::tr("Studio drone"):rtmodel::cur.name,std::to_string(rtmodel::cur.parts.size())}):i18n::tr("Built-in quad. Build a drone at fpv.mxb-mods.com, press Drone .json, then press Load drone here and choose the file. It replaces the built-in quad.");
+    std::string st=rtmodel::active?i18n::tr("Active: {0} ({1} parts). Its colours are set in Studio; the choices above only apply to the built-in quad.",{rtmodel::cur.name.empty()?i18n::tr("Studio drone"):rtmodel::cur.name,std::to_string(rtmodel::partCount(rtmodel::cur))}):i18n::tr("Built-in quad. Build a drone at fpv.mxb-mods.com, press Drone .json, then press Load drone here and choose the file. It replaces the built-in quad.");
     s+=",{\"type\":\"note\",\"text\":\""+st+"\"}";
     if(rtmodel::active&&!modelSrc.empty())s+=",{\"type\":\"note\",\"text\":\"Live: export the drone again from Studio (same name, same folder) and it is reloaded here within seconds.\"}";
     s+=",{\"type\":\"button\",\"id\":\"mdl_pick\",\"label\":\"Load drone (choose file)\"}";

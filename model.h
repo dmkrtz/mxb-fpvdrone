@@ -120,8 +120,10 @@ static void aimCross(){
     glDisable(GL_POLYGON_OFFSET_FILL);glDepthMask(GL_TRUE);
 }
 static bool builtinOnly=false;   // drawRemote: another player without a Studio drone shows the built-in quad
+#include "parametric_draw.h"
 // A drone from MXB FPV Studio (rtmodel.h): the parts list, then the spinning props.
 static void rtDraw(const rtmodel::Model& m){
+    if(m.param){parametricDraw(*m.param);return;}
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
     alpha=1;const float mm=.001f;
     for(auto& p:m.parts){
@@ -262,12 +264,13 @@ static void preview(int x,int y,int w,int h,int Hh){
     glEnable(GL_SCISSOR_TEST);glViewport(x,Hh-y-h,w,h);glScissor(x,Hh-y-h,w,h);
     glDepthMask(GL_TRUE);glClear(GL_DEPTH_BUFFER_BIT);
     float a=.05f*tanf(.2618f),asp=float(w)/h;
-    glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-a*asp,a*asp,-a,a,.05,5);
+    glMatrixMode(GL_PROJECTION);glLoadIdentity();double farPlane=rtmodel::active&&rtmodel::cur.param?std::max(5.,rtmodel::cur.param->radius*.01):5.;glFrustum(-a*asp,a*asp,-a,a,.05,farPlane);
     glMatrixMode(GL_MODELVIEW);glLoadIdentity();
     float t=float(GetTickCount64()%12000)/12000*6.2831853f,p=.5f,cp=cosf(p),sp=sinf(p);
     float B[3][3]={{cosf(t),0,-sinf(t)},{0,1,0},{sinf(t),0,cosf(t)}};
     for(int k=0;k<3;k++){U[k][0]=B[k][0];U[k][1]=B[k][1]*cp-B[k][2]*sp;U[k][2]=B[k][1]*sp+B[k][2]*cp;}
     O[0]=0;O[1]=-.005f;O[2]=-.62f;S=1.2f;
+    if(rtmodel::active&&rtmodel::cur.param){const auto&m=*rtmodel::cur.param;float distance=std::max(.2f,float(m.radius)*.001f*4.f/std::min(asp,1.f));O[2]=-distance;for(int axis=0;axis<3;axis++)O[axis]-=float(U[0][axis]*m.center.x+U[1][axis]*m.center.y+U[2][axis]*m.center.z)*.001f;}
     actOn=false;camPan=0;camTilt=tune::g("uptilt");   // the design preview shows the mount angle
     float L[3]={-.4f,.8f,.45f},l=sqrtf(L[0]*L[0]+L[1]*L[1]+L[2]*L[2]);for(int i=0;i<3;i++)Ld[i]=L[i]/l;
     Vd[0]=0;Vd[1]=0;Vd[2]=1;float hh[3]={Ld[0],Ld[1],Ld[2]+1};l=sqrtf(hh[0]*hh[0]+hh[1]*hh[1]+hh[2]*hh[2]);for(int i=0;i<3;i++)Hd[i]=hh[i]/l;

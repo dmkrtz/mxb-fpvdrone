@@ -15,10 +15,12 @@
 // "pk":1 / 2 (with "r"): FPV / action camera part (the action camera is locked to the body: tilt only, no pan) - turns with the live camera tilt (uptilt / atilt, "r" deg = offset) and the pan.
 // "pn":1 (with "r"): older files: the part only turns with the pan.
 // "r": the part is tilted about the x axis through (0,y,z) by deg (camera / antenna mounts).
+#include <memory>
+#include "parametric_geometry.h"
 namespace rtmodel {
 struct Part{char kind;float col[3];float spec,shin;float a[8];int n;bool tilt,pan;int pk;float ty,tz,deg;};   // pk: 1 FPV camera, 2 action camera (deg is then an offset to the live tilt)
 struct Hub{float x,z,dir;};
-struct Model{std::string name;std::vector<Part> parts;std::vector<Hub> hubs;float R=63,py=24.5f,pc[3]={.05f,.05f,.05f};};
+struct Model{std::shared_ptr<parametric::Model> param;std::string name;std::vector<Part> parts;std::vector<Hub> hubs;float R=63,py=24.5f,pc[3]={.05f,.05f,.05f};};
 static const size_t MAX_BYTES=262144;
 static const size_t MAX_PARTS=3000;
 // ---- a small JSON reader (objects, arrays, strings, numbers, true/false/null) ----
@@ -56,12 +58,13 @@ static void material(const std::string& m,float& spec,float& shin){
     static const M t[]={{"carbon",.22f,28},{"anod",.9f,70},{"tpu",.06f,8},{"prop",.06f,8},{"metal",.9f,90},{"plastic",.45f,60},
         {"rubber",.04f,8},{"glass",.7f,60},{"light",.7f,60},{"pcb",.7f,60},{"silver",.7f,60}};
     spec=.45f;shin=60;for(auto&x:t)if(m==x.n){spec=x.sp;shin=x.sh;return;}}
+#include "parametric_parse.h"
 // Reads and checks a file's text. On success fills 'out'.
 static Result parse(const std::string& text,Model& out){
     if(text.size()>MAX_BYTES)return{false,i18n::tr("The file is too big (more than 256 KB).")};
     Rd r{text};V root=r.val();r.ws();
     if(r.bad||root.t!='o'||r.i!=text.size())return{false,i18n::tr("Not a valid drone file (JSON could not be read).")};
-    auto f=root.get("fmt");if(!f||f->t!='s'||f->s!="mxbfpv1")return{false,i18n::tr("Not a Studio drone file (fmt must be mxbfpv1).")};
+    auto f=root.get("fmt");if(f&&f->t=='s'&&f->s=="mxbfpv2-parametric")return parseParametric(root,out);if(!f||f->t!='s'||f->s!="mxbfpv1")return{false,i18n::tr("Not a Studio drone file (fmt must be mxbfpv1).")};
     Model m;
     if(auto n=root.get("name");n&&n->t=='s'){for(char c:n->s)if((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c==' '||c=='-'||c=='.')m.name+=c;if(m.name.size()>32)m.name.resize(32);}
     auto pr=root.get("props");if(!pr||pr->t!='o')return{false,i18n::tr("The file has no props section.")};
@@ -95,6 +98,7 @@ static Result parse(const std::string& text,Model& out){
     if(cost>40000)return{false,i18n::tr("The model is too detailed to draw.")};
     out=std::move(m);return{true,i18n::tr("{0} parts, {1} motors",{std::to_string(out.parts.size()),std::to_string(out.hubs.size())})};
 }
+static size_t partCount(const Model&m){if(!m.param)return m.parts.size();size_t count=0;for(const auto&n:m.param->nodes)if(!n.mesh.empty())count++;return count;}
 // The model in use (empty = the built-in quad).
 static Model cur;static bool active=false;
 static std::string curText;static unsigned curStamp=0;   // the file of the model in use (sent to the relay), changes counter

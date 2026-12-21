@@ -116,3 +116,7 @@ Visual Studio 2022 with C++ tools. `./build.ps1` builds; `./build.ps1 -Publish` 
 
 - Game addresses (camera hook at `exe+0x249790`, camera mode at `exe+0x3df798`) are verified at startup; the hook is not installed if the code does not match.
 - Rider positions and names come from the official plugin interface (`RaceTrackPosition`, `RaceAddEntry`, `TrackCenterline`).
+
+## Alpha 7.2 parametric test build
+
+Native `mxbfpv2-parametric` rendering is available in the alpha test branch, alongside the unchanged mxbfpv1 path. See [installation, validation and relay requirements](docs/PARAMETRIC-ALPHA-7.2.md). The Build only artifact includes 18 Studio examples and runs controller, parser/geometry, mock-renderer and Studio-parity tests. This is not a stable updater release.
