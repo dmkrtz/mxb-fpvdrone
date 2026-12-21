@@ -1,0 +1,8 @@
+{
+ "ALT": 6, "SPD": 6, "V.SPD": 7, "RIDER": 8, "HOME": 8, "G-FORCE": 8, "THR": 6, "ROLL": 7, "PITCH": 7, "CAM": 6,
+ "R.SPD": 7, "HDG": 6, "ZOOM": 7, "VIEW": 8,
+ "1ST": 4, "3RD": 4, "ACT": 4, "TOP": 5,
+ "N": 2, "NE": 3, "E": 2, "SE": 3, "S": 2, "SW": 3, "W": 2, "NW": 3, "B": 2, "M": 2,
+ "SIGNAL": 8, "PREVIEW": 11, "NO SIGNAL": 14,
+ "FREE": 11, "ACRO": 11, "ANGLE": 11, "HORIZON": 11, "TRAINER": 11, "CUSTOM": 11, "FOLLOW": 12, "WATCH": 12
+}

@@ -7,12 +7,51 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 ## Install
 
 1. Download `mxb_fpvdrone-<version>.zip` from the [latest release](https://github.com/dmkrtz/mxb-fpvdrone/releases/latest).
-2. Unpack it into `MX Bikes\plugins` (with the game closed). You get `plugins\mxb_fpvdrone.dlo` and the folder `plugins\mxb_fpvdrone` (core, controller icons).
+2. Unpack it into `MX Bikes\plugins` (with the game closed). You get `plugins\mxb_fpvdrone.dlo` and the folder `plugins\mxb_fpvdrone` (core, controller icons, lang folder).
 3. Start the game, get on the track and press **F6** (or Options on the pad).
 
-Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin runs with its defaults. Updates arrive through MXB-UI's plugin updater. The drone only changes your own camera: it works in single player and online, but other riders do not see your drone (yet; see [docs/ROADMAP.md](docs/ROADMAP.md)). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
+Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin has its own **Quick Menu** (hold **F6** for 0.5 s while the drone flies, hold **Select** on the pad in Modern, **R3 + Select** in Classic): operating modes (Watch, Follow, Broadcast, Free Flight, Target Lock, Acro, Angle, Horizon), rider selection, camera, OSD and every setting. MXB-UI is never required for it (details in `docs/INPUT.md`, "Alpha 6"). Updates arrive through MXB-UI's plugin updater. Online visibility is optional via the [relay](relay/PROTOCOL.md). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
+
+## Alpha 7 test build
+
+Keep the entire lang folder alongside the core. MXB-UI selects the language. The drone remembers it across launches. Untranslated text stays in English. See [language support](docs/I18N.md).
+
+The flight hints switch on keyboard presses, mouse clicks, controller buttons or stick/trigger deflection above 30%. F8 starts with Follower, Camera control and Controller. The flight tuning and default dead zones match 6.1e.
 
 ## Controls
+
+Two control schemes (F8 > Free flight > Control scheme; independent of the Game / Mode 2 stick layout). **Modern** is the default, **Classic** is the 1.3.2 / alpha.4 set below. Changing it cancels what is held; buttons must be let go first.
+
+### Modern (default)
+
+| Pad | Keyboard | Action |
+|---|---|---|
+| Start / F6 | F6 | Exit / drone on-off (Esc also exits) |
+| Select (hold) | F6 (hold) | Quick Menu (alpha.6; F6 tap now switches off on release, a hold opens the menu) |
+| LS / RS | W A S D / arrows | Move / look (Fixed: RS X turns, Free Look: RS X pans the camera, Target Lock: RS = framing) |
+| LT / RT | Q / E | Down / up |
+| LB / RB | PgDn / PgUp | Zoom out / in (manual Acro: after 120 ms; the second shoulder at once = emergency **Hover**, letting go of the pair does nothing) |
+| L3 | Shift | Boost |
+| R3 | | Recenter / reset the camera framing (no viewpoint flight) |
+| A | L | Manual: start Follow. Follow: release. Watch: Follow |
+| Y | F | Manual: start Watch. Follow: Watch. Watch: release |
+| B | Backspace | Manual Target Lock: release the target (back to the previous camera control). Follow / Watch: release |
+| X | G | Camera control: Fixed -> Free Look -> Target Lock |
+| D-pad ← → | , . | Select previous / next rider (starts nothing, never takes the drone over, never falls back to the leader) |
+| D-pad ↑ ↓ | Home / End | Camera tilt (Action cam: its own tilt, Top Down: height) |
+| Select tap | V | View: FPV -> Action -> Third person -> Top Down |
+| Select + A | T | Land Here |
+| Select + X / B | C / R | Follower centerline / reset offset |
+| Select + Y | 0 | Next viewpoint (keys 1-4 / Ctrl+1-4: fly to / save) |
+| Select + ← → | Z / X | Flight mode - / + |
+| Select + ↑ / ↓ | H / M | OSD / sound |
+| Select + RB | N | Action camera gimbal on / off |
+| Select hold (0.6 s) | | Open Quick Menu |
+| | Ctrl+D | Debug line in the HUD and `flw` lines in the log |
+
+The Quick Menu provides alternatives to the Select combinations.
+
+### Classic
 
 | Pad | Keyboard | Action |
 |---|---|---|
@@ -24,8 +63,10 @@ Settings (flight mode, pilot level, follower tuning, drone design, sound) are in
 | L3 | Shift | Boost |
 | A | L | Follow the rider under the crosshair / release |
 | Y | F | Watch him (aim only, the drone stays) / switch follow <-> watch |
-| D-pad ← → | , . | Previous / next rider (race order); with nothing locked: right = leader, left = last rider |
-| D-pad ↑ ↓ | PageUp / PageDown | Zoom in / out (up to 10x, never wider than the game); in acro: camera tilt |
+| D-pad ← → | , . | Previous / next rider (race order); with nothing locked: right = leader, left = last rider (starts Follow; not while flying acro) |
+| R3 + RB / R3 + LB | Page Up / Page Down | Zoom in / out (up to 10x, never wider than the game; every view keeps its own zoom). LB + RB (hover) always wins |
+| D-pad ↑ ↓ | Home / End | Camera tilt (Action cam: its own tilt, Top Down: height) |
+| R3 + Y | G | Camera control: Fixed / Free Look / Target Lock (not in acro). Free flight steps Fixed -> Free Look -> Target Lock; follow / watch the other way round. Free Look: the FPV camera pans up to 45 deg off the body (free flight: R3 + right stick X or J / K; follow / watch: right stick X). Target Lock: the camera tracks a rider (free flight: the one under the crosshair, the D-pad picks another); the right stick only moves the framing. In follow / watch the body turns only as far as the camera limit needs. Return behaviour, pan limits and horizon stabilization (0-100 %) are on the camera page of MXB-UI's plugin settings (F8); details in docs/RIG.md |
 | X | C | Follower: centerline guidance on/off |
 | B | R | Follower: reset offset |
 | LS, LT/RT (follower) | | Side and distance / lower and higher (also while the rider stands: orbit him by hand) |
@@ -42,7 +83,7 @@ While the drone flies, the controller is routed away from the bike. Without wind
 
 One pilot OSD covers every state: the pill bottom left names it (ACRO / ANGLE / HORIZON / TRAINER, FOLLOW, WATCH, FREE), the panel shows the matching values and the control strip with gamepad glyphs ([Kenney Input Prompts](https://kenney.nl/assets/input-prompts), CC0). It shows the followed rider with race position, number, name and ping; the name is coloured green (60 ms) to red (250 ms).
 
-Camera parameters and presets (Smooth / Balanced / Aggressive) are in MXB-UI's plugin settings (F8).
+Camera parameters and presets (Smooth / Balanced / Aggressive) are in MXB-UI's plugin settings (F8). Follow style (F8 > Follower): **Consistent** (default) keeps the distance, side and height you chose, whatever jumps, corners and speed do; **Dynamic** is the cinematic follower of 1.3.2 / alpha 4 (opens up and swings out before jumps and in corners).
 
 ## Shadow
 
@@ -58,6 +99,7 @@ The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thr
 - [docs/FOLLOWER.md](docs/FOLLOWER.md) - how the follower camera works, all current values
 - [docs/ACRO.md](docs/ACRO.md) - Acro / Angle flight: controls, physics, settings
 - [docs/SOUND.md](docs/SOUND.md) - drone sound: synthesis, thrust model, fades, settings
+- [docs/I18N.md](docs/I18N.md) - languages: de, es, fi, fr, it, pt, ru; how texts and `lang/*.json` work, the check tool, adding a language
 - [docs/FINDINGS.md](docs/FINDINGS.md) - what we learned about the game (addresses, render order, audio, pitfalls)
 - [docs/ROADMAP.md](docs/ROADMAP.md) - open work, known weaknesses, design for drones visible to other players (relay)
 - [UPDATES.md](UPDATES.md) - update channel, what MXB-UI checks, installing by hand
@@ -75,3 +117,7 @@ Visual Studio 2022 with C++ tools. `./build.ps1` builds; `./build.ps1 -Publish` 
 
 - Game addresses (camera hook at `exe+0x249790`, camera mode at `exe+0x3df798`) are verified at startup; the hook is not installed if the code does not match.
 - Rider positions and names come from the official plugin interface (`RaceTrackPosition`, `RaceAddEntry`, `TrackCenterline`).
+
+## Alpha 7.2 parametric test build
+
+Native `mxbfpv2-parametric` rendering is available in the alpha test branch, alongside the unchanged mxbfpv1 path. See [installation, validation and relay requirements](docs/PARAMETRIC-ALPHA-7.2.md). The Build only artifact includes 18 Studio examples and runs controller, parser/geometry, mock-renderer and Studio-parity tests. This is not a stable updater release.

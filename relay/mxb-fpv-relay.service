@@ -1,0 +1,20 @@
+[Unit]
+Description=MXB FPV Drone relay (fpv.mxb-mods.com/relay: poses between players + model store)
+After=network-online.target
+
+[Service]
+User=mxb-fpv
+EnvironmentFile=-/etc/mxb-fpv-relay.env
+StateDirectory=mxb-fpv-relay
+Environment=FPV_STORE=/var/lib/mxb-fpv-relay/models
+ExecStart=/opt/plesk/node/23/bin/node /opt/mxb-fpv-relay/relay.js --port 8793 --host 127.0.0.1
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

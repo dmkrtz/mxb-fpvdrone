@@ -1,4 +1,4 @@
-// Offline check of acro.h: hover, backflip, barrel roll latch, level.
+// Offline check of acro.h: hover, backflip, shoulder tap neutrality, level.
 #include <windows.h>
 #include <algorithm>
 #include <cmath>
@@ -11,6 +11,12 @@ namespace tune{static int fmode=1;static int layout=0,thrIn=2;static bool airMod
 #include "../acro.h"
 int main(){
     using namespace acro;float v[3]={0,0,0};const float dt=1/120.f;int bad=0;
+    for(float dz:{.03f,.05f,.07f}){
+        dead=dz;
+        const SHORT edge=SHORT(dz*32767);
+        if(stick(edge)!=0||stick(-edge)!=0||stick(edge+1)<=0||stick(-edge-1)>=0||fabsf(stick(32767)-1)>1e-5f)bad++;
+    }
+    dead=.05f;
     begin(0.3f);float hv=hoverThr();
     for(int i=0;i<240;i++)fly(hv,0,0,0,false,false,dt,v);
     printf("hover 2 s: vy %.2f m/s (thr %.3f)\n",v[1],hv);if(fabsf(v[1])>.3f)bad++;
@@ -22,9 +28,9 @@ int main(){
     for(int i=0;i<10;i++)fly(hv,0,0,0,true,true,dt,v);
     for(int i=0;i<240;i++)fly(hv,0,0,0,false,false,dt,v);
     printf("after L1+R1: pitch %.1f roll %.1f deg up.y %.3f leveling %d\n",pitchAngle()*57.3f,rollAngle()*57.3f,R[1][1],int(leveling));if(R[1][1]<.99f)bad++;
-    // latch: 3 taps R1 -> steady roll 360 deg/s
+    // Single shoulder taps must not latch a roll (removed in 0.9.5).
     for(int k=0;k<3;k++){for(int i=0;i<5;i++)fly(hv,0,0,0,false,true,dt,v);for(int i=0;i<5;i++)fly(hv,0,0,0,false,false,dt,v);}
-    printf("latch %.0f deg/s, rate %.0f deg/s\n",latch*57.3f,rate[2]*57.3f);if(fabsf(latch*57.3f-360)>1)bad++;
+    printf("latch %.0f deg/s, rate %.0f deg/s\n",latch*57.3f,rate[2]*57.3f);if(fabsf(latch)>1e-5f||fabsf(rate[2]*57.3f)>1)bad++;
     float ortho_err=fabsf(dot(R[0],R[1]))+fabsf(dot(R[1],R[2]))+fabsf(dot(R[0],R[2]));printf("orthogonality error %.2e\n",ortho_err);if(ortho_err>1e-4f)bad++;
     for(int i=0;i<10;i++)fly(hv,0,0,0,true,true,dt,v);for(int i=0;i<240;i++)fly(hv,0,0,0,false,false,dt,v);
     printf("levelled again: up.y %.3f latch %.0f\n",R[1][1],latch*57.3f);if(R[1][1]<.99f)bad++;

@@ -4,10 +4,16 @@
 // A slim black 5-inch camera quad. No textures: every vertex is lit in software
 // (sun diffuse + sky/ground ambient + specular highlight + rim), with a material
 // per part - matte carbon, glossy plastic, anodised metal, glass.
+#include "parametric_lighting.h"
 namespace model {
+static float nativeEyeWorld[3];
 static float O[3],U[3][3],S=1;      // origin; unit right / up / forward (world); scale
 static float Ld[3],Vd[3],Hd[3];     // to the sun, to the camera, half vector (world)
 static float base[3],specK,shin,alpha=1;
+// FPV camera part relative to the body, of the drone being drawn (deg): the own drone from its camera rig (drone::drawnCam),
+// another player's from the relay when it sends it (O14), else the 1.3.2 look (own uptilt, no pan).
+static float camPan=0,camTilt=25;
+static float actPan=0,actTilt=0;static bool actOn=false;   // the Action camera part on its own gimbal (alpha.4): pan / tilt relative to the body (deg), gimbal on
 static void mat(float r,float g,float b,float spec,float shininess){base[0]=r;base[1]=g;base[2]=b;specK=spec;shin=shininess;}
 static void vtx(float x,float y,float z){
     glVertex3f(O[0]+(U[0][0]*x+U[1][0]*y+U[2][0]*z)*S,O[1]+(U[0][1]*x+U[1][1]*y+U[2][1]*z)*S,O[2]+(U[0][2]*x+U[1][2]*y+U[2][2]*z)*S);}
@@ -67,6 +73,7 @@ static void parts();
 static void draw(){
     if(!drone::thirdPerson||!drone::init)return;
     auto& f=*H->frame3d;if(!f.haveProj)return;
+    for(int i=0;i<3;i++)nativeEyeWorld[i]=drone::camEye[i];
     const float* d=drone::drawn;   // eye xyz, heading, bank, nose-down tilt - of the image on screen
     float s=sinf(d[3]),c=cosf(d[3]),a=d[5],b=d[4]*1.6f;
     float f0[3]={s,0,c},r0[3]={c,0,-s};
@@ -74,6 +81,7 @@ static void draw(){
     for(int i=0;i<3;i++){float u0=i==1?1.f:0.f;fw[i]=f0[i]*cosf(a)-u0*sinf(a);up[i]=u0*cosf(a)+f0[i]*sinf(a);}
     for(int i=0;i<3;i++){U[0][i]=r0[i]*cosf(b)+up[i]*sinf(b);U[1][i]=up[i]*cosf(b)-r0[i]*sinf(b);U[2][i]=fw[i];O[i]=d[i];}
     if(drone::drawnAcro)for(int a=0;a<3;a++)for(int i=0;i<3;i++)U[a][i]=drone::drawnBody[a*3+i];   // acro: the real attitude
+    camPan=drone::drawnCam[0];camTilt=drone::drawnCam[1];actOn=drone::drawnActOn;actPan=drone::drawnAct[0];actTilt=drone::drawnAct[1];
     S=1.2f;   // a 5-inch quad, slightly enlarged to read on screen
     // Light: the game's sun if known, else a high sun from the front left.
     {float L[3]={.35f,.85f,.4f};if(shadow::sunOk)for(int i=0;i<3;i++)L[i]=shadow::sunW[i];
@@ -101,7 +109,7 @@ static void aimCross(){
     float dist=sqrtf((p[0]-drone::camEye[0])*(p[0]-drone::camEye[0])+(p[1]-drone::camEye[1])*(p[1]-drone::camEye[1])+(p[2]-drone::camEye[2])*(p[2]-drone::camEye[2]));
     float puls=(drone::landing||drone::freeLand)?1+.25f*sinf(GetTickCount64()*.012f):1.f;
     float L=std::clamp(.25f+dist*.018f,.3f,3.5f)*puls,W=L*.22f,y=p[1]+.04f;
-    float h=drone::heading,c=cosf(h),s=sinf(h),ax[2]={c,-s},az[2]={s,c};   // arms along and across the view
+    float h=drone::camYaw(),c=cosf(h),s=sinf(h),ax[2]={c,-s},az[2]={s,c};   // arms along and across the view
     glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);glMatrixMode(GL_MODELVIEW);glLoadMatrixf(drone::drawnView);
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glDisable(GL_CULL_FACE);
     glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(-2,-2);
@@ -114,8 +122,54 @@ static void aimCross(){
     bar(ax,az,L,W/2,1,.45f,.05f,.95f*fade);bar(az,ax,L,W/2,1,.45f,.05f,.95f*fade);
     glDisable(GL_POLYGON_OFFSET_FILL);glDepthMask(GL_TRUE);
 }
+static bool builtinOnly=false;   // drawRemote: another player without a Studio drone shows the built-in quad
+#include "parametric_draw.h"
+// A drone from MXB FPV Studio (rtmodel.h): the parts list, then the spinning props.
+static void rtDraw(const rtmodel::Model& m){
+    if(m.param){parametric::Vec eye;double e[3];for(int k=0;k<3;k++)e[k]=((nativeEyeWorld[0]-O[0])*U[k][0]+(nativeEyeWorld[1]-O[1])*U[k][1]+(nativeEyeWorld[2]-O[2])*U[k][2])*1000.;eye={e[0],e[1],e[2]};parametricDraw(*m.param,eye);return;}
+    glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
+    alpha=1;const float mm=.001f;
+    for(auto& p:m.parts){
+        float keepU[3][3],keepO[3];
+        if(p.tilt){   // tilt about the x axis through (0,y,z): camera / antenna mounts
+            memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
+            const float live=p.pk==1?camTilt:p.pk==2?(actOn?actTilt:tune::g("atilt")):0.f;
+            const float t=(p.deg+live)*.017453293f,ct=cosf(t),st=sinf(t);
+            const float pa=p.pk==2?(actOn?actPan:0.f):(p.pan?camPan:0.f);   // (the Action camera pans only on its own gimbal)
+            const float pn=pa*.017453293f,cpn=cosf(pn),spn=sinf(pn);
+            for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*p.ty+keepU[2][i]*p.tz)*mm*S;
+                float r=keepU[0][i]*cpn-keepU[2][i]*spn,f=keepU[2][i]*cpn+keepU[0][i]*spn;
+                U[0][i]=r;U[1][i]=keepU[1][i]*ct-f*st;U[2][i]=f*ct+keepU[1][i]*st;}}
+        mat(p.col[0],p.col[1],p.col[2],p.spec,p.shin);
+        const float* a=p.a;
+        if(p.kind=='b')box(a[0]*mm,a[1]*mm,a[2]*mm,a[3]*mm,a[4]*mm,a[5]*mm);
+        else if(p.kind=='c')cyl(a[0]*mm,a[1]*mm,a[2]*mm,a[3]*mm,a[4]*mm,a[5]*mm,p.n);
+        else arm(a[0]*mm,a[1]*mm,a[2]*mm,a[3]*mm,a[4]*mm,a[5]*mm,a[6]*mm,a[7]*mm);
+        if(p.tilt){memcpy(U,keepU,sizeof U);memcpy(O,keepO,sizeof O);}
+    }
+    // Spinning props: faint smoked disc, three blurred blades; solid blades as they slow down.
+    glEnable(GL_BLEND);glDepthMask(GL_FALSE);
+    static float spin,rpm=.9f;rpm+=((acro::active&&!acro::armed?0.f:.9f)-rpm)*.025f;spin+=rpm;
+    const float R=m.R*mm,py=m.py*mm;float blur=std::clamp(rpm/.5f,0.f,1.f);const float* pc=m.pc;
+    for(size_t i=0;i<m.hubs.size();i++){float x=m.hubs[i].x*mm,z=m.hubs[i].z*mm,dir=m.hubs[i].dir;
+        if(blur<.999f){float t=i*.7f+spin*dir;
+            glBegin(GL_TRIANGLES);
+            for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(pc[0],pc[1],pc[2],(1-blur)*.95f);vtx(x,py+.0005f,z);
+                vtx(x+R*cosf(u-.07f),py+.0005f,z+R*sinf(u-.07f));vtx(x+R*cosf(u+.09f),py+.0005f,z+R*sinf(u+.09f));}
+            glEnd();
+            if(blur<.01f)continue;}
+        glBegin(GL_TRIANGLE_FAN);glColor4f(pc[0],pc[1],pc[2],.03f*blur);vtx(x,py,z);
+        for(int k=0;k<=24;k++){float t=k*6.2831853f/24;glColor4f(pc[0]*1.1f,pc[1]*1.1f,pc[2]*1.1f,.16f*blur);vtx(x+R*cosf(t),py,z+R*sinf(t));}glEnd();
+        float t=spin*dir+i;
+        glBegin(GL_TRIANGLES);
+        for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(pc[0],pc[1],pc[2],.30f*blur);vtx(x,py+.0003f,z);
+            glColor4f(pc[0],pc[1],pc[2],.12f*blur);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
+        glEnd();}
+    glDepthMask(GL_TRUE);glDisable(GL_DEPTH_TEST);
+}
 // The quad itself (O, U, S, light set by the caller).
 static void parts(){
+    if(rtmodel::active&&!builtinOnly){rtDraw(rtmodel::cur);return;}   // a Studio drone replaces the built-in quad
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
     alpha=1;
     // Colours from the drone design (F8 "Drone design")
@@ -143,9 +197,11 @@ static void parts(){
     tpu();box(0,-.012f,-.004f,.0155f,.0095f,.004f);   // strap
     // FPV camera between the plates at the nose, tilted up by the camera uptilt.
     {float keepU[3][3],keepO[3];memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
-     const float t=tune::g("uptilt")*.0174533f,ct=cosf(t),st=sinf(t);
+     const float t=camTilt*.0174533f,ct=cosf(t),st=sinf(t);
+     const float pn=camPan*.0174533f,cpn=cosf(pn),spn=sinf(pn);
      for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*.012f+keepU[2][i]*.060f)*S;
-        U[1][i]=keepU[1][i]*ct-keepU[2][i]*st;U[2][i]=keepU[2][i]*ct+keepU[1][i]*st;}
+        float r=keepU[0][i]*cpn-keepU[2][i]*spn,f=keepU[2][i]*cpn+keepU[0][i]*spn;   // panned about the up axis, then tilted
+        U[0][i]=r;U[1][i]=keepU[1][i]*ct-f*st;U[2][i]=f*ct+keepU[1][i]*st;}
      tpu();box(-.0105f,0,0,.0012f,.008f,.006f);box(.0105f,0,0,.0012f,.008f,.006f);   // side mounts
      plastic();box(0,0,0,.0095f,.0095f,.007f);
      metal();barrel(0,0,.006f,.006f,.006f);
@@ -154,9 +210,11 @@ static void parts(){
     // Action camera on a tilted mount (25 deg up) on top.
     if(tune::dCam>0){bool naked=tune::dCam==2;float sc=naked?.7f:1.f;
      float keepU[3][3],keepO[3];memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
-     const float t=.44f,ct=cosf(t),st=sinf(t);
+     const float t=(actOn?actTilt:tune::g("atilt"))*.0174533f,ct=cosf(t),st=sinf(t);   // action cam: locked to the body, tilt only (own gimbal: panned about the up axis, then tilted)
+     const float pn=(actOn?actPan:0.f)*.0174533f,cpn=cosf(pn),spn=sinf(pn);
      for(int i=0;i<3;i++){O[i]=keepO[i]+(keepU[1][i]*.026f+keepU[2][i]*.040f)*S;
-        U[1][i]=keepU[1][i]*ct-keepU[2][i]*st;U[2][i]=keepU[2][i]*ct+keepU[1][i]*st;}
+        float r=keepU[0][i]*cpn-keepU[2][i]*spn,f=keepU[2][i]*cpn+keepU[0][i]*spn;
+        U[0][i]=r;U[1][i]=keepU[1][i]*ct-f*st;U[2][i]=f*ct+keepU[1][i]*st;}
      tpu();box(0,.003f,0,.013f,.003f,.012f);               // mount
      if(naked){plastic();box(0,.003f+.0155f*sc,0,.021f*sc,.0155f*sc,.0105f*sc);mat(.08f,.3f,.1f,.3f,30);box(0,.003f+.0155f*sc,-.0105f*sc,.02f*sc,.014f*sc,.0006f);}   // bare board
      else{plastic();box(0,.022f,0,.021f,.0155f,.0105f);}  // camera body
@@ -206,18 +264,46 @@ static void parts(){
 // Live preview for the F8 design page: the quad turning slowly in a box (screen px,
 // top-left origin), lit from the upper left, seen a little from above.
 static void preview(int x,int y,int w,int h,int Hh){
+    for(int i=0;i<3;i++)nativeEyeWorld[i]=0;
     glEnable(GL_SCISSOR_TEST);glViewport(x,Hh-y-h,w,h);glScissor(x,Hh-y-h,w,h);
     glDepthMask(GL_TRUE);glClear(GL_DEPTH_BUFFER_BIT);
     float a=.05f*tanf(.2618f),asp=float(w)/h;
-    glMatrixMode(GL_PROJECTION);glLoadIdentity();glFrustum(-a*asp,a*asp,-a,a,.05,5);
+    glMatrixMode(GL_PROJECTION);glLoadIdentity();double farPlane=rtmodel::active&&rtmodel::cur.param?std::max(5.,rtmodel::cur.param->radius*.01):5.;glFrustum(-a*asp,a*asp,-a,a,.05,farPlane);
     glMatrixMode(GL_MODELVIEW);glLoadIdentity();
     float t=float(GetTickCount64()%12000)/12000*6.2831853f,p=.5f,cp=cosf(p),sp=sinf(p);
     float B[3][3]={{cosf(t),0,-sinf(t)},{0,1,0},{sinf(t),0,cosf(t)}};
     for(int k=0;k<3;k++){U[k][0]=B[k][0];U[k][1]=B[k][1]*cp-B[k][2]*sp;U[k][2]=B[k][1]*sp+B[k][2]*cp;}
     O[0]=0;O[1]=-.005f;O[2]=-.62f;S=1.2f;
+    if(rtmodel::active&&rtmodel::cur.param){const auto&m=*rtmodel::cur.param;float distance=std::max(.2f,float(m.radius)*.001f*4.f/std::min(asp,1.f));O[2]=-distance;for(int axis=0;axis<3;axis++)O[axis]-=float(U[0][axis]*m.center.x+U[1][axis]*m.center.y+U[2][axis]*m.center.z)*.001f;}
+    actOn=false;camPan=0;camTilt=rtmodel::active&&rtmodel::cur.param?0:tune::g("uptilt");   // native preview matches authored Studio pose
     float L[3]={-.4f,.8f,.45f},l=sqrtf(L[0]*L[0]+L[1]*L[1]+L[2]*L[2]);for(int i=0;i<3;i++)Ld[i]=L[i]/l;
     Vd[0]=0;Vd[1]=0;Vd[2]=1;float hh[3]={Ld[0],Ld[1],Ld[2]+1};l=sqrtf(hh[0]*hh[0]+hh[1]*hh[1]+hh[2]*hh[2]);for(int i=0;i<3;i++)Hd[i]=hh[i]/l;
     parts();
     glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glEnable(GL_BLEND);
+}
+// Another player's drone (online.h): pose d = xyz, heading, bank, nose-down tilt like drone::drawn; m = their
+// Studio drone or nullptr (built-in quad). view / eye: the camera of the image on screen (the own drone's, or the
+// game's own camera while riding or spectating).
+static void drawRemote(const float* d,const rtmodel::Model* m,const float* view,const float* eye,const float* cam=nullptr){
+    for(int i=0;i<3;i++)nativeEyeWorld[i]=eye[i];
+    auto& f=*H->frame3d;if(!f.haveProj)return;
+    actOn=false;camPan=cam?cam[0]:0.f;camTilt=cam?cam[1]:tune::g("uptilt");   // cam: pan / tilt from the relay (O14), when the sender has it
+    {float dx=d[0]-eye[0],dy=d[1]-eye[1],dz=d[2]-eye[2];if(dx*dx+dy*dy+dz*dz<.25f)return;}   // right in the lens: skip
+    float s=sinf(d[3]),c=cosf(d[3]),a=d[5],b=d[4]*1.6f;
+    float f0[3]={s,0,c},r0[3]={c,0,-s};
+    float fw[3],up[3];
+    for(int i=0;i<3;i++){float u0=i==1?1.f:0.f;fw[i]=f0[i]*cosf(a)-u0*sinf(a);up[i]=u0*cosf(a)+f0[i]*sinf(a);}
+    for(int i=0;i<3;i++){U[0][i]=r0[i]*cosf(b)+up[i]*sinf(b);U[1][i]=up[i]*cosf(b)-r0[i]*sinf(b);U[2][i]=fw[i];O[i]=d[i];}
+    S=1.2f;
+    {float L[3]={.35f,.85f,.4f};if(shadow::sunOk)for(int i=0;i<3;i++)L[i]=shadow::sunW[i];
+     if(L[1]<.15f)L[1]=.15f;
+     float l=sqrtf(L[0]*L[0]+L[1]*L[1]+L[2]*L[2]);for(int i=0;i<3;i++)Ld[i]=L[i]/l;
+     float v[3];for(int i=0;i<3;i++)v[i]=eye[i]-d[i];
+     l=sqrtf(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);if(l<1e-4f){v[1]=1;l=1;}for(int i=0;i<3;i++)Vd[i]=v[i]/l;
+     float h[3];for(int i=0;i<3;i++)h[i]=Ld[i]+Vd[i];
+     l=sqrtf(h[0]*h[0]+h[1]*h[1]+h[2]*h[2]);if(l<1e-4f){h[1]=1;l=1;}for(int i=0;i<3;i++)Hd[i]=h[i]/l;}
+    glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);
+    glMatrixMode(GL_MODELVIEW);glLoadMatrixf(view);
+    if(m)rtDraw(*m);else{builtinOnly=true;parts();builtinOnly=false;}
 }
 }

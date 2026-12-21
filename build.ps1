@@ -13,6 +13,12 @@ try {
  if ($LASTEXITCODE) {throw 'compile'}
  & ./build/Release/route_test.exe
  if ($LASTEXITCODE) {throw "Controller routing test $LASTEXITCODE"}
+ & ./build/Release/parametric_test.exe @(Get-ChildItem fixtures/parametric/*.json,fixtures/primitives/*.json,fixtures/legacy/*.json | ForEach-Object {$_.FullName})
+ if ($LASTEXITCODE) {throw 'Parametric model regression'}
+ & ./build/Release/parametric_draw_test.exe @(Get-ChildItem fixtures/parametric/*.json | ForEach-Object {$_.FullName})
+ if ($LASTEXITCODE) {throw 'Parametric renderer regression'}
+ & ./build/Release/windows_smoke.exe (Resolve-Path build/Release/core/fpvdrone_core.dll).Path (Resolve-Path build/Release/mxb_fpvdrone.dlo).Path
+ if ($LASTEXITCODE) {throw 'Windows DLL smoke test'}
  $data='../../mxb_fpvdrone'
  if ($Install) {
    if (Get-Process mxbikes -ErrorAction SilentlyContinue) {throw 'Close MX Bikes once to install the loader. For drone changes use -Publish.'}

@@ -38,6 +38,7 @@ static void note(const char* format,...){
 #include "shadow.h"
 #include "model.h"
 #include "osd.h"
+#include "online.h"
 #include "buzz.h"
 
 // Another graphics plugin that replaces shadows (ray traced or shadow mapped)?
@@ -95,10 +96,13 @@ static void overlay(HDC dc){
     if(drone::enabled){try{shadow::draw();}catch(...){}
     try{model::draw();}catch(...){}
     try{model::aimCross();}catch(...){}}
+    try{online::draw();}catch(...){}   // other players' drones: also while riding / spectating (game camera)
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
     try{osd::designPreview(vp);}catch(...){}
-    if(!drone::hideHud&&drone::enabled)try{hud::draw(vp);}catch(...){}
+    try{osd::controllerPreview(vp);}catch(...){}
+    try{osd::quickMenuDraw(vp);}catch(...){}   // (alpha.6: also with the OSD hidden or the Action view clean; never touches the OSD setting)
+    if(!drone::hideHud&&drone::view!=2&&drone::enabled)try{hud::draw(vp);}catch(...){}
     activeTex(0x84C0);glMatrixMode(GL_TEXTURE);glPopMatrix();
     glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);glPopMatrix();
     glPopAttrib();
@@ -109,6 +113,7 @@ static void overlay(HDC dc){
 static bool restorePending;
 #include "hwwatch.h"
 static void detach(){
+    online::stop();
     buzz::stop();
     fovmem::restore();
     zbuf::release();
@@ -116,7 +121,7 @@ static void detach(){
     hwwatch::arm(false);if(hwwatch::veh){RemoveVectoredExceptionHandler(hwwatch::veh);hwwatch::veh=nullptr;}
     auto& p=*H->persist;
     p.valid=true;p.enabled=drone::enabled;p.hideHud=drone::hideHud;
-    memcpy(p.eye,drone::eye,sizeof p.eye);p.heading=drone::heading;p.pitch=drone::pitch;p.bank=drone::bank;
+    memcpy(p.eye,drone::eye,sizeof p.eye);p.heading=drone::body.yaw;p.pitch=drone::pitch;p.bank=drone::bank;
     memcpy(p.velocity,drone::velocity,sizeof p.velocity);
     p.chaseMode=chase::mode;p.chaseId=chase::id;p.useLine=chase::useLine;
     p.offSide=chase::offSide;p.offUp=chase::offUp;p.offFar=chase::offFar;
@@ -129,14 +134,14 @@ static void restore(){
     drone::hideHud=p.hideHud;
     if(!p.enabled||!H->camera->installed)return;
     drone::enabled=drone::init=true;
-    memcpy(drone::eye,p.eye,sizeof p.eye);drone::heading=p.heading;drone::pitch=p.pitch;drone::bank=p.bank;
+    memcpy(drone::eye,p.eye,sizeof p.eye);drone::resetRig(p.heading);drone::pitch=p.pitch;drone::bank=p.bank;
     memcpy(drone::velocity,p.velocity,sizeof p.velocity);
     chase::useLine=p.useLine;chase::offSide=p.offSide;chase::offUp=p.offUp;chase::offFar=p.offFar;
     if(p.chaseMode){
         for(int i=0;i<chase::frame.count;i++)if(chase::frame.riders[i].id==p.chaseId){
             auto& r=chase::frame.riders[i];
             chase::id=r.id;chase::mode=p.chaseMode;chase::prev=chase::aim=chase::point(r);
-            chase::baseY=chase::lookY=chase::aim.y;chase::bearing=drone::heading;chase::stamp=chase::frame.stamp;
+            chase::baseY=chase::lookY=chase::aim.y;chase::bearing=drone::body.yaw;chase::stamp=chase::frame.stamp;
         }
     }
     fx::note("core: drone state restored (chase mode %d)\n",chase::mode);
@@ -149,6 +154,7 @@ static void frame(HDC dc){
     frameInner(dc);
     hwwatch::tick();
     tune::tick();
+    try{online::tick();}catch(...){}
     QueryPerformanceCounter(&b);QueryPerformanceFrequency(&f);
     static double spent,worst,since;static int n;
     double ms=double(b.QuadPart-a.QuadPart)*1000/f.QuadPart;spent+=ms;worst=std::max(worst,ms);n++;
@@ -187,20 +193,23 @@ static void frameInner(HDC dc){
     }
     if(!drone::enabled)zbuf::release();   // drone off: no depth readback, every pixel buffer and fence freed
     memcpy(drone::drawnView,drone::glView,sizeof drone::drawnView);   // what is on screen now
-    memcpy(drone::drawn,drone::eye,12);drone::drawn[3]=drone::heading;drone::drawn[4]=drone::bank;drone::drawn[5]=drone::bodyTilt;
+    memcpy(drone::drawn,drone::eye,12);drone::drawn[3]=drone::body.yaw;drone::drawn[4]=drone::bank;drone::drawn[5]=drone::bodyTilt;
+    drone::drawnCam[0]=drone::gim.pan/rig::DEG;drone::drawnCam[1]=rig::modelTilt(acro::active,tune::g("uptilt"),drone::pitch,drone::bodyTilt);
+    drone::drawnActOn=tune::g("action_gimbal")>.5f&&!acro::active;drone::drawnAct[0]=drone::act.g.pan/rig::DEG;drone::drawnAct[1]=rig::modelTilt(false,0.f,drone::act.pitch,drone::bodyTilt);
     memcpy(drone::drawnBody,acro::R,sizeof drone::drawnBody);drone::drawnAcro=acro::active;
+    online::sceneSeen=H->camera->gameValid||drone::enabled;   // (drone::frame clears gameValid while the drone is off)
     drone::frame(dc);
     buzz::update();
     // (also for 0.7 s after the video signal was lost: the break-up fades out)
-    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage)overlay(dc);
+    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage||online::wantsOverlay())overlay(dc);
 }
-static void shutdown(){fovmem::restore();drone::shutdown();buzz::stop();}
+static void shutdown(){online::stop();fovmem::restore();drone::shutdown();buzz::stop();}
 static bool enabled(){return drone::enabled;}
 static Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){
-    if(!host||(host->abi!=CORE_ABI&&host->abi!=4&&host->abi!=3))return nullptr;
-    core.abi=host->abi;   // an older loader keeps working: 4 without the game FOV (frustum scaling), 3 without FOV control
-    H=host;root=host->root;tune::load(root);restorePending=true;ground::lineHeight=chase::lineHeight;
-    fx::note("core %s build %s %s\n",FPV_VERSION,__DATE__,__TIME__);
+    if(!host||(host->abi!=CORE_ABI&&host->abi!=7&&host->abi!=6&&host->abi!=5&&host->abi!=4&&host->abi!=3))return nullptr;
+    core.abi=host->abi;   // an older loader keeps working: 7 online without the server address (room by name), 6 without online (no event data), 5 without the spectate selection, 4 without the game FOV (frustum scaling), 3 without FOV control
+    H=host;root=host->root;tune::load(root);tune::loadModelFile();tune::loadLanguage();restorePending=true;ground::lineHeight=chase::lineHeight;
+    fx::note("core %s (%s) build %s %s\n",FPV_VERSION,FPV_BUILD_LABEL,__DATE__,__TIME__);
     return &core;
 }

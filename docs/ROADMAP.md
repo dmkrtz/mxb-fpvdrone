@@ -28,6 +28,8 @@ These were built and loaded, but only partly confirmed by recordings:
 
 ## Drones visible to other players
 
+Status: relay server and protocol exist, see [relay/PROTOCOL.md](../relay/PROTOCOL.md); the plugin client is still open.
+
 MX Bikes gives plugins no network channel of their own. Proposed design: a small relay server.
 
 **Protocol**

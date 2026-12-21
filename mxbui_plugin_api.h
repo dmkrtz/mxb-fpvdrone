@@ -1,3 +1,4 @@
+// Vendor copy of src/mxbui_plugin_api.h of dmkrtz/mxb-ui, tag preview-v1.2.20 (API 4, published Preview 1.2.20). Read-only reference: the drone includes it for the types and calls API 4 only when api->version >= 4.
 /*
  * mxbui_plugin_api.h - settings interface of MXB-UI for other plugins
  *
@@ -38,7 +39,7 @@
  *   "lang": { "de": { "English text": "Deutsch" } },   // optional: translations of your own texts for the interface language MXB-UI
  *                                                // told you (event {"type":"lang","code":"de"}) - the English text is the key,
  *                                                // "{0}" a placeholder; send it once. Or ship lang\<code>.json in your data
- *                                                // folder and send nothing (documentation: "Translations")
+ *                                                // folder and send nothing (documentation: "Translations"; languages: en, de, es, fi, fr, it, pt, ru)
  *   "pages": [                                   // the plugin's pages (left list), in order
  *     { "id": "general", "label": "General", "group": "Basics",   // group: optional heading in the list
  *       "items": [ ... ] },                      // items: optional - see "page" below
@@ -87,6 +88,9 @@
  *   {"type":"ui","hidden":true,"by":"key"}      (API 3) the interface was hidden / shown - by the player's key ("by":"key") or by a plugin
  *                                    (its id): sent to EVERY registered plugin. A plugin without settings needs no Register for it:
  *                                    AddUiListener(), or just GetUiHidden() once per frame. Ignore event types you do not know.
+ *   {"type":"window","on":true,"side":false,"plugin":"fpvdrone","page":"general"}   (API 4) MXB-UI's plugin window opened / closed ("on"), or
+ *                                    shows another plugin / page: sent to EVERY registered plugin; "plugin" / "page" = what it shows ("" = closed, or
+ *                                    MXB-UI's own pages). One event per opening, one more per change of plugin or page. Same data: GetWindowState().
  *   {"type":"profile","index":1}                 profile chooser
  *   {"type":"action","id":"reset_page","page":"general"}   footer button
  *   {"type":"preview","on":true,"page":"radar"}   the floating window (riding, see below) shows this page: show the HUD it
@@ -110,13 +114,28 @@
 #include <string.h>
 #endif
 
-#define MXBUI_API_VERSION 3   /* 2: ShowWindow, 3: the interface switch (GetUiHidden / SetUiHidden / ToggleUiHidden) */
-#define MXBUI_API_MIN_VERSION 2   /* MXBUI_Load() accepts an MXB-UI whose table is at least this version - check api->version >= 3 before using the version 3 functions */
+#define MXBUI_API_VERSION 4   /* 2: ShowWindow, 3: the interface switch (GetUiHidden / SetUiHidden / ToggleUiHidden), 4: the plugin window (OpenWindow / CloseWindow / GetWindowState), GetInputCapture, GetSettingsKey */
+#define MXBUI_API_MIN_VERSION 2   /* MXBUI_Load() accepts an MXB-UI whose table is at least this version - check api->version >= 3 / >= 4 before using the version 3 / 4 functions */
 
 /* Event callback: h = your handle, event = JSON (below "Events"), user = your pointer from SetCallback. */
 typedef void (*MXBUI_EventFn)(int h, const char* event, void* user);
 /* API 3: the interface switch changed (see AddUiListener): hidden = the new state, by = "key" / the id of the plugin that asked / "". */
 typedef void (*MXBUI_UiFn)(int hidden, const char* by, void* user);
+
+/* API 4: GetInputCapture() returns these bits - what MXB-UI takes for its own interface at this moment (see there). */
+#define MXBUI_CAPTURE_KEYS 1   /* the keyboard: a chat line, the plugin window (also a key being bound), quick chat, player view, a report */
+#define MXBUI_CAPTURE_PAD  2   /* the controller: the plugin window, quick chat, player view, a report */
+
+/* API 4: GetWindowState() fills this. Set size = sizeof(MXBUI_WindowState) before the call; MXB-UI writes only what fits in size. */
+typedef struct MXBUI_WindowState {
+    int size;            /* IN: sizeof(MXBUI_WindowState) of your header */
+    int open;            /* 1 = MXB-UI's plugin window is open - the floating window on the track / in the replay, the docked side window in the menus */
+    int side;            /* 1 = the docked side window (menus), 0 = the free window over the picture (track, replay) */
+    int shown;           /* handle of the plugin whose page the window shows (0 = none yet, or MXB-UI's own pages) */
+    int mine;            /* 1 = the window shows the plugin of the handle you passed */
+    char plugin[40];     /* id of that plugin ("" = none) */
+    char page[68];       /* id of its page ("" = none / the first) */
+} MXBUI_WindowState;
 
 typedef struct MXBUI_Api {
     int version;                                            /* MXBUI_API_VERSION of MXB-UI */
@@ -158,6 +177,29 @@ typedef struct MXBUI_Api {
        listeners; the same fn + user twice counts once; returns 1 if taken. The module that added one stays loaded until the game exits. */
     int (*AddUiListener)(MXBUI_UiFn fn, void* user);
     void (*RemoveUiListener)(MXBUI_UiFn fn, void* user);
+    /* ---- version 4 (check api->version >= 4 first) ---- */
+    /* The plugin window: the window the player opens with F8 (key "plugins_key" in htmlui.ini) or "Plugin settings" in the pause menu - a free
+       window over the game on the track and in the replay (the game keeps running), a docked window in the menus. */
+    /* Opens the window NOW on your plugin at the page with this id ("" or NULL: your first page) - also while riding or in the replay, and also
+       while the interface is hidden (SetUiHidden), where ShowWindow opens nothing. If it is open on another plugin or page it switches to yours.
+       handle = yours from Register(). Returns 1 if taken (the window follows within a frame or two - watch the event "window" or GetWindowState),
+       0 = refused (invalid page id, unknown handle, MXB-UI's HTML layer is off (F9) or not ready). Never open it unasked: the player's own
+       key, or the plugin's own menu entry ("Advanced settings"), is the trigger. The player closes it as always (key, Esc, Close button). */
+    int (*OpenWindow)(int handle, const char* page);
+    /* Closes the window if it shows YOUR plugin (a plugin cannot close the player's window on another plugin's page). Returns 1 if it asked
+       for the close, 0 if nothing was done. */
+    int (*CloseWindow)(int handle);
+    /* Fills *out (see MXBUI_WindowState; out->size first). handle = yours (for "mine"; 0 = none). Cheap, any thread. Returns 1, 0 = bad out/size. */
+    int (*GetWindowState)(int handle, MXBUI_WindowState* out);
+    /* What MXB-UI has taken for its own interface: a combination of MXBUI_CAPTURE_KEYS and MXBUI_CAPTURE_PAD, 0 = nothing. While a bit is set
+       the player operates MXB-UI (types in the chat, navigates its window with the pad, binds a key): a plugin with its own keys / pad
+       controls or menu must not react to that input meanwhile - and a plugin menu of your own should not open. Valid on the track and in the
+       replay (in the menus MXB-UI always has the input and the game does not call plugins). Cheap, any thread - ask every frame. */
+    int (*GetInputCapture)(void);
+    /* The key that opens the plugin window, as the player set it (htmlui.ini plugins_key; default F8) - for hints like "press <key> for the
+       settings" instead of a fixed "F8". Returns its Windows key code (VK_F8 ...), 0 = no key ("off"; the pause menu entry "Plugin settings" remains).
+       If name != NULL and size > 0 the key's name ("F8", "G") is written there ("" when 0). Cheap, any thread. */
+    int (*GetSettingsKey)(char* name, int size);
 } MXBUI_Api;
 
 typedef const MXBUI_Api* (*MXBUI_GetApiFn)(int version);
@@ -192,12 +234,27 @@ typedef struct MXBUI_PluginInfo {
                        "\"key\":\"<128 hex digits: your ECDSA P-256 public key, x then y>\","
                        "\"files\":[\"myplugin.dlo\",\"myplugin_data\"]}");
    id [a-z0-9_-]{1,32}; version x.y.z (the running version); stable / preview: https; preview optional (then Stable for
-   both channels); key: required for every plugin but MXB-UI's own (empty = signed with MXB-UI's key).
+   both channels); key: your public key = SIGNED updates. Leave "key" out = UNSIGNED: no key, no .sig, any https host - MXB-UI
+   then trusts the host (pinned at first sight: settings.ini update_host_<id>; another host later = "update source changed -
+   update blocked"; Stable and Preview on the same host), the SHA-256 of the description still has to match the ZIP, and the
+   update window says "Not signed: <plugin> (source: <host>)". An unsigned plugin may not list the files of MXB TrackTalk, MXB
+   Runtime Fixes, MXB FPV Drone or MXB-UI and may not use their ids. ("key":"" = MXB-UI's own key, only for the official plugins.)
+   NO CODE AT ALL: the same JSON (compact or written by hand) as a text file <plugin>.update next to <plugin>.dlo in the plugins
+   folder is read like the export (put the .update file into "files" so an update brings the new "version" along).
+   The tool in the browser (https://dmkrtz.github.io/mxb-ui/update-tool.html) writes that file and the description for you.
+   The first key MXB-UI sees for an id is pinned (the player's settings.ini, [htmlui] update_key_<id>): a later .dlo naming
+   another key is refused ("signing key changed - update blocked") - keep your key. "hotFiles" (optional, up to 16): names from
+   "files" (or "folder/name" inside one of them) that your plugin takes over itself while the game runs: replacing such a loaded
+   .dlo asks for no restart (other files and loaded .dlo: as before) - add  \"hotFiles\":[\"myplugin.dlo\"]  and do the reload
+   in MXBUI_UpdateApplied. Key pair and update.json + .sig: tools\Sign-PluginUpdate.ps1.
    The update description (update.json) - flat JSON, signed: update.json.sig next to it = base64 of the 64-byte ECDSA P-256 /
    SHA-256 signature (r then s) over the exact bytes of update.json:
      {"version":"1.2.1","file":"myplugin-1.2.1.zip","sha256":"<hex of the ZIP>","size":123456,"notes":"What changed",
       "restart":true}
-   "file" lies next to update.json. The ZIP holds the entries of "files" at its top level (myplugin.dlo, myplugin_data\...).
+   "file" lies next to update.json, or is a whole https address (the ZIP may be anywhere; redirects are followed). The signature
+   may sit inside the description instead of the .sig file: the LAST member "sig":"<base64>" written exactly as  ,"sig":"..."  before
+   the closing brace; what is signed = the text before that comma + "}" (the tool and Sign-PluginUpdate-style .sig files both work).
+   The ZIP holds the entries of "files" at its top level (myplugin.dlo, myplugin_data\...).
    "notes": what changed in this version - one point per line ("\n", or " | " between points). The update window lists them
    under your plugin's name and version ("What's new"), next to MXB-UI's own and other plugins' points: write them for players,
    short, and keep them in your own changelog (e.g. the points of the version's section in your CHANGELOG.md).

@@ -1,0 +1,61 @@
+# Build only: compiles loader and core with MSVC on a GitHub runner and keeps them as a workflow artifact for testing.
+# Publishes nothing: no release, no update channel, no signing key, no secrets, read-only token. The artifact is NOT an
+# update for MXB-UI (unsigned, not in the "updates" release); install it by hand into a test copy of MX Bikes\plugins.
+# Runs on every push to a claude/** branch (and by hand: Actions -> Build only -> Run workflow, once this file is on the default branch).
+name: Build only
+
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-only-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025   # Visual Studio 2022 with C++ tools and CMake, like the Release workflow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1 (as in release.yml)
+      - name: "Build (build.ps1: configure, compile, controller routing test)"
+        shell: powershell   # Windows PowerShell 5.1, like the development machine
+        run: |
+          .\build.ps1
+          if ($LASTEXITCODE) { throw 'build' }
+      - name: Verify native geometry against Studio fixtures
+        shell: powershell
+        run: |
+          $env:PARAMETRIC_TEST=(Resolve-Path build/Release/parametric_test.exe).Path
+          $env:LIGHTING_TEST=(Resolve-Path build/Release/lighting_test.exe).Path
+          node tests/check_lighting.mjs
+          if ($LASTEXITCODE) { throw 'Native lighting parity' }
+          node tests/check_parity.mjs
+          if ($LASTEXITCODE) { throw 'Parametric geometry parity' }
+          node tests/relay_parametric_test.cjs
+          if ($LASTEXITCODE) { throw 'Parametric relay validation' }
+      - name: Stage the test package
+        shell: powershell
+        run: |
+          $v=[regex]::Match((Get-Content version.h -Raw),'FPV_VERSION "([0-9.]+)"').Groups[1].Value
+          $l=[regex]::Match((Get-Content version.h -Raw),'FPV_BUILD_LABEL "([^"]+)"').Groups[1].Value
+          $d='test-pkg/mxb_fpvdrone-test'
+          New-Item -ItemType Directory -Force "$d/mxb_fpvdrone/prompts" | Out-Null
+          Copy-Item build/Release/mxb_fpvdrone.dlo "$d/"
+          Copy-Item build/Release/core/fpvdrone_core.dll "$d/mxb_fpvdrone/"
+          New-Item -ItemType Directory -Force "$d/mxb_fpvdrone/drones" | Out-Null
+          Copy-Item fixtures/parametric/*.json "$d/mxb_fpvdrone/drones/"
+          Copy-Item docs/PARAMETRIC-ALPHA-7.2.md "$d/"
+          Copy-Item assets/prompts/* "$d/mxb_fpvdrone/prompts/"
+          New-Item -ItemType Directory -Force "$d/mxb_fpvdrone/lang" | Out-Null
+          Copy-Item lang/*.json "$d/mxb_fpvdrone/lang/"
+          "TEST BUILD $l, not a release. FPV_VERSION $v, commit $env:GITHUB_SHA, branch $env:GITHUB_REF_NAME.`r`nUnsigned and not in the update channel: MXB-UI will not offer or install it.`r`nManual test only: unpack into a COPY of MX Bikes\plugins (game closed)." | Set-Content "$d/TEST-BUILD.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fpvdrone-test-${{ github.sha }}
+          path: test-pkg/
+          retention-days: 14
+          if-no-files-found: error

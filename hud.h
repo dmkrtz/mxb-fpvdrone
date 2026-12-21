@@ -1,11 +1,12 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "osd_layout.h"
 // Bottom HUD: mode pill plus up to two rows of [glyph] label, rasterized with GDI
 // into one texture (only when the content changes) and drawn fixed-function.
 namespace hud {
 static bool hidden;
-static std::wstring whoText;static COLORREF whoCol;   // followed / watched rider (P x/n #nr name ping), for the OSD   // Space toggles the whole overlay
+static std::wstring whoText,dbgText;static COLORREF whoCol;   // followed / watched rider (P x/n #nr name ping), for the OSD   // Space toggles the whole overlay
 static GLuint tex;static std::wstring shown;
 static const int TW=2400,TH=200;
 struct Hint{const wchar_t* key;std::wstring label;COLORREF col=0;};   // col 0 = default text colour
@@ -44,18 +45,24 @@ static Hint soundHint(){
     if(!tune::soundOn)return {L"M",L"Sound OFF",RGB(150,154,160)};
     return {L"M",L"Sound "+std::to_wstring(int(tune::soundVol*100+.5f))+L" %"};
 }
-static std::vector<Hint> hints(){
+static Hint cinemaHint(){   // Camera control (alpha.4): the live one for this flight state
+    static const wchar_t* n[]={L"Camera: Fixed",L"Camera: Free Look",L"Camera: Target Lock"};
+    const int c=std::clamp(int(tune::g(chase::mode?"cc_auto":"cc_manual")+.5f),0,2);
+    std::wstring t=n[c];if(c==1)t+=chase::mode?L" (RS X pans)":L" (R3 + RS X pans)";else if(c==2)t+=chase::mode?L" (RS moves framing)":L" (D-pad: rider, R3 + RS: framing)";
+    return {L"G / R3+Y",t};}
+static Hint zoomHint(){return {L"R3+RB/LB",L"Zoom in / out (PgUp / PgDn)"};}
+static std::vector<Hint> hintsClassic(){
     if(chase::mode==0&&acro::active){
         std::vector<Hint> v;
         if(tune::layout==0){v.push_back({L"LS",(tune::fmode==2||tune::fmode==3)?L"Tilt":L"Pitch / Roll"});v.push_back({L"RS",L"Yaw"});v.push_back({L"RT",L"Up"});v.push_back({L"LT",L"Down"});}
         else{if(tune::thrIn==0){v.push_back({L"RT",L"Throttle"});v.push_back({L"LS",L"Yaw"});}else v.push_back({L"LS",L"Throttle / Yaw"});
             v.push_back({L"RS",(tune::fmode==2||tune::fmode==3)?L"Tilt":L"Pitch / Roll"});}
-        v.push_back({L"LB/RB",L"Flight mode -/+"});v.push_back({L"LB+RB",acro::leveling?L"Hovering":L"Hover (both)"});v.push_back({L"D-PAD UD",L"Camera tilt"});
+        v.push_back({L"LB/RB",L"Flight mode -/+"});v.push_back({L"LB+RB",acro::leveling?L"Hovering":L"Hover (both)"});v.push_back({L"D-PAD UD",L"Camera tilt"});v.push_back(zoomHint());
         v.push_back({L"A",chase::aimId<0?L"Follow (aim at a rider)":L"Follow "+rider(chase::aimId)});v.push_back({L"Y",L"Watch"});
-        v.push_back({L"SEL",drone::thirdPerson?L"1st person / hold: land":L"3rd person / hold: land"});v.push_back(soundHint());v.push_back({L"SPACE",L"OSD"});v.push_back({L"F6",L"Exit"});
+        v.push_back({L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))+L" / hold: land"});v.push_back({L"R3+SEL",L"Quick Menu"});v.push_back(soundHint());v.push_back({L"SPACE",L"OSD"});v.push_back({L"F6",L"Exit"});
         return v;}
     if(chase::mode==0)return {{L"D-PAD LR",L"Pick rider"},{L"A",chase::aimId<0?L"Follow (aim at a rider)":L"Follow "+rider(chase::aimId)},{L"Y",L"Watch"},{L"LS",L"Move"},{L"RS",L"Look"},
-                              {L"LT",L"Down"},{L"RT",L"Up"},{L"L3",L"Boost"},{L"LB/RB",L"Flight mode -/+"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person / hold: land":L"3rd person / hold: land"},soundHint(),{L"F6",L"Exit"}};
+                              {L"LT/RT",L"Down / Up"},{L"L3",L"Boost"},{L"LB/RB",L"Flight mode -/+"},{L"R3",L"Viewpoint"},cinemaHint(),zoomHint(),{L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))+L" / hold: land"},{L"R3+SEL",L"Quick Menu"},soundHint(),{L"F6",L"Exit"}};
     std::wstring who=tune::osdOn?L"":(chase::mode==1?L"Watching ":L"Following ");
     {int pos=0,n=0;auto& F=chase::frame;const race::Rider* me=nullptr;
      for(int i=0;i<F.count;i++)if(F.riders[i].id==chase::id)me=&F.riders[i];
@@ -65,9 +72,109 @@ static std::vector<Hint> hints(){
     if(chase::mode==2&&chase::debug){wchar_t b[96];swprintf(b,96,L"   Curv %+.0f\u00b0 | Orbit %+.0f/%+.0f\u00b0 | %.1f m | Air %d%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgWant*57.3f,chase::dbgDist,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE");who+=b;}if(chase::mode==2&&chase::debug&&chase::blocked)who+=L" | WALL";
     COLORREF wc=0;{int ms=pingOf(chase::id);if(ms>0){who+=L"  "+std::to_wstring(ms)+L" ms";wc=pingColor(ms);}}
     if(tune::osdOn){whoText=who;whoCol=wc;who=L"Switch rider";wc=0;}   // the OSD shows the rider beside the state
-    if(chase::mode==1)return {{L"D-PAD LR",who,wc},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT",L"Down"},{L"RT",L"Up"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
+    if(chase::mode==1)return {{L"D-PAD LR",who,wc},{L"A",L"Release"},{L"Y",L"Follow"},{L"LS",L"Move"},{L"LT/RT",L"Down / Up"},{L"R3",L"Viewpoint"},cinemaHint(),zoomHint(),{L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))},{L"R3+SEL",L"Quick Menu"},soundHint(),{L"F6",L"Exit"}};
     return {{L"D-PAD LR",who,wc},{L"A",L"Release"},{L"Y",L"Watch"},{L"X",chase::useLine?L"Centerline ON":L"Centerline OFF"},{L"B",L"Reset"},
-            {L"LS",L"Side/Dist"},{L"LT",L"Lower"},{L"RT",L"Higher"},{L"R3",L"Viewpoint"},{L"SEL",drone::thirdPerson?L"1st person":L"3rd person"},soundHint(),{L"F6",L"Exit"}};
+            {L"LS",L"Side/Dist"},{L"LT/RT",L"Lower / Higher"},{L"R3",L"Viewpoint"},cinemaHint(),zoomHint(),{L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))},{L"R3+SEL",L"Quick Menu"},soundHint(),{L"F6",L"Exit"}};
+}
+static Hint cinemaHintModern(){   // Modern: X cycles Fixed / Free Look / Target Lock; the live one for this flight state
+    static const wchar_t* n[]={L"Camera: Fixed",L"Camera: Free Look",L"Camera: Target Lock"};
+    const int c=std::clamp(int(tune::g(chase::mode?"cc_auto":"cc_manual")+.5f),0,2);
+    std::wstring t=n[c];if(c==1)t+=L" (RS X pans)";else if(c==2)t+=L" (RS: framing, R3 recenter)";
+    return {L"X",t};}
+static std::vector<Hint> hintsModern(){
+    std::vector<Hint> v;
+    const bool man=chase::mode==0;
+    if(man&&acro::active){
+        if(tune::layout==0){v.push_back({L"LS",(tune::fmode==2||tune::fmode==3)?L"Tilt":L"Pitch / Roll"});v.push_back({L"RS",L"Yaw"});v.push_back({L"RT",L"Up"});v.push_back({L"LT",L"Down"});}
+        else{if(tune::thrIn==0){v.push_back({L"RT",L"Throttle"});v.push_back({L"LS",L"Yaw"});}else v.push_back({L"LS",L"Throttle / Yaw"});
+            v.push_back({L"RS",(tune::fmode==2||tune::fmode==3)?L"Tilt":L"Pitch / Roll"});}
+        v.push_back({L"LB+RB",acro::leveling?L"Hovering":L"Emergency hover"});v.push_back({L"L3",L"Boost"});v.push_back({L"D-PAD UD",L"Camera tilt"});
+    }else{
+        v.push_back({L"LS",L"Move"});v.push_back({L"RS",L"Look"});v.push_back({L"LT/RT",L"Down / Up"});v.push_back({L"L3",L"Boost"});}
+    v.push_back({L"LB/RB",L"Zoom out / in (PgDn / PgUp)"});
+    v.push_back({L"D-PAD LR",tune::osdOn?std::wstring(L"Pick rider"):(man&&drone::tlId>=0)?L"Rider: "+rider(drone::tlId):chase::mode?L"Rider: "+rider(chase::id):std::wstring(L"Pick rider")});
+    if(man)v.push_back({L"A / Y",L"Follow / Watch"});
+    else if(chase::mode==2)v.push_back({L"A / Y",L"Release / Watch"});
+    else v.push_back({L"A / Y",L"Follow / Release"});
+    v.push_back({L"B",man?L"Release target":L"Release"});
+    v.push_back(cinemaHintModern());v.push_back({L"R3",L"Recenter camera"});
+    if(!input::g_cal.menuTap)v.push_back({L"SEL",std::wstring(L"View: ")+drone::viewLabel(drone::nextViewId(drone::view))});
+    // alpha.6.1: the four things a new pilot needs, from the real bindings: View, Quick Menu, Reset Shot, Exit
+    {const bool one=tune::g("menu_tap")>.5f||tune::g("ctrl_profile")>.5f;
+     v.push_back({one?L"SEL":L"SEL hold",L"Quick Menu"});v.push_back({L"SEL+R3",L"Reset shot"});}
+    v.push_back(soundHint());v.push_back({L"SEL+...",L"A land, X line, B reset, Y viewpoint, LR mode, RB gimbal, R3 reset shot, LB align"});v.push_back({L"F6",L"Exit"});
+    return v;
+}
+// The rider the camera is on (Follow / Watch, or the manual Target Lock rider): position, number, name, ping - for the OSD's rider plate
+// (osd.h), outside the hint flow (alpha.5d). Both control schemes; the legacy band (OSD off) keeps the names in its labels.
+static void riderInfo(){
+    whoText.clear();whoCol=0;dbgText.clear();
+    const int rid=chase::mode?chase::id:(!acro::active&&drone::tlId>=0?drone::tlId:-1);if(rid<0)return;
+    std::wstring who;
+    {int pos=0,n=0;auto& F=chase::frame;const race::Rider* me=nullptr;
+     for(int i=0;i<F.count;i++)if(F.riders[i].id==rid)me=&F.riders[i];
+     if(me)for(int i=0;i<F.count;i++){auto& r=F.riders[i];if(!chase::valid(r))continue;n++;if(chase::raceDist(r)>chase::raceDist(*me))pos++;}
+     if(me&&n>1)who+=L"P"+std::to_wstring(pos+1)+L"/"+std::to_wstring(n)+L"  ";}
+    who+=rider(rid);
+    {int ms=pingOf(rid);if(ms>0){who+=L"  "+std::to_wstring(ms)+L" ms";whoCol=pingColor(ms);}}
+    whoText=who;
+    if(chase::mode==2&&chase::debug){wchar_t b[128];swprintf(b,128,L"Curv %+.0f\u00b0 | Orbit %+.0f/%+.0f\u00b0 | %.1f m | Air %d%s%s",chase::antTurn14*57.3f,chase::orbitA*57.3f,chase::dbgWant*57.3f,chase::dbgDist,chase::dbgAir>1.f?1:0,chase::dbgOk?L"":L" | NO LINE",chase::blocked?L" | WALL":L"");dbgText=b;}
+}
+static std::vector<Hint> keyboardHints(bool modern){
+    using namespace input;
+    static const Bindings classic=Bindings::defaults(),current=Bindings::modern();
+    const auto& bindings=modern?current:classic;
+    // Storage for the key strings must outlive the returned Hint list.
+    static const auto names=[]{
+        std::vector<std::wstring> v;
+        for(int k=0;k<K_COUNT;k++)v.push_back(i18n::widen(qm::keyName(k)));
+        return v;
+    }();
+    auto key=[&](Act a){for(auto& b:bindings.b[a])if(b.dev==D_KEY)return names[b.code].c_str();return L"";};
+    const bool ac=acro::active&&!chase::mode;
+    std::vector<Hint> v={{L"WASD",chase::mode==2?L"Side/Dist":ac?L"Pitch / Roll":L"Move"}};
+    const wchar_t* a=key(A_LOCK),*b=key(A_FOLLOW);
+    v.push_back({a,chase::mode==2||(!modern&&chase::mode==1)?L"Release":L"Follow"});
+    v.push_back({b,chase::mode==1?(modern?L"Release":L"Follow"):L"Watch"});
+    v.push_back({L"F6 hold",L"Quick Menu"});
+    v.push_back({key(A_EXIT_KEY),L"Exit"});
+    if(!ac||modern)v.push_back({L", / .",L"Pick rider"});
+    v.push_back({L"Q / E",L"Down / Up"});
+    v.push_back({L"Arrows",ac?L"Yaw":L"Look"});
+    if(!ac)v.push_back({key(A_CINEMA_KEY),L"Camera control"});
+    if(chase::mode==2)v.push_back({key(A_LINE),chase::useLine?L"Centerline ON":L"Centerline OFF"});
+    v.push_back({L"Y",L"Reset shot"});
+    v.push_back({key(A_VIEW_KEY),L"View"});
+    v.push_back({L"PgDn / PgUp",L"Zoom out / in"});
+    if(!chase::mode)v.push_back({L"Z / X",L"Flight mode -/+"});
+    if(ac)v.push_back({L"Z+X",L"Emergency hover"});
+    v.push_back({key(A_BOOST),L"Boost"});
+    v.push_back(soundHint());
+    return v;
+}
+static std::vector<Hint> hints(){
+    const bool single=input::g_cal.single,modern=single||tune::g("ctrl_scheme")<.5f;
+    std::vector<Hint> v;
+    if(!drone::hintDevice.pad)v=keyboardHints(modern);
+    else if(single&&(!acro::active||chase::mode)){
+        v={{L"LS",chase::mode==2?L"Side/Dist":L"Move"},{L"SEL",L"Quick Menu"},
+           {L"A / Y",!chase::mode?L"Follow / Watch":chase::mode==2?L"Release / Watch":L"Follow / Release"},
+           {L"X",L"Reset shot"},{L"D-PAD LR",L"Pick rider"},{L"LB/RB",L"Zoom out / in"},
+           {L"LT/RT",L"Down / Up"},{L"L3",L"Boost"},{L"B",L"Release"},{L"Start",L"Exit"}};
+    }else v=modern?hintsModern():hintsClassic();
+    if(drone::hintDevice.pad)for(auto& h:v)if(!wcscmp(h.key,L"F6"))h.key=L"Start";
+    for(auto& h:v)h.label=i18n::tw(h.label.c_str());
+    if(tune::osdOn)riderInfo();return v;
+}
+// Hint visibility (alpha.5d): Minimal 3 groups, Contextual 6 (default), Extended all, Off none - chosen by priority, kept in list order.
+static void filterByMode(std::vector<Hint>& l){
+    const int hm=std::clamp(int(tune::g("hint_mode")+.5f),0,3);
+    if(hm==oslay::HINT_OFF){l.clear();return;}
+    const size_t mx=size_t(oslay::maxGroups(hm));if(l.size()<=mx)return;
+    std::vector<int> ord(l.size());for(size_t i=0;i<l.size();i++)ord[i]=int(i);
+    std::stable_sort(ord.begin(),ord.end(),[&](int a,int b){return oslay::prioOfKey(l[a].key)<oslay::prioOfKey(l[b].key);});
+    std::vector<bool> keep(l.size(),false);for(size_t i=0;i<mx;i++)keep[ord[i]]=true;
+    std::vector<Hint> o;for(size_t i=0;i<l.size();i++)if(keep[i])o.push_back(l[i]);l=o;
 }
 static COLORREF glyphColor(const wchar_t* k){
     if(!wcscmp(k,L"A"))return RGB(92,180,40);
@@ -160,11 +267,16 @@ static void draw(const GLint* vp){
     {static unsigned g=glctx::gen;if(g!=glctx::gen){g=glctx::gen;tex=0;shown.clear();}}
     const wchar_t* names[]={L"Drone Mode (free)",L"LOCKED IN",L"Drone Mode (follower)"};
     // Acro with the pilot OSD: osd.h draws the control help itself, in its own style.
-    if(tune::osdOn)return;   // the pilot OSD (osd.h) shows every state and its controls
+    if(drone::infoPending){drone::infoPending=false;drone::infoUntil=GetTickCount64()+8000;tune::infoSeen=131;tune::save();fx::note("controls changed info (1.3.x) shown once\n");}
+    const bool info=drone::infoUntil>GetTickCount64();   // one-time "controls changed" note after an update
+    if(tune::osdOn&&!info)return;   // the pilot OSD (osd.h) shows every state and its controls
     std::wstring title=names[chase::mode];
     if(chase::mode==0&&acro::active){static const wchar_t* t[]={L"",L"Drone Mode (acro)",L"Drone Mode (angle)",L"Drone Mode (horizon)",L"Drone Mode (acro trainer)"};
         title=t[std::clamp(tune::fmode,1,4)];if(tune::altHold)title+=L" \u00b7 alt hold";if(!acro::armed)title+=L" \u00b7 motors off";}
-    auto list=hints();
+    auto list=hints();if(!info)filterByMode(list);
+    if(list.empty()&&!info)return;
+    if(info){title=L"Controls changed (1.3)";list={{L"PGUP/PGDN",L"Zoom (also R3+RB/LB)"},{L"G",L"Cinema mode (also R3+Y)"},{L"D-PAD LR",L"Rider select, always"},
+        {L"R3+RS X",L"Cinema pan, free flight (J / K)"},{L"RS X",L"Cinema pan while following"},{L"LB+RB",L"Hover, even with R3"},{L"ACTION",L"Locked camera: tilt only"}};}
     std::wstring id=title+L"\n";for(auto& it:list){id+=it.key;id+=L'|';id+=it.label;id+=L';';}
     if(id!=shown||!tex)build(title,list,id);
     if(!tex||shown!=id)return;

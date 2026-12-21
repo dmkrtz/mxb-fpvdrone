@@ -17,6 +17,8 @@ static float latch;            // L1 / R1 latched roll rate, rad/s
 static float thrustG=1;        // thrust in g (for the sound)
 static float throttle;         // stick throttle 0..1 (HUD / log)
 static bool active,leveling;
+static bool panOn;   // FPV / Action view: the camera pans left / right by "pan" about the quad's up axis
+static bool forceAngle,holdAlt;   // Top Down view: Angle self-level and altitude hold (set by drone.h every frame)
 static bool onGround,resting,armed=true;   // armed: motors running (off after F6 start and after a long L2 on the ground)
 static float disarmT;
 static float stk[4];   // pad sticks for the OSD: left x / y, right x / y (-1..1)   // touching the floor (set by drone.h after the move); lying / standing still
@@ -34,7 +36,9 @@ static void begin(float heading){
     memset(rate,0,sizeof rate);latch=0;leveling=false;resting=false;onGround=false;thrust=9.81f;active=true;armed=true;disarmT=0;
     fx::note("acro: start (%s)\n",tune::fmodeNames[tune::fmode]);
 }
-static float stick(SHORT v){float x=std::clamp(v/32767.f,-1.f,1.f);float m=std::max(0.f,(fabsf(x)-.05f)/.95f);return copysignf(m,x);}
+static float dead=.05f;     // alpha.5f: the Acro stick dead zone (controller presets / F8 Controller); 1.3.2: 5 %. drone.h sets it once per frame
+static float yawSens=1.f;   // alpha.5f: yaw sensitivity (multiplies the yaw rates; 1 = as before)
+static float stick(SHORT v){float x=std::clamp(v/32767.f,-1.f,1.f);float m=std::max(0.f,(fabsf(x)-dead)/(dead==.05f?.95f:1.f-dead));return copysignf(m,x);}
 // Actual Rates (Betaflight): centre rate for small sticks, max rate at full stick,
 // expo bends the curve so small corrections stay fine.
 static float curve(float x,float centerDeg,float maxDeg){
@@ -43,7 +47,7 @@ static float curve(float x,float centerDeg,float maxDeg){
     return (centerDeg*x+std::max(0.f,maxDeg-centerDeg)*ex)*.0174533f;
 }
 static float rollCurve(float x){return curve(x,tune::g("crate"),tune::g("rate"));}
-static float yawCurve(float x){return curve(x,tune::g("ycrate"),tune::g("yawrate"));}
+static float yawCurve(float x){return yawSens==1.f?curve(x,tune::g("ycrate"),tune::g("yawrate")):curve(x,tune::g("ycrate")*yawSens,tune::g("yawrate")*yawSens);}
 // Throttle mid / expo (Betaflight): flattens the throttle around the mid point.
 static float thrCurve(float t){
     float mid=tune::g("thrmid"),ex=tune::g("threxpo"),d=t-mid,y=d>0?1-mid:mid;
@@ -51,9 +55,11 @@ static float thrCurve(float t){
     return std::clamp(mid+d*(1-ex+ex*d*d/(y*y)),0.f,1.f);
 }
 // FPV camera: the body pitched nose-up by the uptilt.
-static void camera(float* x,float* y,float* z){
-    float u=tune::g("uptilt")*.0174533f,cu=cosf(u),su=sinf(u);
-    for(int i=0;i<3;i++){x[i]=R[0][i];y[i]=R[1][i]*cu-R[2][i]*su;z[i]=R[2][i]*cu+R[1][i]*su;}
+static void camera(float* x,float* y,float* z,float tiltDeg=-1000.f){
+    float u=(tiltDeg>-999.f?tiltDeg:tune::g("uptilt"))*.0174533f,cu=cosf(u),su=sinf(u);
+    float p=panOn?tune::g("pan")*.0174533f:0.f,cp=cosf(p),sp=sinf(p);
+    for(int i=0;i<3;i++){float r=R[0][i]*cp-R[2][i]*sp,f=R[2][i]*cp+R[0][i]*sp;   // turned right by the pan
+        x[i]=r;y[i]=R[1][i]*cu-f*su;z[i]=f*cu+R[1][i]*su;}
 }
 // thr 0..1, yaw / pitch / roll -1..1 (pitch + = stick forward = nose down, roll + = right)
 static void fly(float thr,float yaw,float pit,float rol,bool lb,bool rb,float dt,float* vel){
@@ -67,10 +73,10 @@ static void fly(float thr,float yaw,float pit,float rol,bool lb,bool rb,float dt
     const float hold=0;
     hl=lb;hr=rb;
     float want[3];
-    const int fm=tune::fmode;   // 1 Acro, 2 Angle, 3 Horizon, 4 Acro Trainer
+    const int fm=forceAngle?2:tune::fmode;   // 1 Acro, 2 Angle, 3 Horizon, 4 Acro Trainer
     float rateW[3]={rollCurve(pit),yawCurve(yaw),rollCurve(rol)+latch+hold*maxR};
     if(fm==2||fm==3){   // Angle: stick = tilt, the quad levels itself
-        float mt=tune::g("maxtilt")*.0174533f;
+        float mt=(forceAngle?std::min(tune::g("maxtilt"),35.f):tune::g("maxtilt"))*.0174533f;
         float a0=std::clamp(8.f*(pit*mt-pitchAngle()),-maxR,maxR);
         float er=rol*mt-rollAngle();er=atan2f(sinf(er),cosf(er));
         float a2=std::clamp(8.f*er,-maxR,maxR);
@@ -89,7 +95,7 @@ static void fly(float thr,float yaw,float pit,float rol,bool lb,bool rb,float dt
         }
     }
     float rawThr=thr;
-    if(!tune::altHold)thr=thrCurve(thr);
+    if(!tune::altHold&&!holdAlt)thr=thrCurve(thr);
     // On the ground: after a crash (tilted over 60 deg or upside down) or with the
     // throttle under hover the quad lies still - motors idle, it turns itself
     // upright (yaw kept) and stays standing. Throttle above hover takes off again.
@@ -123,7 +129,7 @@ static void fly(float thr,float yaw,float pit,float rol,bool lb,bool rb,float dt
     }
     float Tmax=tune::g("twr")*9.81f;
     float T=resting?0.f:Tmax*powf(std::clamp(thr,0.f,1.f),1.5f);
-    if((tune::altHold||hovering)&&!resting){
+    if((tune::altHold||holdAlt||hovering)&&!resting){
         if(hovering&&tune::layout==1&&tune::thrIn!=2)rawThr=hoverThr();   // trigger / 50 % stick: just hold   // throttle = climb / sink rate (deadband round hover), thrust tilt-compensated
         float hv=hoverThr(),c=rawThr>hv?(rawThr-hv)/std::max(.05f,1-hv):(rawThr-hv)/std::max(.05f,hv);
         c=std::clamp(c,-1.f,1.f);c=fabsf(c)<.08f?0.f:copysignf((fabsf(c)-.08f)/.92f,c);

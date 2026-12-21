@@ -51,6 +51,7 @@ The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3
 | `spatial.h` | game audio: listener at the drone, distance-based gain focus |
 | `buzz.h` | drone sound: 4 motors synthesised in an own thread, played with XAudio2 - see SOUND.md |
 | `tune.h` | settings and presets in MXB-UI (F8), MXB-UI interface hiding (plugin API 3) |
+| `i18n.h` | translations: `tr` / `tw`, language files `lang/<code>.json`, the OSD's extra characters - see I18N.md |
 | `share.h` | settings export / import: one page as a text code `FPVD1;<page>;key=value;...`, validated on import (used by `tune.h`) |
 | `hwwatch.h` | developer tool: hardware watchpoint on a game address (`hwwatch.flag`) |
 | `mxbui_plugin_api.h` | MXB-UI plugin API (copied from the mxb-ui repo, API 3) |
