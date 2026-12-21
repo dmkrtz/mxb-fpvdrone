@@ -4,7 +4,29 @@
 // Same drawing path as another player's drone (model::drawRemote), the game's own camera as the view.
 namespace showroom {
 static bool rideOn(){return tune::g("show_ride")>.5f&&*H->stage==2&&!drone::enabled&&online::sceneSeen&&H->abi>=8&&H->event;}
+// Main menu: the game draws its own 3D scene there (the bike); when the camera hook saw it (sceneSeen), the drone hovers in that scene,
+// above and beside the middle of the picture, turned toward the viewer. Otherwise osd.h draws the turntable panel.
+static bool menuScene(){return tune::g("show_menu")>.5f&&*H->stage==0&&!drone::enabled&&chase::frame.count==0&&online::sceneSeen&&H->frame3d->haveProj;}
+static void drawMenu(){
+    static ULONGLONG logAt;
+    if(tune::g("show_menu")>.5f&&*H->stage==0&&GetTickCount64()>logAt){logAt=GetTickCount64()+4000;
+        const float* W=H->camera->game;fx::note("showroom: menu scene=%d proj=%d cam %.2f %.2f %.2f fwd %.2f %.2f %.2f\n",online::sceneSeen,H->frame3d->haveProj,W[3],W[7],W[11],W[2],W[6],W[10]);}
+    if(!menuScene())return;
+    const float* W=H->camera->game;
+    float eye[3]={W[3],W[7],W[11]};for(float x:eye)if(!std::isfinite(x))return;
+    float f[3]={W[2],W[6],W[10]},r[3]={W[0],W[4],W[8]},u[3]={W[1],W[5],W[9]};
+    float p[6];for(int i=0;i<3;i++)p[i]=eye[i]+f[i]*3.2f+r[i]*.9f+u[i]*.7f;
+    p[3]=atan2f(eye[0]-p[0],eye[2]-p[2]);p[4]=0;p[5]=.2f;
+    float t=float(GetTickCount64()%100000)/1000.f;p[1]+=.05f*sinf(t*1.7f);p[3]+=.5f*sinf(t*.5f);
+    float view[16];memset(view,0,sizeof view);view[15]=1;
+    for(int a=0;a<3;a++)for(int c=0;c<3;c++)view[a*4+c]=W[a*4+c];
+    for(int j=0;j<3;j++)for(int i=0;i<3;i++)view[12+j]-=view[i*4+j]*eye[i];
+    for(int c=0;c<4;c++)view[c*4+2]=-view[c*4+2];
+    float cam[2]={0.f,tune::g("uptilt")};
+    model::drawRemote(p,rtmodel::active?&rtmodel::cur:nullptr,view,eye,cam);
+}
 static void drawRide(){
+    drawMenu();
     if(!rideOn()||!H->frame3d->haveProj)return;
     const race::Rider* me=nullptr;int num=H->event->ownNum;
     for(int i=0;i<chase::frame.count;i++)if(chase::frame.riders[i].id==num){me=&chase::frame.riders[i];break;}
