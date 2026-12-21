@@ -103,6 +103,10 @@ static P ps[]={
  {"ctl_preset","Controller response","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // 0 Precise, 1 Standard, 2 Aggressive, 3 Custom
  {"hint_mode","OSD control hints","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // alpha.5d: 0 Minimal, 1 Contextual (default), 2 Extended, 3 Off (alpha.6.1 names: Compact, Full, Full + list, Off - the values keep their meaning)
  {"show_menu","Show the drone in the main menu","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.7.2-led.2: turntable panel in the main menu (osd.h menuShowroom)
+ {"show_x","Menu drone: left / right","hidden",0,-150,150,5,"%+.0f cm",{0,0,0},true},   // alpha.7.2-led.15: shift of the menu drone in the menu scene (showroom.h): world X, height, world Z
+ {"show_y","Menu drone: height","hidden",0,-100,150,5,"%+.0f cm",{0,0,0},true},
+ {"show_z","Menu drone: forward / back","hidden",0,-150,150,5,"%+.0f cm",{0,0,0},true},
+ {"show_size","Menu drone: size","hidden",100,30,250,5,"%.0f %%",{100,100,100},true},
  {"show_ride","Show the drone beside my rider","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // alpha.7.2-led.2: hovering next to the own bike while riding with the game camera (showroom.h)
  {"osd_telem","HUD: telemetry","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the value cells of the bottom panel
  {"osd_rider","HUD: rider information","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the rider plate
@@ -454,6 +458,10 @@ static std::string json(){
             std::string last=ch("d_cam","Action camera",dCam,"[\"None\",\"GoPro\",\"Naked GoPro (small)\"]");last.pop_back();s+=last;s+=modelItems();
             s+=std::string(",{\"type\":\"heading\",\"label\":\"Showroom\"},{\"type\":\"toggle\",\"id\":\"show_menu\",\"label\":\"Show the drone in the main menu\",\"value\":")+(g("show_menu")>.5f?"true":"false")+"}";
             s+=std::string(",{\"type\":\"toggle\",\"id\":\"show_ride\",\"label\":\"Show the drone beside my rider (riding, game camera)\",\"value\":")+(g("show_ride")>.5f?"true":"false")+"}";
+            {auto sl=[](const char* id){for(auto&p:ps)if(!strcmp(p.id,id)){char tx[64],b[512];snprintf(tx,64,p.fmt,p.v);
+                snprintf(b,512,",{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
+                    p.id,p.label,p.v,p.mn,p.mx,p.st,tx,fabsf(p.v-p.def[1])>1e-4f?"true":"false");return std::string(b);}return std::string();};
+             s+=sl("show_x")+sl("show_z")+sl("show_y")+sl("show_size");}
             first=false;}
         if(i==4){
             auto B=[](bool b){return std::string(b?"true":"false");};
