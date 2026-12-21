@@ -15,7 +15,7 @@ static void drawMenu(){
     const float* W=H->camera->game;
     float eye[3]={W[3],W[7],W[11]};for(float x:eye)if(!std::isfinite(x))return;
     float f[3]={W[2],W[6],W[10]},r[3]={W[0],W[4],W[8]},u[3]={W[1],W[5],W[9]};
-    float p[6];for(int i=0;i<3;i++)p[i]=eye[i]+f[i]*3.2f+r[i]*.9f+u[i]*.7f;
+    float p[6];for(int i=0;i<3;i++)p[i]=eye[i]+f[i]*1.5f+r[i]*.5f+u[i]*.4f;
     p[3]=atan2f(eye[0]-p[0],eye[2]-p[2]);p[4]=0;p[5]=.2f;
     float t=float(GetTickCount64()%100000)/1000.f;p[1]+=.05f*sinf(t*1.7f);p[3]+=.5f*sinf(t*.5f);
     float view[16];memset(view,0,sizeof view);view[15]=1;
