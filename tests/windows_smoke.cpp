@@ -1,0 +1,5 @@
+#include <windows.h>
+#include <iostream>
+#include <cstring>
+int main(int argc,char**argv){if(argc!=3)return 1;HMODULE core=LoadLibraryA(argv[1]);if(!core){std::cerr<<"Cannot load core DLL: "<<GetLastError()<<"\n";return 2;}auto getCore=GetProcAddress(core,"GetCore");auto tag=(const char*)GetProcAddress(core,"FPVCORE_TAG");if(!getCore||!tag||std::strncmp(tag,"FPVCORE-VERSION:",16)!=0||!GetProcAddress(core,"MXBUI_UpdateInfo")){std::cerr<<"Missing core exports\n";return 3;}using NullProbe=const void*(*)(const void*);if(((NullProbe)getCore)(nullptr)!=nullptr)return 4;std::cout<<"PASS core DLL load, exports and null-host guard\n";
+HMODULE loader=LoadLibraryA(argv[2]);if(!loader){std::cerr<<"Cannot load loader: "<<GetLastError()<<"\n";return 5;}for(auto name:{"GetInterfaceVersion","GetModDataVersion","GetModID","Startup","Shutdown","MXBUI_UpdateInfo"})if(!GetProcAddress(loader,name)){std::cerr<<"Missing loader export "<<name<<"\n";return 6;}std::cout<<"PASS loader DLL load and plugin exports\n";FreeLibrary(loader);FreeLibrary(core);return 0;}

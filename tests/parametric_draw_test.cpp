@@ -1,0 +1,26 @@
+#include <string>
+#include <vector>
+#include <cmath>
+#include <cstring>
+#include <cstdlib>
+#include <algorithm>
+#include <memory>
+#include <fstream>
+#include <sstream>
+#include <iostream>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <cassert>
+namespace i18n{static std::string tr(const char*s,const std::vector<std::string>& values={}){return s;}}
+#include "../rtmodel.h"
+using ULONGLONG=unsigned long long;static ULONGLONG clockMs=100;static ULONGLONG GetTickCount64(){clockMs+=16;return clockMs;}
+enum{GL_DEPTH_TEST,GL_LEQUAL,GL_TEXTURE_2D,GL_CULL_FACE,GL_BLEND,GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_TRIANGLES,GL_TRUE,GL_FALSE};
+static void glEnable(int){}static void glDisable(int){}static void glDepthFunc(int){}static void glDepthMask(int){}static void glBlendFunc(int,int){}static void glBegin(int){}static void glEnd(){}static void glColor4f(float r,float g,float b,float a){assert(std::isfinite(r)&&std::isfinite(g)&&std::isfinite(b)&&std::isfinite(a));}
+namespace acro{static bool active=false,armed=true;}
+namespace model{static float S=1.2f,alpha=1,camTilt=0,camPan=0;static size_t submitted=0;
+static void mat(float,float,float,float,float){}static void nrm(float x,float y,float z){assert(std::abs(std::sqrt(x*x+y*y+z*z)-1)<1e-4);}
+static void vtx(float x,float y,float z){assert(std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z));submitted++;}
+#include "../parametric_draw.h"
+}
+int main(int argc,char**argv){for(int i=1;i<argc;i++){std::ifstream f(argv[i]);std::ostringstream s;s<<f.rdbuf();rtmodel::Model m;auto result=rtmodel::parse(s.str(),m);if(!result.ok||!m.param)return 1;model::submitted=0;model::parametricDraw(*m.param);if(!model::submitted||model::S!=1.2f||model::alpha!=1)return 2;for(int frame=0;frame<60;frame++){model::parametricDraw(*m.param);clockMs+=16;}std::cout<<"PASS draw "<<argv[i]<<" vertices="<<model::submitted<<"\n";}return 0;}

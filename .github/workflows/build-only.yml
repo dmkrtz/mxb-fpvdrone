@@ -26,6 +26,14 @@ jobs:
         run: |
           .\build.ps1
           if ($LASTEXITCODE) { throw 'build' }
+      - name: Verify native geometry against Studio fixtures
+        shell: powershell
+        run: |
+          $env:PARAMETRIC_TEST=(Resolve-Path build/Release/parametric_test.exe).Path
+          node tests/check_parity.mjs
+          if ($LASTEXITCODE) { throw 'Parametric geometry parity' }
+          node tests/relay_parametric_test.cjs
+          if ($LASTEXITCODE) { throw 'Parametric relay validation' }
       - name: Stage the test package
         shell: powershell
         run: |
@@ -35,6 +43,9 @@ jobs:
           New-Item -ItemType Directory -Force "$d/mxb_fpvdrone/prompts" | Out-Null
           Copy-Item build/Release/mxb_fpvdrone.dlo "$d/"
           Copy-Item build/Release/core/fpvdrone_core.dll "$d/mxb_fpvdrone/"
+          New-Item -ItemType Directory -Force "$d/mxb_fpvdrone/drones" | Out-Null
+          Copy-Item fixtures/parametric/*.json "$d/mxb_fpvdrone/drones/"
+          Copy-Item docs/PARAMETRIC-ALPHA-7.2.md "$d/"
           Copy-Item assets/prompts/* "$d/mxb_fpvdrone/prompts/"
           New-Item -ItemType Directory -Force "$d/mxb_fpvdrone/lang" | Out-Null
           Copy-Item lang/*.json "$d/mxb_fpvdrone/lang/"

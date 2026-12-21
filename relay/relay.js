@@ -45,6 +45,7 @@ const MATS = new Set(["carbon", "anod", "prop", "tpu", "glass", "light", "pcb", 
 const num = (v, lim) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim;
 const str = (v, n) => typeof v === "string" && v.length <= n && !/[\u0000-\u001f<>]/.test(v);
 function cleanModel(o) {
+  if (o && o.fmt === "mxbfpv2-parametric") return require("./parametric").cleanParametric(o);
   if (!o || typeof o !== "object" || o.fmt !== "mxbfpv1") throw new Error("fmt");
   if (!str(o.name, 40) || !str(o.type || "", 60)) throw new Error("name");
   if (!num(o.S, 10) || o.S <= 0) throw new Error("S");
