@@ -13,6 +13,30 @@ const std::unordered_map<std::string,std::string> fields={
 {"box","width height length"},{"beveledBox","width height length bevel segments"},{"roundedBox","width height length bevel segments"},{"taperedBox","width height length frontWidth frontHeight"},{"wedge","width height length frontHeight"},{"cylinder","radiusBottom radiusTop height segments"},{"ellipsoid","width height length segments rings"},{"profileHull","segments sections"},{"taperedArm","start end startWidth endWidth startHeight endHeight roll bevel segments"},{"ring","innerRadius outerRadius height segments bevel"},{"capsule","width height length segments"},{"propeller","radius blades chord thickness tip"},{"legacyArm","x0 z0 x1 z1 w0 w1 y thickness"},{"group",""}};
 for(const auto&v:list->a){if(v.t!='o')throw std::runtime_error("Invalid node");parametric::Node n;n.id=paramString(v.get("id"),64);if(n.id.empty()||ids.count(n.id))throw std::runtime_error("Duplicate or empty node id");ids[n.id]=int(model->nodes.size());n.name=paramString(v.get("name"));n.shape=paramString(v.get("shape"),32);if(!fields.count(n.shape))throw std::runtime_error("Unsupported parametric primitive");if(auto p=v.get("parent");p&&p->t!='z')n.parentId=paramString(p,64);n.position=paramVector(v.get("position"),-5000,5000);n.rotation=paramVector(v.get("rotation"),-3600,3600);n.scale=paramVector(v.get("scale"),-10,10);if(std::abs(n.scale.x)<.01||std::abs(n.scale.y)<.01||std::abs(n.scale.z)<.01)throw std::runtime_error("Singular component scale");n.visible=paramBool(v.get("visible"),true);
 std::string mat=paramString(v.get("material"),32);if(mat=="mattePlastic")n.material={.15,16,1,false};else if(mat=="glossyPlastic")n.material={.45,60,1,false};else if(mat=="carbon")n.material={.22,28,1,false};else if(mat=="rubber")n.material={.04,8,1,false};else if(mat=="aluminium")n.material={.9,90,1,false};else if(mat=="darkMetal")n.material={.5,45,1,false};else if(mat=="cameraGlass")n.material={.7,60,1,false};else if(mat=="transparent")n.material={.25,40,.35,false};else if(mat=="emissiveLED")n.material={.1,8,1,true};else throw std::runtime_error("Unsupported parametric material");
+if(const V* led=v.get("led")){
+    using L=parametric::Led;
+    if(!n.material.emissive || led->t!='o') throw std::runtime_error("Expected LED settings on emissiveLED");
+    auto& l=n.led;
+    if(auto field=led->get("mode")){
+        auto mode=paramString(field,8);
+        if(mode=="blink") l.mode=L::Blink;
+        else if(mode=="flash") l.mode=L::Flash;
+        else if(mode=="double") l.mode=L::Double;
+        else if(mode!="steady") throw std::runtime_error("Invalid LED mode");
+    }
+    if(l.mode==L::Flash || l.mode==L::Double){l.on=80;l.pause=920;}
+    for(const auto& item:led->o){
+        const auto& key=item.first;
+        if(key=="mode") continue;
+        if(key=="brightness"){l.brightness=paramNumber(&item.second,0,1);continue;}
+        double ms=paramNumber(&item.second,key=="phase"?0:40,key=="phase"?39999:10000);
+        if(ms!=std::floor(ms)) throw std::runtime_error("Expected integer LED milliseconds");
+        if(key=="on") l.on=unsigned(ms);
+        else if(key=="pause") l.pause=unsigned(ms);
+        else if(key=="phase") l.phase=unsigned(ms);
+        else throw std::runtime_error("Unknown LED option");
+    }
+}
 std::string color=paramString(v.get("color"),7);if(color.size()!=7||color[0]!='#')throw std::runtime_error("Expected HEX colour");auto channel=[&](int i){auto digit=[](char c){if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;if(c>='A'&&c<='F')return c-'A'+10;throw std::runtime_error("Invalid HEX colour");};double x=(digit(color[i])*16+digit(color[i+1]))/255.;return x<=.04045?x/12.92:std::pow((x+.055)/1.055,2.4);};n.color={channel(1),channel(3),channel(5)};
 const auto*params=v.get("params");auto required=paramWords(fields.at(n.shape).c_str());if(!params||params->t!='o'||params->o.size()!=required.size())throw std::runtime_error("Invalid primitive parameter fields");for(const auto&key:required){const V*p=params->get(key.c_str());if(key=="start"||key=="end"){auto value=paramVector(p,-2500,2500);if(key=="start")n.params.start=value;else n.params.end=value;continue;}if(key=="sections"){if(!p||p->t!='a'||p->a.size()<2||p->a.size()>16)throw std::runtime_error("Profile needs 2 to 16 sections");double last=-2501;for(const auto&section:p->a){if(section.t!='o'||section.o.size()!=8)throw std::runtime_error("Invalid profile section");parametric::Section s;s.z=paramNumber(section.get("z"),-2500,2500);if(s.z<=last)throw std::runtime_error("Profile sections must increase in Z");last=s.z;s.width=paramNumber(section.get("width"),.1,2000);s.height=paramNumber(section.get("height"),.1,1000);s.y=paramNumber(section.get("y"),-1000,1000);s.x=paramNumber(section.get("x"),-1000,1000);s.top=paramNumber(section.get("top"),0,500);s.bottom=paramNumber(section.get("bottom"),0,500);s.roundness=paramNumber(section.get("roundness"),0,1);n.params.sections.push_back(s);}continue;}
 double number=paramNumber(p,-2500,2500);if(key=="segments"||key=="rings"||key=="blades"){int low=key=="rings"||key=="blades"?2:(n.shape=="cylinder"||n.shape=="ring"||n.shape=="ellipsoid"?3:1),high=key=="blades"?5:(key=="segments"&&(n.shape=="profileHull"||n.shape=="roundedBox"||n.shape=="beveledBox"||n.shape=="capsule"||n.shape=="taperedArm")?3:32);if(number!=std::floor(number)||number<low||number>high)throw std::runtime_error("Unsupported tessellation count");}else if(key=="roll"||key=="x0"||key=="x1"||key=="z0"||key=="z1"||key=="y"){}else if(key=="bevel"||key=="tip"||key=="radiusBottom"||key=="radiusTop"){if(number<0)throw std::runtime_error("Negative primitive size");}else if(number<=0)throw std::runtime_error("Nonpositive primitive size");n.params.scalars[key]=number;}

@@ -14,12 +14,13 @@ static void parametricDraw(const parametric::Model&m,parametric::Vec eye={1000,7
     for(int pass=0;pass<2;pass++){
         if(pass){glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);}else glDisable(GL_BLEND);
         for(size_t i=0;i<m.nodes.size();i++){const auto&node=m.nodes[i];if(node.mesh.empty()||!visible(i))continue;bool rotor=node.animation==parametric::Node::Rotor;bool translucent=node.material.alpha<1||(rotor&&rpm>.01f);if(translucent!=(pass==1))continue;
-            alpha=float(node.material.alpha)*(rotor?1-rpm*.88f:1.f);mat(float(node.color.x),float(node.color.y),float(node.color.z),float(node.material.spec),float(node.material.shin));
+            const auto base=node.material.emissive ? node.color*node.led.level(now) : node.color;
+            alpha=float(node.material.alpha)*(rotor?1-rpm*.88f:1.f);mat(float(base.x),float(base.y),float(base.z),float(node.material.spec),float(node.material.shin));
             glBegin(GL_TRIANGLES);for(size_t v=0;v+2<node.mesh.size();v+=3){
                 auto normal=transforms[i].normal(node.mesh[v].n),center=transforms[i].point((node.mesh[v].p+node.mesh[v+1].p+node.mesh[v+2].p)*(1./3));
-                auto color=parametric::shade(node.color,normal,eye-center,node.material);glColor4f(float(color.x),float(color.y),float(color.z),alpha);
+                auto color=parametric::shade(base,normal,eye-center,node.material);glColor4f(float(color.x),float(color.y),float(color.z),alpha);
                 for(int k=0;k<3;k++){auto p=transforms[i].point(node.mesh[v+k].p);vtx(float(p.x)*.001f,float(p.y)*.001f,float(p.z)*.001f);}}glEnd();
-            if(rotor&&rpm>.01f){double radius=node.params.get("radius");alpha=.13f*rpm;glColor4f(float(parametric::displayRGB(node.color.x)),float(parametric::displayRGB(node.color.y)),float(parametric::displayRGB(node.color.z)),alpha);glBegin(GL_TRIANGLES);for(int k=0;k<24;k++){double a=k*2*parametric::PI/24,b=(k+1)*2*parametric::PI/24;for(auto p:{parametric::Vec{0,0,0},parametric::Vec{radius*std::cos(b),0,radius*std::sin(b)},parametric::Vec{radius*std::cos(a),0,radius*std::sin(a)}}){auto w=transforms[i].point(p);vtx(float(w.x)*.001f,float(w.y)*.001f,float(w.z)*.001f);}}glEnd();}
+            if(rotor&&rpm>.01f){double radius=node.params.get("radius");alpha=.13f*rpm;glColor4f(float(parametric::displayRGB(base.x)),float(parametric::displayRGB(base.y)),float(parametric::displayRGB(base.z)),alpha);glBegin(GL_TRIANGLES);for(int k=0;k<24;k++){double a=k*2*parametric::PI/24,b=(k+1)*2*parametric::PI/24;for(auto p:{parametric::Vec{0,0,0},parametric::Vec{radius*std::cos(b),0,radius*std::sin(b)},parametric::Vec{radius*std::cos(a),0,radius*std::sin(a)}}){auto w=transforms[i].point(p);vtx(float(w.x)*.001f,float(w.y)*.001f,float(w.z)*.001f);}}glEnd();}
         }
     }
     if(srgb)glEnable(0x8DB9);

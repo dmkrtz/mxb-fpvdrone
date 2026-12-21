@@ -36,7 +36,18 @@ struct Matrix{std::array<double,16>a{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};Vec point(
 inline Matrix operator*(const Matrix&l,const Matrix&r){Matrix o;for(int c=0;c<4;c++)for(int row=0;row<4;row++){o.a[c*4+row]=0;for(int k=0;k<4;k++)o.a[c*4+row]+=l.a[k*4+row]*r.a[c*4+k];}return o;}
 inline Matrix transform(Vec position,Vec rotation,Vec scale){double x=rotation.x*PI/180,y=rotation.y*PI/180,z=rotation.z*PI/180;Matrix T,X,Y,Z,S;T.a[12]=position.x;T.a[13]=position.y;T.a[14]=position.z;X.a[5]=X.a[10]=std::cos(x);X.a[6]=std::sin(x);X.a[9]=-std::sin(x);Y.a[0]=Y.a[10]=std::cos(y);Y.a[2]=-std::sin(y);Y.a[8]=std::sin(y);Z.a[0]=Z.a[5]=std::cos(z);Z.a[1]=std::sin(z);Z.a[4]=-std::sin(z);S.a[0]=scale.x;S.a[5]=scale.y;S.a[10]=scale.z;return T*X*Y*Z*S;}
 struct Material{double spec=.15,shin=16,alpha=1;bool emissive=false;};
-struct Node{std::string id,name,parentId,shape;int parent=-1;Params params;Vec position,rotation,scale{1,1,1},color;Material material;bool visible=true;enum Animation{None,Rotor,Gimbal}animation=None;int direction=1,axis=0;double minimum=-80,maximum=35;Mesh mesh;};
+struct Led {
+    enum Mode { Steady, Blink, Flash, Double } mode=Steady;
+    unsigned on=500, pause=500, phase=0;
+    double brightness=1;
+    double level(unsigned long long ms) const {
+        if(mode==Steady) return brightness;
+        const unsigned cycle=(mode==Double ? 3 : 1)*on+pause;
+        const unsigned t=unsigned((ms%cycle+phase)%cycle);
+        return (t<on || (mode==Double && t>=2*on && t<3*on)) ? brightness : 0;
+    }
+};
+struct Node{Led led;std::string id,name,parentId,shape;int parent=-1;Params params;Vec position,rotation,scale{1,1,1},color;Material material;bool visible=true;enum Animation{None,Rotor,Gimbal}animation=None;int direction=1,axis=0;double minimum=-80,maximum=35;Mesh mesh;};
 struct Model{std::vector<Node>nodes;size_t triangles=0;double radius=100;Vec center;};
 inline std::vector<Matrix> matrices(const Model&m,double spin=0,double cameraTilt=0,double cameraPan=0){std::vector<Matrix> out(m.nodes.size());std::vector<unsigned char>done(m.nodes.size());auto calc=[&](auto&&self,int i)->void{if(done[i])return;const auto&n=m.nodes[i];Vec rotation=n.rotation;if(n.animation==Node::Rotor)rotation.y+=spin*n.direction*180/PI;if(n.animation==Node::Gimbal){double*angle=n.axis==0?&rotation.x:n.axis==1?&rotation.y:&rotation.z;*angle=std::clamp(*angle+(n.axis==0?-cameraTilt:n.axis==1?cameraPan:0),n.minimum,n.maximum);}out[i]=transform(n.position,rotation,n.scale);if(n.parent>=0){self(self,n.parent);out[i]=out[n.parent]*out[i];}done[i]=1;};for(int i=0;i<int(m.nodes.size());i++)calc(calc,i);return out;}
 }
