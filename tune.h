@@ -102,7 +102,7 @@ static P ps[]={
  {"in_diag","Controller preview on the OSD","hidden",0,0,1,1,"%.0f",{0,0,0},true},
  {"ctl_preset","Controller response","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // 0 Precise, 1 Standard, 2 Aggressive, 3 Custom
  {"hint_mode","OSD control hints","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // alpha.5d: 0 Minimal, 1 Contextual (default), 2 Extended, 3 Off (alpha.6.1 names: Compact, Full, Full + list, Off - the values keep their meaning)
- {"show_menu","Show the drone in the main menu","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // alpha.7.2-led.2: turntable panel in the main menu (osd.h menuShowroom)
+ {"show_menu","Show the drone in the main menu","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.7.2-led.2: turntable panel in the main menu (osd.h menuShowroom)
  {"show_ride","Show the drone beside my rider","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // alpha.7.2-led.2: hovering next to the own bike while riding with the game camera (showroom.h)
  {"osd_telem","HUD: telemetry","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the value cells of the bottom panel
  {"osd_rider","HUD: rider information","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the rider plate
