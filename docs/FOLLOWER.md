@@ -170,3 +170,7 @@ Ankunftszeit-basierter Jitterpuffer: Verzögerung = Lücke + 3·Abweichung + 30 
 - New key `swing` (F8 > Follow, 0-100 %): in follow style Consistent the drone swings out around the rider in corners (the Dynamic corner orbit, scaled) at an unchanged distance, and above 0 it also climbs slightly before a jump. 0 = alpha 6 behaviour (existing profiles keep it). Classic Chase 60 %, Broadcast 40 % (orbit 65), Hybrid 0.
 - Follow log: Ctrl+D toggles `debug`; while Follow runs, 20 lines/s `flwcsv,...` go to the plugin log (header once). 40 columns: time, rider id, mode, rider pos/vel, drone offset/vel, horizontal distance, behind/lateral, gap, goal, orbit, air, ramp, crash state, wall/cut, switch timer, commanded velocity, base height, pace, formation offsets, idle timer, dt. Use it to measure closeness at jumps, ramps, crashes and wall cuts.
 - The simplified model in `tools/follow61_test.cpp` does not reproduce the 3 m closeness from the recordings; the cause is not yet measured.
+
+## Follower pumping in halls (1.1.7)
+
+Report from a supercross hall: the drone closed in on the rider and backed off again over rhythm sections. Cause: the line-of-sight check (`zbuf::wall`) treated roof beams and lights, seen from below while the drone climbed for a jump, as a wall (cell top far above its floor) and pulled the goal in (fast in, slow out). Now only surfaces at most 1 m above the eye count as a wall top, walls are 1.2-6 m tall, the pull-in is slower (4/s) and holds 0.6 s before it relaxes (1.2/s).

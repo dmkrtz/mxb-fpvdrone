@@ -470,7 +470,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
             if(fix61c::wallTestAllowed(speed.y,air))   // (alpha.6.1c: a ramp, a jump face or a landing is not a wall)
             for(float s=1.5f;s<=L+1.f;s+=.5f){V q=p+n*s;if(zbuf::wall(q.x,q.z,p.y+.3f)){freeL=s-1.2f;break;}}
             float want=std::clamp(freeL/L,3.3f/L,1.f);
-            cut+=(want-cut)*(1-expf(-(want<cut?10.f:2.f)*dt));blocked=cut<.97f;
+            static float hold;if(want<cut)hold=.6f;else hold=std::max(0.f,hold-dt);   // (1.1.7: no quick in-out: after a pull-in the distance stays 0.6 s)
+            cut+=(want-cut)*(1-expf(-(want<cut?4.f:(hold>0?0.f:1.2f))*dt));blocked=cut<.97f;
             goal=p+n*(L*std::min(cut,1.f));}}
         // Standing rider. Dynamic (1.3.2): slowly orbit around him, pull out and up for a reveal. Consistent (alpha.6.1): nothing of the kind - the drone holds the
         // chosen position (behind him); only the stick flies round him, and the side chosen stays until he rides again.

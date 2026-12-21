@@ -142,7 +142,9 @@ static void process(const float* row,const Slot& s){
         // lowest surface seen in the cell: a fence or tyre is hit at its face too,
         // so its cell settles at its foot - only the terrain stays
         auto k=key(x,zz);auto it=surf.find(k);
-        {auto t=top.find(k);if(t==top.end())top[k]=y;else if(y>t->second)t->second=y;}   // highest: fences, walls
+        // highest: fences, walls. Only what is at most 1 m above the eye: roof beams, rafters and
+        // lights of a hall are seen from below and are no wall (they made the follower pump in and out)
+        if(y<=eye[1]+1.f){auto t=top.find(k);if(t==top.end())top[k]=y;else if(y>t->second)t->second=y;}
         if(it==surf.end())surf[k]=y;else if(y<it->second)it->second=y;
         hits++;
     }
@@ -180,6 +182,7 @@ static bool overhang(float x,float z,float y,float& floor){
 static bool wall(float x,float z,float y){
     auto k=key(x,z);auto t=top.find(k);if(t==top.end())return false;
     auto b=surf.find(k);if(b==surf.end())return false;
-    return t->second-b->second>1.2f&&y<t->second+.2f;
+    float h=t->second-b->second;   // a wall stands on the ground: 1.2-6 m, taller is a ceiling or a roof
+    return h>1.2f&&h<6.f&&y<t->second+.2f;
 }
 }
