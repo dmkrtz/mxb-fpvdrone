@@ -3,6 +3,12 @@
 // lights in the real scene. Setting show_ride (F8 > Drone design > Showroom). Display only: nothing here moves or controls anything.
 // Same drawing path as another player's drone (model::drawRemote), the game's own camera as the view.
 namespace showroom {
+// Development aid: plugins\mxb_fpvdrone\fpvdrone_showroom.txt "x y z size" (world metres, size in percent) replaces the F8 sliders and the anchor; re-read twice a second.
+static bool devPose(float* o){
+    static ULONGLONG at;static bool have;static float v[4];
+    if(GetTickCount64()>at){at=GetTickCount64()+500;have=false;
+        FILE* f=nullptr;if(!_wfopen_s(&f,(root/L"fpvdrone_showroom.txt").c_str(),L"r")&&f){have=fscanf(f,"%f %f %f %f",v,v+1,v+2,v+3)==4;fclose(f);}}
+    if(have)memcpy(o,v,sizeof v);return have;}
 static bool rideOn(){return tune::g("show_ride")>.5f&&*H->stage==2&&!drone::enabled&&online::sceneSeen&&H->abi>=8&&H->event;}
 // Main menu: the game draws its own 3D scene there (the bike); when the camera hook saw it (sceneSeen), the drone hovers in that scene,
 // above and beside the middle of the picture, turned toward the viewer. Otherwise osd.h draws the turntable panel.
@@ -17,7 +23,9 @@ static void drawMenu(){
     float f[3]={W[2],W[6],W[10]},r[3]={W[0],W[4],W[8]},u[3]={W[1],W[5],W[9]};
     // World-fixed: the menu bike stands at the world origin and the menu camera orbits it (show mode, home camera, zoom). The point is above and behind the
     // rear wheel on the side the standard menu view shows at the left (taken from that view: camera -1.30 1.03 -1.93, 2.6 m ahead, 0.7 left, 0.45 up).
-    float p[6]={-.37f+tune::g("show_x")*.01f,.95f+tune::g("show_y")*.01f,.62f+tune::g("show_z")*.01f,0,0,0};   // + the sliders of F8 > Drone design > Showroom (cm)
+    float dev[4],sz=tune::g("show_size")*.01f;
+    float p[6]={-.8f+tune::g("show_x")*.01f,1.45f+tune::g("show_y")*.01f,.7f+tune::g("show_z")*.01f,0,0,0};
+    if(devPose(dev)){p[0]=dev[0];p[1]=dev[1];p[2]=dev[2];sz=dev[3]*.01f;}   // + the sliders of F8 > Drone design > Showroom (cm)
     p[3]=atan2f(eye[0]-p[0],eye[2]-p[2]);p[4]=0;p[5]=.2f;
     // hovering like a real quad on a gentle breeze: slow, uneven drift (two sines each, unrelated periods), small bank / tilt changes, a small yaw wander
     float t=float(GetTickCount64()%1000000)/1000.f;
@@ -34,7 +42,7 @@ static void drawMenu(){
         for(int i=0;i<4;i++)v[i]=view[i]*p[0]+view[4+i]*p[1]+view[8+i]*p[2]+view[12+i];
         for(int i=0;i<4;i++)c[i]=P[i]*v[0]+P[4+i]*v[1]+P[8+i]*v[2]+P[12+i]*v[3];
         fx::note("showroom: drone at %.2f %.2f %.2f, view z %.2f, ndc %.2f %.2f w %.2f\n",p[0],p[1],p[2],v[2],c[3]!=0?c[0]/c[3]:0.f,c[3]!=0?c[1]/c[3]:0.f,c[3]);}}
-    model::sizeMul=std::clamp(tune::g("show_size")*.01f,.3f,2.5f);
+    model::sizeMul=std::clamp(sz,.3f,2.5f);
     model::drawRemote(p,rtmodel::active?&rtmodel::cur:nullptr,view,eye,cam);
     model::sizeMul=1.f;
 }
