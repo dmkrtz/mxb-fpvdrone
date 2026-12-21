@@ -24,7 +24,7 @@ static void drawMenu(){
     // World-fixed: the menu bike stands at the world origin and the menu camera orbits it (show mode, home camera, zoom). The point is above and behind the
     // rear wheel on the side the standard menu view shows at the left (taken from that view: camera -1.30 1.03 -1.93, 2.6 m ahead, 0.7 left, 0.45 up).
     float dev[4],sz=tune::g("show_size")*.01f;
-    float p[6]={-.8f+tune::g("show_x")*.01f,1.45f+tune::g("show_y")*.01f,.7f+tune::g("show_z")*.01f,0,0,0};
+    float p[6]={-.9f+tune::g("show_x")*.01f,1.6f+tune::g("show_y")*.01f,.9f+tune::g("show_z")*.01f,0,0,0};
     if(devPose(dev)){p[0]=dev[0];p[1]=dev[1];p[2]=dev[2];sz=dev[3]*.01f;}   // + the sliders of F8 > Drone design > Showroom (cm)
     p[3]=atan2f(eye[0]-p[0],eye[2]-p[2]);p[4]=0;p[5]=.2f;
     // hovering like a real quad on a gentle breeze: slow, uneven drift (two sines each, unrelated periods), small bank / tilt changes, a small yaw wander
