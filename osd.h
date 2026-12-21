@@ -542,6 +542,14 @@ static void menuShowroom(const GLint* vp){
     col(1,1,1,.16f);roundRect(x0,y0,x0+bw,y0+bh,16*u,false,1.3f*u);
     col(OR,OG,OB,1);thick(x0,y0+52*u,x0,y0+16*u,3.5f*u);thick(x0+16*u,y0,x0+52*u,y0,3.5f*u);
     track=4*u;text(L"YOUR DRONE",x0+24*u,y0+14*u,20*u,1,1,1,.85f);track=0;
+    {   // diagnosis: did the panel land in the buffer? one pixel of the panel's background, read back from the default framebuffer
+        static ULONGLONG at;if(GetTickCount64()>at){at=GetTickCount64()+4000;
+            using BindFb2=void(APIENTRY*)(GLenum,GLuint);static BindFb2 bf=(BindFb2)wglGetProcAddress("glBindFramebuffer");
+            GLint rfb=0,db=0,rb=0;glGetIntegerv(0x8CAA,&rfb);glGetIntegerv(0x0C01,&db);glGetIntegerv(0x0C02,&rb);
+            unsigned char px[4]={0,0,0,0};if(bf)bf(0x8CA8,0);glFinish();
+            glReadPixels(int(x0+bw*.5f),int(Hh-(y0+bh*.5f)),1,1,GL_RGBA,GL_UNSIGNED_BYTE,px);
+            if(bf)bf(0x8CA8,GLuint(rfb));
+            fx::note("showroom: panel pixel %d %d %d %d (read fb %d, draw buffer 0x%x, read buffer 0x%x, glError 0x%x)\n",px[0],px[1],px[2],px[3],rfb,db,rb,glGetError());}}
     model::preview(int(x0+8*u),int(y0+44*u),int(bw-16*u),int(bh-52*u),int(Hh));
     glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
 }
