@@ -39,6 +39,7 @@ static void note(const char* format,...){
 #include "model.h"
 #include "osd.h"
 #include "online.h"
+#include "showroom.h"
 #include "buzz.h"
 
 // Another graphics plugin that replaces shadows (ray traced or shadow mapped)?
@@ -96,10 +97,12 @@ static void overlay(HDC dc){
     if(drone::enabled){try{shadow::draw();}catch(...){}
     try{model::draw();}catch(...){}
     try{model::aimCross();}catch(...){}}
+    try{showroom::drawRide();}catch(...){}   // alpha.7.2-led.2: own drone beside the own rider (show_ride)
     try{online::draw();}catch(...){}   // other players' drones: also while riding / spectating (game camera)
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
     try{osd::designPreview(vp);}catch(...){}
+    try{osd::menuShowroom(vp);}catch(...){}
     try{osd::controllerPreview(vp);}catch(...){}
     try{osd::quickMenuDraw(vp);}catch(...){}   // (alpha.6: also with the OSD hidden or the Action view clean; never touches the OSD setting)
     if(!drone::hideHud&&drone::view!=2&&drone::enabled)try{hud::draw(vp);}catch(...){}
@@ -201,7 +204,7 @@ static void frameInner(HDC dc){
     drone::frame(dc);
     buzz::update();
     // (also for 0.7 s after the video signal was lost: the break-up fades out)
-    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage||online::wantsOverlay())overlay(dc);
+    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage||online::wantsOverlay()||showroom::rideOn()||osd::menuShowroomOn())overlay(dc);
 }
 static void shutdown(){online::stop();fovmem::restore();drone::shutdown();buzz::stop();}
 static bool enabled(){return drone::enabled;}
