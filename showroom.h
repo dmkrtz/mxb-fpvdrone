@@ -15,7 +15,9 @@ static void drawMenu(){
     const float* W=H->camera->game;
     float eye[3]={W[3],W[7],W[11]};for(float x:eye)if(!std::isfinite(x))return;
     float f[3]={W[2],W[6],W[10]},r[3]={W[0],W[4],W[8]},u[3]={W[1],W[5],W[9]};
-    float p[6];for(int i=0;i<3;i++)p[i]=eye[i]+f[i]*2.6f+r[i]*-.7f+u[i]*.45f;
+    // World-fixed: the menu bike stands at the world origin and the menu camera orbits it (show mode, home camera, zoom). The point is above and behind the
+    // rear wheel on the side the standard menu view shows at the left (taken from that view: camera -1.30 1.03 -1.93, 2.6 m ahead, 0.7 left, 0.45 up).
+    float p[6]={-.37f,.95f,.62f,0,0,0};
     p[3]=atan2f(eye[0]-p[0],eye[2]-p[2]);p[4]=0;p[5]=.2f;
     // hovering like a real quad on a gentle breeze: slow, uneven drift (two sines each, unrelated periods), small bank / tilt changes, a small yaw wander
     float t=float(GetTickCount64()%1000000)/1000.f;
@@ -32,8 +34,6 @@ static void drawMenu(){
         for(int i=0;i<4;i++)v[i]=view[i]*p[0]+view[4+i]*p[1]+view[8+i]*p[2]+view[12+i];
         for(int i=0;i<4;i++)c[i]=P[i]*v[0]+P[4+i]*v[1]+P[8+i]*v[2]+P[12+i]*v[3];
         fx::note("showroom: drone at %.2f %.2f %.2f, view z %.2f, ndc %.2f %.2f w %.2f\n",p[0],p[1],p[2],v[2],c[3]!=0?c[0]/c[3]:0.f,c[3]!=0?c[1]/c[3]:0.f,c[3]);}}
-    // The menu scene's depth buffer (bike, backdrop) is of no use to us: start clean so nothing of the scene can hide the drone.
-    glDepthMask(GL_TRUE);glClear(GL_DEPTH_BUFFER_BIT);
     model::drawRemote(p,rtmodel::active?&rtmodel::cur:nullptr,view,eye,cam);
 }
 static void drawRide(){
