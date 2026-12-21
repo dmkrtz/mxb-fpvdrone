@@ -30,6 +30,9 @@ jobs:
         shell: powershell
         run: |
           $env:PARAMETRIC_TEST=(Resolve-Path build/Release/parametric_test.exe).Path
+          $env:LIGHTING_TEST=(Resolve-Path build/Release/lighting_test.exe).Path
+          node tests/check_lighting.mjs
+          if ($LASTEXITCODE) { throw 'Native lighting parity' }
           node tests/check_parity.mjs
           if ($LASTEXITCODE) { throw 'Parametric geometry parity' }
           node tests/relay_parametric_test.cjs
