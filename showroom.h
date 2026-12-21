@@ -15,7 +15,7 @@ static void drawMenu(){
     const float* W=H->camera->game;
     float eye[3]={W[3],W[7],W[11]};for(float x:eye)if(!std::isfinite(x))return;
     float f[3]={W[2],W[6],W[10]},r[3]={W[0],W[4],W[8]},u[3]={W[1],W[5],W[9]};
-    float p[6];for(int i=0;i<3;i++)p[i]=eye[i]+f[i]*2.6f+r[i]*-1.2f+u[i]*.7f;
+    float p[6];for(int i=0;i<3;i++)p[i]=eye[i]+f[i]*2.6f+r[i]*-.7f+u[i]*.45f;
     p[3]=atan2f(eye[0]-p[0],eye[2]-p[2]);p[4]=0;p[5]=.2f;
     // hovering like a real quad on a gentle breeze: slow, uneven drift (two sines each, unrelated periods), small bank / tilt changes, a small yaw wander
     float t=float(GetTickCount64()%1000000)/1000.f;
