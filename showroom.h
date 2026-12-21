@@ -15,12 +15,13 @@ static void drawMenu(){
     const float* W=H->camera->game;
     float eye[3]={W[3],W[7],W[11]};for(float x:eye)if(!std::isfinite(x))return;
     float f[3]={W[2],W[6],W[10]},r[3]={W[0],W[4],W[8]},u[3]={W[1],W[5],W[9]};
-    float p[6];for(int i=0;i<3;i++)p[i]=eye[i]+f[i]*1.5f+r[i]*-.7f+u[i]*.4f;
+    float p[6];for(int i=0;i<3;i++)p[i]=eye[i]+f[i]*2.6f+r[i]*-1.2f+u[i]*.7f;
     p[3]=atan2f(eye[0]-p[0],eye[2]-p[2]);p[4]=0;p[5]=.2f;
-    // hovering: it bobs, drifts on a small circle, banks and tilts a little and turns slowly to and fro
-    float t=float(GetTickCount64()%100000)/1000.f;
-    for(int i=0;i<3;i++)p[i]+=r[i]*.07f*sinf(t*.8f)+f[i]*.07f*cosf(t*.8f);
-    p[1]+=.07f*sinf(t*1.7f);p[3]+=.35f*sinf(t*.5f);p[4]=.12f*sinf(t*1.1f);p[5]=.2f+.05f*sinf(t*1.3f);
+    // hovering like a real quad on a gentle breeze: slow, uneven drift (two sines each, unrelated periods), small bank / tilt changes, a small yaw wander
+    float t=float(GetTickCount64()%1000000)/1000.f;
+    float dx=.05f*sinf(t*.61f)+.03f*sinf(t*1.37f+1.f),dz=.05f*sinf(t*.47f+2.f)+.03f*sinf(t*1.13f),dy=.035f*sinf(t*1.21f)+.02f*sinf(t*2.3f+.5f);
+    for(int i=0;i<3;i++)p[i]+=r[i]*dx+f[i]*dz;
+    p[1]+=dy;p[3]+=.18f*sinf(t*.31f)+.07f*sinf(t*.83f);p[4]=.07f*sinf(t*.71f+.3f)+.03f*sinf(t*1.7f);p[5]=.14f+.05f*sinf(t*.9f)+.02f*sinf(t*2.1f);
     float view[16];memset(view,0,sizeof view);view[15]=1;
     for(int a=0;a<3;a++)for(int c=0;c<3;c++)view[a*4+c]=W[a*4+c];
     for(int j=0;j<3;j++)for(int i=0;i<3;i++)view[12+j]-=view[i*4+j]*eye[i];
