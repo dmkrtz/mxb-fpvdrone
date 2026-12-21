@@ -531,6 +531,8 @@ static void designPreview(const GLint* vp){
 // alpha.7.2-led.2: the drone as a turntable in the main menu (no event loaded, drone off), bottom right. Display only; setting show_menu.
 static bool menuShowroomOn(){return tune::g("show_menu")>.5f&&*H->stage==0&&!drone::enabled&&chase::frame.count==0;}
 static void menuShowroom(const GLint* vp){
+    {static ULONGLONG at;if(tune::g("show_menu")>.5f&&GetTickCount64()>at){at=GetTickCount64()+4000;
+        fx::note("showroom: panel check stage=%d droneOn=%d riders=%d on=%d tex=%u vp=%d x %d\n",int(*H->stage),int(drone::enabled),chase::frame.count,int(menuShowroomOn()),unsigned(tex),vp[2],vp[3]);}}
     if(!menuShowroomOn())return;
     if(!tex||atlasGen!=i18n::generation())build();if(!tex)return;
     float W=float(vp[2]),Hh=float(vp[3]),u=Hh/1080.f,bw=520*u,bh=400*u,x0=W-bw-40*u,y0=Hh-bh-60*u;
