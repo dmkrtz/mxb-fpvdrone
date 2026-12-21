@@ -23,6 +23,13 @@ static void drawMenu(){
     for(int j=0;j<3;j++)for(int i=0;i<3;i++)view[12+j]-=view[i*4+j]*eye[i];
     for(int c=0;c<4;c++)view[c*4+2]=-view[c*4+2];
     float cam[2]={0.f,tune::g("uptilt")};
+    {static ULONGLONG at;if(GetTickCount64()>at){at=GetTickCount64()+4000;   // where it lands on the screen (ndc x y, w): -1..1 is inside the picture
+        const float* P=H->frame3d->proj;float v[4],c[4];
+        for(int i=0;i<4;i++)v[i]=view[i]*p[0]+view[4+i]*p[1]+view[8+i]*p[2]+view[12+i];
+        for(int i=0;i<4;i++)c[i]=P[i]*v[0]+P[4+i]*v[1]+P[8+i]*v[2]+P[12+i]*v[3];
+        fx::note("showroom: drone at %.2f %.2f %.2f, view z %.2f, ndc %.2f %.2f w %.2f\n",p[0],p[1],p[2],v[2],c[3]!=0?c[0]/c[3]:0.f,c[3]!=0?c[1]/c[3]:0.f,c[3]);}}
+    // The menu scene's depth buffer (bike, backdrop) is of no use to us: start clean so nothing of the scene can hide the drone.
+    glDepthMask(GL_TRUE);glClear(GL_DEPTH_BUFFER_BIT);
     model::drawRemote(p,rtmodel::active?&rtmodel::cur:nullptr,view,eye,cam);
 }
 static void drawRide(){
