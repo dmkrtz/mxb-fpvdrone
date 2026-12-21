@@ -2,3 +2,5 @@ build/
 *.log
 
 build-alpha72-cross/
+
+/render-artifacts/

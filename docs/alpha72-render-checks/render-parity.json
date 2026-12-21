@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "comparison": "Same pose, 512px, stopped rotors, neutral gimbal; real Windows WGL under Wine versus browser WebGL. Not an MX Bikes flight test.",
+  "models": [
+    {
+      "model": "falcon",
+      "triangles": 920,
+      "mean_max_channel_difference": 0.167,
+      "fraction_above_12_levels": 0.00398,
+      "studio_native_identical": true
+    },
+    {
+      "model": "orbit",
+      "triangles": 1188,
+      "mean_max_channel_difference": 0.1122,
+      "fraction_above_12_levels": 0.003,
+      "studio_native_identical": true
+    },
+    {
+      "model": "vector",
+      "triangles": 836,
+      "mean_max_channel_difference": 0.1116,
+      "fraction_above_12_levels": 0.00263,
+      "studio_native_identical": true
+    },
+    {
+      "model": "titan",
+      "triangles": 880,
+      "mean_max_channel_difference": 0.098,
+      "fraction_above_12_levels": 0.00307,
+      "studio_native_identical": true
+    },
+    {
+      "model": "wasp",
+      "triangles": 856,
+      "mean_max_channel_difference": 0.1451,
+      "fraction_above_12_levels": 0.00346,
+      "studio_native_identical": true
+    },
+    {
+      "model": "scout",
+      "triangles": 984,
+      "mean_max_channel_difference": 0.3016,
+      "fraction_above_12_levels": 0.00306,
+      "studio_native_identical": true
+    }
+  ]
+}

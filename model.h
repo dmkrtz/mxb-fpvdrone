@@ -4,7 +4,9 @@
 // A slim black 5-inch camera quad. No textures: every vertex is lit in software
 // (sun diffuse + sky/ground ambient + specular highlight + rim), with a material
 // per part - matte carbon, glossy plastic, anodised metal, glass.
+#include "parametric_lighting.h"
 namespace model {
+static float nativeEyeWorld[3];
 static float O[3],U[3][3],S=1;      // origin; unit right / up / forward (world); scale
 static float Ld[3],Vd[3],Hd[3];     // to the sun, to the camera, half vector (world)
 static float base[3],specK,shin,alpha=1;
@@ -71,6 +73,7 @@ static void parts();
 static void draw(){
     if(!drone::thirdPerson||!drone::init)return;
     auto& f=*H->frame3d;if(!f.haveProj)return;
+    for(int i=0;i<3;i++)nativeEyeWorld[i]=drone::camEye[i];
     const float* d=drone::drawn;   // eye xyz, heading, bank, nose-down tilt - of the image on screen
     float s=sinf(d[3]),c=cosf(d[3]),a=d[5],b=d[4]*1.6f;
     float f0[3]={s,0,c},r0[3]={c,0,-s};
@@ -123,7 +126,7 @@ static bool builtinOnly=false;   // drawRemote: another player without a Studio 
 #include "parametric_draw.h"
 // A drone from MXB FPV Studio (rtmodel.h): the parts list, then the spinning props.
 static void rtDraw(const rtmodel::Model& m){
-    if(m.param){parametricDraw(*m.param);return;}
+    if(m.param){parametric::Vec eye;double e[3];for(int k=0;k<3;k++)e[k]=((nativeEyeWorld[0]-O[0])*U[k][0]+(nativeEyeWorld[1]-O[1])*U[k][1]+(nativeEyeWorld[2]-O[2])*U[k][2])*1000.;eye={e[0],e[1],e[2]};parametricDraw(*m.param,eye);return;}
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
     alpha=1;const float mm=.001f;
     for(auto& p:m.parts){
@@ -261,6 +264,7 @@ static void parts(){
 // Live preview for the F8 design page: the quad turning slowly in a box (screen px,
 // top-left origin), lit from the upper left, seen a little from above.
 static void preview(int x,int y,int w,int h,int Hh){
+    for(int i=0;i<3;i++)nativeEyeWorld[i]=0;
     glEnable(GL_SCISSOR_TEST);glViewport(x,Hh-y-h,w,h);glScissor(x,Hh-y-h,w,h);
     glDepthMask(GL_TRUE);glClear(GL_DEPTH_BUFFER_BIT);
     float a=.05f*tanf(.2618f),asp=float(w)/h;
@@ -271,7 +275,7 @@ static void preview(int x,int y,int w,int h,int Hh){
     for(int k=0;k<3;k++){U[k][0]=B[k][0];U[k][1]=B[k][1]*cp-B[k][2]*sp;U[k][2]=B[k][1]*sp+B[k][2]*cp;}
     O[0]=0;O[1]=-.005f;O[2]=-.62f;S=1.2f;
     if(rtmodel::active&&rtmodel::cur.param){const auto&m=*rtmodel::cur.param;float distance=std::max(.2f,float(m.radius)*.001f*4.f/std::min(asp,1.f));O[2]=-distance;for(int axis=0;axis<3;axis++)O[axis]-=float(U[0][axis]*m.center.x+U[1][axis]*m.center.y+U[2][axis]*m.center.z)*.001f;}
-    actOn=false;camPan=0;camTilt=tune::g("uptilt");   // the design preview shows the mount angle
+    actOn=false;camPan=0;camTilt=rtmodel::active&&rtmodel::cur.param?0:tune::g("uptilt");   // native preview matches authored Studio pose
     float L[3]={-.4f,.8f,.45f},l=sqrtf(L[0]*L[0]+L[1]*L[1]+L[2]*L[2]);for(int i=0;i<3;i++)Ld[i]=L[i]/l;
     Vd[0]=0;Vd[1]=0;Vd[2]=1;float hh[3]={Ld[0],Ld[1],Ld[2]+1};l=sqrtf(hh[0]*hh[0]+hh[1]*hh[1]+hh[2]*hh[2]);for(int i=0;i<3;i++)Hd[i]=hh[i]/l;
     parts();
@@ -281,6 +285,7 @@ static void preview(int x,int y,int w,int h,int Hh){
 // Studio drone or nullptr (built-in quad). view / eye: the camera of the image on screen (the own drone's, or the
 // game's own camera while riding or spectating).
 static void drawRemote(const float* d,const rtmodel::Model* m,const float* view,const float* eye,const float* cam=nullptr){
+    for(int i=0;i<3;i++)nativeEyeWorld[i]=eye[i];
     auto& f=*H->frame3d;if(!f.haveProj)return;
     actOn=false;camPan=cam?cam[0]:0.f;camTilt=cam?cam[1]:tune::g("uptilt");   // cam: pan / tilt from the relay (O14), when the sender has it
     {float dx=d[0]-eye[0],dy=d[1]-eye[1],dz=d[2]-eye[2];if(dx*dx+dy*dy+dz*dz<.25f)return;}   // right in the lens: skip
