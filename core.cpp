@@ -102,7 +102,7 @@ static void overlay(HDC dc){
     try{online::draw();}catch(...){}   // other players' drones: also while riding / spectating (game camera)
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
-    try{osd::designPreview(vp);}catch(...){}
+    if(!menufocus::on())try{osd::designPreview(vp);}catch(...){}   // (up close in the menu the drone itself is the preview)
     if(!showroom::menuScene()&&tune::barPage!=0)try{osd::menuShowroom(vp);}catch(...){}
     try{osd::controllerPreview(vp);}catch(...){}
     try{osd::quickMenuDraw(vp);}catch(...){}   // (alpha.6: also with the OSD hidden or the Action view clean; never touches the OSD setting)
