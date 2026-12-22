@@ -607,8 +607,7 @@ static void tick(){
         if((ui=MXBUI_Load())){handle=ui->Register("fpvdrone","MXB FPV Drone",FPV_VERSION,"");if(handle<=0){ui=nullptr;return;}ui->Publish(handle,json().c_str());}else return;}
     if(ui->version>=5){static int sentLang=-1,sentOn=-1;if(sentLang!=int(i18n::generation())||sentOn!=int(barFocus)){sentLang=int(i18n::generation());sentOn=int(barFocus);   // (again when the language changes: the tooltip)
         ui->SetMenuButton(handle,"focus",i18n::tr("Show my drone up close").c_str(),
-            "M10.5 7a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0z M28.5 7a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0z M10.5 25a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0z M28.5 25a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0z "
-            "M9.5 9.5L13 13 M22.5 9.5L19 13 M9.5 22.5L13 19 M22.5 22.5L19 19 M13 13h6v6h-6z",barFocus?1:0);}}
+            "M11 8a3 3 0 1 1-6 0a3 3 0 0 1 6 0z M27 8a3 3 0 1 1-6 0a3 3 0 0 1 6 0z M11 24a3 3 0 1 1-6 0a3 3 0 0 1 6 0z M27 24a3 3 0 1 1-6 0a3 3 0 0 1 6 0z M10.1 10.1L13.5 13.5 M21.9 10.1L18.5 13.5 M10.1 21.9L13.5 18.5 M21.9 21.9L18.5 18.5 M13.5 13.5h5v5h-5z",barFocus?1:0);}}
     char e[512];bool changed=false;
     if(modelReloaded){modelReloaded=false;ui->Publish(handle,json().c_str());}
     if(takePick()){if(pendingChanged){pendingChanged=false;changed=true;}else ui->Publish(handle,json().c_str());}
