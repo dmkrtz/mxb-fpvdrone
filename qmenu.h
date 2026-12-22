@@ -155,6 +155,10 @@ inline std::string describe(const Item& i){
         {"page:adv_share","Copy a settings page as a short text code, or load such a code from the clipboard. Values are checked and limited to the allowed range."},
         {"mdl_imp","Loads a Studio drone from the clipboard (copy the file text from MXB FPV Studio first)."},
         {"mdl_clear","Back to the built-in quad."},
+        {"show_menu","Shows your drone next to the bike in the main menu of the game."},
+        {"show_ride","Shows your drone beside your own bike while you ride with the game camera. Display only, it does not fly."},
+        {"glow_size","Size of the glow around lit LEDs of Studio drones. 0 switches it off."},
+        {"glow_str","Strength of the glow around lit LEDs of Studio drones. 0 switches it off."},
         {"mdl_open","Opens the drone folder in Explorer."},
         {"reset_preset","Sets all follower and flight values back to the chosen preset. Your controls and HUD choices stay."},
         {"close","Closes the menu. Flying goes on exactly where you left it."}};
@@ -245,7 +249,8 @@ inline std::vector<Page> pages(const Env& e){
     {Page* p=mk("adv_look","Drone design");
      if(e.modelActive)add(*p,info("Studio drone: "+(e.modelName.empty()?std::string("active"):e.modelName)+" (its colours come from Studio)"));
      for(auto id:{"d_frame","d_accent","d_props","d_tpu","d_ant","d_cam"})add(*p,chs(e,id));
-     add(*p,act("mdl_imp","Load drone from clipboard"));if(e.modelActive)add(*p,act("mdl_clear","Back to the built-in quad"));add(*p,act("mdl_open","Open the drone folder"));}
+     add(*p,act("mdl_imp","Load drone from clipboard"));if(e.modelActive)add(*p,act("mdl_clear","Back to the built-in quad"));add(*p,act("mdl_open","Open the drone folder"));
+     add(*p,tgl(e,"show_menu","Show the drone in the main menu"));add(*p,tgl(e,"show_ride","Show the drone beside my rider"));numList(p,{"show_x","show_z","show_y","show_size","glow_size","glow_str"});}
     {Page* p=mk("adv_share","Share settings");
      static const std::pair<const char*,const char*> sp[]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"},{"sound","Sound"}};
      for(auto& x:sp)add(*p,act((std::string("exp_")+x.first).c_str(),(std::string("Copy code: ")+x.second).c_str()));

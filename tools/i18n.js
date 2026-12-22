@@ -100,7 +100,7 @@ function scanSource(file, src, add) {
     // the table ps[]: {"id","Label","page",...} - texts of a visible page only
     if (x.k === 'p' && x.v === '{' && t[i + 1] && t[i + 1].k === 'str' && t[i + 2] && t[i + 2].v === ',' && t[i + 3] && t[i + 3].k === 'str' && t[i + 4] && t[i + 4].v === ',' && t[i + 5] && t[i + 5].k === 'str' && t[i + 6] && t[i + 6].v === ',' && t[i + 7] && t[i + 7].k !== 'str') {
       const page = t[i + 5].v;
-      if (['follow', 'jumps', 'look', 'free', 'acro', 'cam', 'ctl', 'man'].includes(page)) add(t[i + 3].v, file);
+      if (['follow', 'jumps', 'look', 'free', 'acro', 'cam', 'ctl', 'man', 'showroom'].includes(page)) add(t[i + 3].v, file);
       // the page names: {"follow","Follower"}
     }
     if (x.k === 'p' && x.v === '{' && t[i + 1] && t[i + 1].k === 'str' && t[i + 2] && t[i + 2].v === ',' && t[i + 3] && t[i + 3].k === 'str' && t[i + 4] && t[i + 4].v === '}' && ['follow', 'jumps', 'look', 'free', 'acro', 'design'].includes(t[i + 1].v)) add(t[i + 3].v, file);
