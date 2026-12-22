@@ -2,9 +2,9 @@
 
 Status: **Planung, Stand 2 (unabhängiges Review), 18.12.2026. Nichts implementiert, gebaut oder veröffentlicht.**
 Basis: 1.3.2 (Branch `claude/project-thread-z2379i`, Commit 16087b6). Plugin-Texte bleiben Englisch, dieses Dokument ist Deutsch.
-Quellen: Stand 1 dieses Dokuments (f6226b4), Dominiks "Architecture Decisions – MXB FPV Drone 1.4" (18.12., §1 bis §13), der 1.3.2-Code (`drone.h`, `chase.h`, `acro.h`, `tune.h`, `online.h`, `pad_route.cpp`) und der MXB-UI-Code (`mxb-ui/src/loader.cpp`, `web/plugins.js`, `web/nav.js`, `documentation/MXBIKES-HTMLUI-PLUGINS.md`).
+Quellen: Stand 1 dieses Dokuments (f6226b4), dmkrtz's "Architecture Decisions – MXB FPV Drone 1.4" (18.12., §1 bis §13), der 1.3.2-Code (`drone.h`, `chase.h`, `acro.h`, `tune.h`, `online.h`, `pad_route.cpp`) und der MXB-UI-Code (`mxb-ui/src/loader.cpp`, `web/plugins.js`, `web/nav.js`, `documentation/MXBIKES-HTMLUI-PLUGINS.md`).
 
-Kennzeichnung: **[E]** = von Dominik entschieden. **[R]** = Empfehlung aus dem Review, braucht seine Bestätigung, wenn sie Produktverhalten betrifft. **[V]** = im Code geprüft. **[!]** = Widerspruch, Grenze oder neuer Konflikt.
+Kennzeichnung: **[E]** = von dmkrtz entschieden. **[R]** = Empfehlung aus dem Review, braucht seine Bestätigung, wenn sie Produktverhalten betrifft. **[V]** = im Code geprüft. **[!]** = Widerspruch, Grenze oder neuer Konflikt.
 
 ---
 
@@ -51,7 +51,7 @@ Vereinfachungen, die das Review empfiehlt: (1) eine einzige Kamera-Rig-Funktion 
 
 ## 2. Begriffe und Koordinaten
 
-**Welt:** MX Bikes, rechtshändig, `y` oben. Kurs (Yaw) ψ: Blickrichtung `f(ψ) = (sin ψ, 0, cos ψ)`, rechts `r(ψ) = (cos ψ, 0, −sin ψ)`. Positiver Yaw dreht **nach rechts** (geprüft: `d f/dψ = r`). Negativer Pan = links, passend zu Dominiks Beispiel "FPV pan −32°" für links.
+**Welt:** MX Bikes, rechtshändig, `y` oben. Kurs (Yaw) ψ: Blickrichtung `f(ψ) = (sin ψ, 0, cos ψ)`, rechts `r(ψ) = (cos ψ, 0, −sin ψ)`. Positiver Yaw dreht **nach rechts** (geprüft: `d f/dψ = r`). Negativer Pan = links, passend zu dmkrtz's Beispiel "FPV pan −32°" für links.
 
 **Winkelfunktionen:** `wrap(a)` nach (−π, π]. Jede Differenz zweier Kurse geht durch `wrap`. Glättung immer `x += (ziel−x)·(1−e^(−k·dt))`, Raten immer in °/s mal `dt`.
 
@@ -82,7 +82,7 @@ Vereinfachungen, die das Review empfiehlt: (1) eine einzige Kamera-Rig-Funktion 
 | Action Gimbal | Off (Standard), On | – | ja [E] |
 | Quick Menu | zu, offen (Seite, Zeile, Bestätigung) | – | nein |
 
-Zusätzlich getrennt (Dominik §7): Auswahl (`selectedRider`, stabile ID), Tracking-Ziel, Framing-Versatz, Autopilot-Zielpunkt, Zoom je Ansicht, OSD-Wunsch.
+Zusätzlich getrennt (dmkrtz §7): Auswahl (`selectedRider`, stabile ID), Tracking-Ziel, Framing-Versatz, Autopilot-Zielpunkt, Zoom je Ansicht, OSD-Wunsch.
 
 ### 3.2 Zulässige Kombinationen
 
@@ -262,7 +262,7 @@ Nie automatische Körperdrehung [E]. Lage aus der Physik.
 | D-Pad ←/→ | Fahrer zurück/vor | Menü zu |
 | D-Pad ↑/↓ | Montagewinkel der aktiven Kamera bzw. Top-Down-Höhe | Menü zu |
 | A / Y / B | Tabelle 7 | Menü zu |
-| X | nächster zulässiger CC-Modus [R], nicht von Dominik bestätigt (O15) | Menü zu |
+| X | nächster zulässiger CC-Modus [R], nicht von dmkrtz bestätigt (O15) | Menü zu |
 | R3 | Free Look: Recenter; Target Lock: Framing-Reset; Fixed: nichts | Menü zu |
 | L3 | Boost (Stabilized Manual) | |
 
@@ -314,14 +314,14 @@ Gestrichen gegenüber Stand 1: Tab (MXB-UI Online Player View [E]), Z/X einzeln,
 |---|---|---|---|
 | F7 | MX Bikes: Telemetrie; Runtime Fixes: Menü (Standard) | tracktalk.cpp:71, runtime-fixes overlay.cpp:44 / README | **Konflikt, O1** |
 | F8 | MXB-UI Plugin-Fenster (`plugins_key`) | MXB-UI-Doku | bleibt MXB-UI [E] |
-| Tab | MXB-UI Online Player View | Dominik | nicht nutzen [E] |
+| Tab | MXB-UI Online Player View | dmkrtz | nicht nutzen [E] |
 | V | MX Bikes: Ansicht wechseln | tracktalk.cpp:71 | heute schon von der Drohne genutzt; Spielkamera ist während des Flugs ersetzt, Auswirkung im Spiel zu prüfen |
 | M | TrackTalk: Mute | tracktalk | bestehende Doppelbelegung (Sound/Mute), seit 1.x so; melden, nicht ändern |
 | P, I | laut TrackTalk im Spiel frei | tracktalk | nicht genutzt |
 | Strg+V | MXB-UI Versionsanzeige | mxb-ui | keine Drohnentaste |
 | Strg+Shift+I | MXB-UI Interface-Schalter | mxb-ui | keine Drohnentaste |
 | F5, F9, F10, F11 | MX Bikes | Projektnotizen | nicht genutzt |
-| alle übrigen | **ungeprüft** gegen die MX-Bikes-Standardbelegung (Strecke, Replay, Zuschauen) | – | A17: Prüfung über die Steuerungsdatei am Dominik-PC, vor Alpha 3 |
+| alle übrigen | **ungeprüft** gegen die MX-Bikes-Standardbelegung (Strecke, Replay, Zuschauen) | – | A17: Prüfung über die Steuerungsdatei am dmkrtz-PC, vor Alpha 3 |
 Grundsatz [!]: Die Drohne hält Tasten nicht vom Spiel zurück. Das bleibt so [R], weil ein Tastatur-Hook für alle Tasten mehr Risiko bringt (andere Plugins, Chat). Deshalb nur Tasten, die im Spiel frei sind.
 
 ## 9. Eingabe-Architektur [E] §11
@@ -473,7 +473,7 @@ Kein Moduswechsel durch das Öffnen. Alternative für Stabilized: beim Öffnen P
 Position und Geschwindigkeit bleiben, `refYaw` = Körper, CC = `cc_manual`. Stabilized: Ausrollen per Feder-Dämpfer. Acro-Familie: eben legen, Höhe halten, Gas auf Schweben, Assistenz endet bei Stick > 25 % (wie Stand 1, offen als O13b).
 
 ## 16. Offene Produktentscheidungen
-Erledigt durch Dominik [E]: alte Nr. 3 (Body Heading), 4 (Target Lock jenseits der Grenze), 5 (Watch dreht den Körper), 7 (120 ms nur Acro Manual), 9 (R3 = Recenter / Framing-Reset, kein Offset-Reset), 12 (Orbit 1.5), 13 (Action Gimbal Off, ±90°), 14 (kein Rückfall auf den Führenden), 20 (keine Gimbal-Markierung im Export).
+Erledigt durch dmkrtz [E]: alte Nr. 3 (Body Heading), 4 (Target Lock jenseits der Grenze), 5 (Watch dreht den Körper), 7 (120 ms nur Acro Manual), 9 (R3 = Recenter / Framing-Reset, kein Offset-Reset), 12 (Orbit 1.5), 13 (Action Gimbal Off, ±90°), 14 (kein Rückfall auf den Führenden), 20 (keine Gimbal-Markierung im Export).
 
 Weiter offen bzw. neu:
 - **O1** Quick-Menu-Taste: F7 kollidiert mit MX-Bikes-Telemetrie und dem Runtime-Fixes-Menü. Wie soll es weitergehen? (Ich wähle nicht selbst.)
@@ -495,7 +495,7 @@ Weiter offen bzw. neu:
 
 ## 17. Meilensteine (einzeln spielbar)
 Vor jedem Actions-Lauf `syntax-check.sh`. Jeder Schritt ist ein Preview, alles außerhalb seines Themas bleibt wie 1.3.2.
-| Version | Inhalt | automatisch | im Spiel (Dominik) |
+| Version | Inhalt | automatisch | im Spiel (dmkrtz) |
 |---|---|---|---|
 | alpha.1 | Eingabe-Schicht (Bindings, Detektoren, Verbrauch, QPC-Zeiten), alte Belegung 1:1 dahinter | Syntax, Tabellen-Skript Eingabe × Kontext | alle 1.3.2-Aktionen, Select-Grenzen, Pad + Tastatur |
 | alpha.2 | Zustandsmodell, Migration + Backup, `cfg_ver` | alte INIs laden (Cinema an/aus, Custom, alle fmode) | alte Profile starten wie vorher |
@@ -507,14 +507,14 @@ Vor jedem Actions-Lauf `syntax-check.sh`. Jeder Schritt ist ein Preview, alles a
 | 1.4.0 | Stabilisierung, Stable-Ablauf (Doku, Facts-Check, VirusTotal, Go) | Gesamtregression | Checkliste 18 |
 Getrennt, falls O9 ja: MXB-UI API 4 im mxb-ui-Repo, eigenes Preview vor alpha.6.
 
-### 17.1 Nachträge aus dem statischen Review (Dominik, 18.12., keine Blocker für alpha.3)
+### 17.1 Nachträge aus dem statischen Review (dmkrtz, 18.12., keine Blocker für alpha.3)
 | # | Thema | Plan |
 |---|---|---|
 | R-A | Fokusverlust und Pad-Trennung wirken heute wie Loslassen gehaltener Tasten. 1.4: aktive Detektoren ausdrücklich abbrechen statt synthetische Release-Aktionen; betroffene Tasten müssen erst neutral werden, bevor neue Aktionen gelten (kein ungewollter Viewpoint-, Flugmodus-, Ansichtswechsel, keine Landung, nichts beim Fokus-Rückkehr). Gleiches bei Pad-Trennung und Wechsel der Eingabe-Hoheit (MXB-UI). | alpha.5 (Eingabe/Belegung), Eingabe-Hoheit MXB-UI in alpha.6 |
 | R-B | `tune.h::load()`: unterscheiden zwischen Datei fehlt / nicht zu öffnen / nur teilweise gelesen / zu groß. Nach fehlgeschlagenem oder unvollständigem Lesen nie mit Standards überschreiben, Schreiben sperren bis sichere Wiederherstellung. Regressionstests. | eigener Sonnet-Wartungsauftrag vor dem ersten öffentlichen 1.4-Preview |
 | R-C | `cfg_ver` größer als unterstützt (`cfg.h::migrate()`, `tune.h::save()`): kein Downgrade, kein zerstörendes Neuschreiben; bevorzugt nur lesen mit klarer Meldung, solange Erhalt nicht garantiert ist. Regressionstest mit künftigem `cfg_ver`. | zusammen mit R-B |
-| R-D | Rearm-Schwellen (0,25 / 0,15) gegen die effektive physische Stick-Auslenkung nach der Deadzone (17 % roh, Kurve in `input::axis`) prüfen. | später, kein Blocker (Dominik 18.12.) |
-| R-E | Optional lokale Interpolation der empfangenen Kamera-Pan/Tilt-Werte fremder Drohnen (O14), ohne zusätzlichen Netzverkehr. | später, kein Blocker (Dominik 18.12.) |
+| R-D | Rearm-Schwellen (0,25 / 0,15) gegen die effektive physische Stick-Auslenkung nach der Deadzone (17 % roh, Kurve in `input::axis`) prüfen. | später, kein Blocker (dmkrtz 18.12.) |
+| R-E | Optional lokale Interpolation der empfangenen Kamera-Pan/Tilt-Werte fremder Drohnen (O14), ohne zusätzlichen Netzverkehr. | später, kein Blocker (dmkrtz 18.12.) |
 
 ## 18. Prüfliste
 ### 18.1 Regression (muss wie 1.3.2 laufen)
@@ -541,7 +541,7 @@ Getrennt, falls O9 ja: MXB-UI API 4 im mxb-ui-Repo, eigenes Preview vor alpha.6.
 
 ## 19. Risiken
 - Auflösen von `heading` (viele Lesestellen) ist der größte Umbau; alpha.3 macht das allein.
-- Movement Direction ist neu und subjektiv; Werte (2,5/s, 120°/s, 120°/1,5 s) brauchen Dominiks Spieltest.
+- Movement Direction ist neu und subjektiv; Werte (2,5/s, 120°/s, 120°/1,5 s) brauchen dmkrtz's Spieltest.
 - Pad-Konflikt mit MXB-UI ist ohne API 4 nur teilweise lösbar.
 - Tastenkonflikte mit dem Spiel sind erst nach Prüfung der Standardbelegung sicher.
-- Kein Spieltest in der Cloud; alle Spielpunkte macht Dominik, HomeServer prüft nur Laden.
+- Kein Spieltest in der Cloud; alle Spielpunkte macht dmkrtz, HomeServer prüft nur Laden.
