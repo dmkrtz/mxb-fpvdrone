@@ -1866,9 +1866,9 @@
       "parent": null,
       "shape": "box",
       "params": {
-        "width": 6,
-        "height": 2,
-        "length": 3
+        "width": 12,
+        "height": 3,
+        "length": 6
       },
       "position": [
         -9.620000000000001,
@@ -1895,9 +1895,9 @@
       "parent": null,
       "shape": "box",
       "params": {
-        "width": 6,
-        "height": 2,
-        "length": 3
+        "width": 12,
+        "height": 3,
+        "length": 6
       },
       "position": [
         9.620000000000001,

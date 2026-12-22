@@ -49,6 +49,7 @@ export function createDocument(def,options={}){
  const beam=(name,a,b,w,h,role='main',parent=null)=>node(name,'taperedArm',{start:a,end:b,startWidth:w,endWidth:w*.7,startHeight:h,endHeight:h*.8,roll:0,bevel:0,segments:1},[0,0,0],role==='frame'?'carbon':'mattePlastic',role,parent);
  const lens=(name,r,pos,parent)=>{const id=cyl(name,r,1.5,pos,'camera',parent,8);doc.nodes.at(-1).rotation=[90,0,0];doc.nodes.at(-1).color='#1b3441';return id};
  // Hull / plate lookups so arms, LEDs and sensors are anchored inside the real body, at any slider value.
+ const ledK=def.prop>=20?3:def.prop>12?2:1; // big airframes get bigger lights so they read at normal viewing distance
  const hp=profiles[def.id],pl=plateLayouts[def.id]?.map((v,i)=>v*[o.bodyWidth,o.bodyLength,o.bodyHeight][i]);
  const zIn=z=>hp?Math.max(hp[0][0]*o.bodyLength+8,Math.min(hp.at(-1)[0]*o.bodyLength-8,z)):z;
  const hullAt=z=>{let a=hp[0],b=hp.at(-1);const zz=Math.max(hp[0][0]*o.bodyLength,Math.min(hp.at(-1)[0]*o.bodyLength,z));for(let i=1;i<hp.length;i++)if(zz<=hp[i][0]*o.bodyLength){a=hp[i-1];b=hp[i];break}const t=Math.max(0,Math.min(1,(zz/o.bodyLength-a[0])/(b[0]-a[0]))),y=a[3]+(b[3]-a[3])*t,h=(a[2]+(b[2]-a[2])*t)*o.bodyHeight;return {y,top:y+h/2,bottom:y-h/2,width:(a[1]+(b[1]-a[1])*t)*o.bodyWidth}};
@@ -114,9 +115,9 @@ export function createDocument(def,options={}){
  if(o.accessories&&profiles[def.id]&&!['scout','orbit'].includes(def.id))for(const s of [-1,1]){{const sz=zIn(40),h=hullAt(sz);cyl('Recessed obstacle sensor',3.4,1.2,[s*Math.min(22,h.width*.22),h.top-.2,sz],'camera')}}
  if(o.guards){ // ducted: the rear duct rings hide the hull, so the lights sit on top of the rear rings
   const ry=['orbit','halo'].includes(def.id)?-7:(def.prop<3?5.4:8.6),orb=def.id==='orbit',ringH=orb?6:4,rm=(radius+(orb?5.5:2.5))*(orb?.98:1);
-  for(const s of [-1,1]){const m=motorCoords[s<0?2:3];box('Navigation LED',[6,2,3],[m[0],m[1]+ry+ringH/2,m[2]-rm],'led');doc.nodes.at(-1).material='emissiveLED'}
+  for(const s of [-1,1]){const m=motorCoords[s<0?2:3];box('Navigation LED',[6*ledK,2*Math.min(ledK,1.5),3*ledK],[m[0],m[1]+ry+ringH/2,m[2]-rm],'led');doc.nodes.at(-1).material='emissiveLED'}
  }else
- for(const s of [-1,1]){const z=hp?hp[0][0]*o.bodyLength+5:-(pl[1]/2-4),h=hp&&hullAt(z),n=box('Navigation LED',[6,2,3],[s*Math.min(22,hp?h.width*.26:pl[0]*.3),hp?h.top+.3:pl[2]+1.4,z],'led');doc.nodes.at(-1).material='emissiveLED'}
+ for(const s of [-1,1]){const z=hp?hp[0][0]*o.bodyLength+5:-(pl[1]/2-4),h=hp&&hullAt(z),n=box('Navigation LED',[6*ledK,2*Math.min(ledK,1.5),3*ledK],[s*Math.min(22,hp?h.width*.26:pl[0]*.3),hp?h.top+.3:pl[2]+1.4,z],'led');doc.nodes.at(-1).material='emissiveLED'}
  const roots=doc.nodes.filter(n=>!n.parent),point=n=>n.shape==='taperedArm'?n.params.end:n.position;
  for(const left of roots.filter(n=>point(n)[0]<-0.01)){const a=point(left),right=roots.find(n=>n.name===left.name&&n.shape===left.shape&&Math.abs(point(n)[0]+a[0])<.001&&Math.abs(point(n)[1]-a[1])<.001&&Math.abs(point(n)[2]-a[2])<.001);if(right){right.mirrorOf=left.id;right.mirrorAxis='x'}}
  doc.dimensions=[Math.max(...motorCoords.map(p=>Math.abs(p[2])))*2,Math.max(...motorCoords.map(p=>Math.abs(p[0])))*2,Math.max(...motorCoords.map(p=>p[1]))];return JSON.parse(JSON.stringify(doc));
