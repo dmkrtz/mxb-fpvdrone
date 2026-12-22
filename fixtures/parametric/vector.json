@@ -76,202 +76,162 @@
   },
   "nodes": [
     {
-      "id": "profile-fuselage-1",
-      "name": "Profile fuselage",
+      "id": "p1wv4twb",
+      "name": "Smoked canopy",
       "parent": null,
       "shape": "profileHull",
       "params": {
-        "segments": 3,
+        "segments": 2,
         "sections": [
           {
-            "z": -76,
-            "width": 28,
-            "height": 25,
-            "y": 40,
+            "z": -38,
+            "width": 50,
+            "height": 32,
+            "y": 90,
             "x": 0,
-            "top": 5,
-            "bottom": 4.5,
-            "roundness": 0.55
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
           },
           {
-            "z": -50,
-            "width": 57,
-            "height": 52,
-            "y": 54,
+            "z": -32,
+            "width": 53.73,
+            "height": 39.44,
+            "y": 89.47,
             "x": 0,
-            "top": 10.4,
-            "bottom": 9.36,
-            "roundness": 0.55
-          },
-          {
-            "z": -12,
-            "width": 82,
-            "height": 73,
-            "y": 55,
-            "x": 0,
-            "top": 14.600000000000001,
-            "bottom": 13.139999999999999,
-            "roundness": 0.55
-          },
-          {
-            "z": 28,
-            "width": 86,
-            "height": 66,
-            "y": 47,
-            "x": 0,
-            "top": 13.200000000000001,
-            "bottom": 11.879999999999999,
-            "roundness": 0.55
-          },
-          {
-            "z": 58,
-            "width": 57,
-            "height": 45,
-            "y": 38,
-            "x": 0,
-            "top": 9,
-            "bottom": 8.1,
-            "roundness": 0.55
-          },
-          {
-            "z": 69,
-            "width": 34,
-            "height": 27,
-            "y": 29,
-            "x": 0,
-            "top": 5.4,
-            "bottom": 4.859999999999999,
-            "roundness": 0.55
-          }
-        ]
-      },
-      "position": [
-        0,
-        0,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#e9eaec",
-      "role": "main"
-    },
-    {
-      "id": "integrated-battery-1",
-      "name": "Integrated battery",
-      "parent": null,
-      "shape": "beveledBox",
-      "params": {
-        "width": 29,
-        "height": 5,
-        "length": 48,
-        "bevel": 3,
-        "segments": 1
-      },
-      "position": [
-        0,
-        89.5,
-        -14
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#2a2e34",
-      "role": "secondary"
-    },
-    {
-      "id": "underslung-smart-battery-1",
-      "name": "Underslung smart battery",
-      "parent": null,
-      "shape": "wedge",
-      "params": {
-        "width": 43,
-        "height": 38,
-        "length": 61,
-        "frontHeight": 20
-      },
-      "position": [
-        0,
-        11.387499999999996,
-        -11
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#2a2e34",
-      "role": "secondary"
-    },
-    {
-      "id": "dark-sensor-canopy-1",
-      "name": "Dark sensor canopy",
-      "parent": null,
-      "shape": "profileHull",
-      "params": {
-        "segments": 1,
-        "sections": [
-          {
-            "z": -53,
-            "width": 19,
-            "height": 7,
-            "y": 77,
-            "x": 0,
-            "top": 3,
-            "bottom": 2,
-            "roundness": 0
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
           },
           {
             "z": -26,
-            "width": 52,
-            "height": 17,
-            "y": 87,
+            "width": 57,
+            "height": 46,
+            "y": 89,
             "x": 0,
-            "top": 3,
-            "bottom": 2,
-            "roundness": 0
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
           },
           {
-            "z": 9,
-            "width": 56,
-            "height": 15,
-            "y": 82,
+            "z": -18,
+            "width": 59.97,
+            "height": 52.12,
+            "y": 88.65,
             "x": 0,
-            "top": 3,
-            "bottom": 2,
-            "roundness": 0
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
           },
           {
-            "z": 35,
-            "width": 33,
-            "height": 9,
-            "y": 72,
+            "z": -10,
+            "width": 62,
+            "height": 56.5,
+            "y": 88.25,
             "x": 0,
-            "top": 3,
-            "bottom": 2,
-            "roundness": 0
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
+          },
+          {
+            "z": -1,
+            "width": 63.25,
+            "height": 59.64,
+            "y": 87.49,
+            "x": 0,
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
+          },
+          {
+            "z": 8,
+            "width": 63.5,
+            "height": 61,
+            "y": 86.5,
+            "x": 0,
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
+          },
+          {
+            "z": 16,
+            "width": 62.62,
+            "height": 60.39,
+            "y": 85.4,
+            "x": 0,
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
+          },
+          {
+            "z": 24,
+            "width": 61,
+            "height": 58,
+            "y": 84,
+            "x": 0,
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
+          },
+          {
+            "z": 31,
+            "width": 59.36,
+            "height": 54.42,
+            "y": 82.37,
+            "x": 0,
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
+          },
+          {
+            "z": 38,
+            "width": 57,
+            "height": 49,
+            "y": 80.5,
+            "x": 0,
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
+          },
+          {
+            "z": 44,
+            "width": 53.92,
+            "height": 42.4,
+            "y": 78.74,
+            "x": 0,
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
+          },
+          {
+            "z": 50,
+            "width": 50,
+            "height": 34,
+            "y": 77,
+            "x": 0,
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
+          },
+          {
+            "z": 58,
+            "width": 43,
+            "height": 18.5,
+            "y": 75.25,
+            "x": 0,
+            "top": 17,
+            "bottom": 8,
+            "roundness": 0.75
+          },
+          {
+            "z": 62,
+            "width": 37,
+            "height": 7.5,
+            "y": 75.75,
+            "x": 0,
+            "top": 16.65,
+            "bottom": 8,
+            "roundness": 0.75
           }
         ]
       },
@@ -291,22 +251,1751 @@
         1
       ],
       "material": "glossyPlastic",
-      "color": "#2a2e34",
+      "color": "#807f7e",
+      "role": "main"
+    },
+    {
+      "id": "p1rb8zpl",
+      "name": "Canopy vent",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 1,
+        "sections": [
+          {
+            "z": -1,
+            "width": 21,
+            "height": 13,
+            "y": 0,
+            "x": 0,
+            "top": 2.4,
+            "bottom": 2.4,
+            "roundness": 0
+          },
+          {
+            "z": 1,
+            "width": 21,
+            "height": 13,
+            "y": 0,
+            "x": 0,
+            "top": 2.4,
+            "bottom": 2.4,
+            "roundness": 0
+          }
+        ]
+      },
+      "position": [
+        0,
+        100.54,
+        44
+      ],
+      "rotation": [
+        -47.49,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#2b2d30",
       "role": "secondary"
     },
     {
-      "id": "motor-assembly-1-1",
+      "id": "p14i3ncx",
+      "name": "Vent slat",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.5,
+        "height": 1.6,
+        "length": 10
+      },
+      "position": [
+        -7.75,
+        101.54,
+        44
+      ],
+      "rotation": [
+        42.51,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5d6166",
+      "role": "secondary"
+    },
+    {
+      "id": "p13o4ua0",
+      "name": "Vent slat",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.5,
+        "height": 1.6,
+        "length": 10
+      },
+      "position": [
+        -4.65,
+        101.54,
+        44
+      ],
+      "rotation": [
+        42.51,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5d6166",
+      "role": "secondary"
+    },
+    {
+      "id": "p13y4fyz",
+      "name": "Vent slat",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.5,
+        "height": 1.6,
+        "length": 10
+      },
+      "position": [
+        -1.55,
+        101.54,
+        44
+      ],
+      "rotation": [
+        42.51,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5d6166",
+      "role": "secondary"
+    },
+    {
+      "id": "p15c2gfu",
+      "name": "Vent slat",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.5,
+        "height": 1.6,
+        "length": 10
+      },
+      "position": [
+        1.55,
+        101.54,
+        44
+      ],
+      "rotation": [
+        42.51,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5d6166",
+      "role": "secondary",
+      "mirrorOf": "p13y4fyz",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p15m224t",
+      "name": "Vent slat",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.5,
+        "height": 1.6,
+        "length": 10
+      },
+      "position": [
+        4.65,
+        101.54,
+        44
+      ],
+      "rotation": [
+        42.51,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5d6166",
+      "role": "secondary",
+      "mirrorOf": "p13o4ua0",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p14s391w",
+      "name": "Vent slat",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.5,
+        "height": 1.6,
+        "length": 10
+      },
+      "position": [
+        7.75,
+        101.54,
+        44
+      ],
+      "rotation": [
+        42.51,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5d6166",
+      "role": "secondary",
+      "mirrorOf": "p14i3ncx",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p66iqo1",
+      "name": "Rear deck",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 2,
+        "sections": [
+          {
+            "z": -62,
+            "width": 40,
+            "height": 14,
+            "y": 91,
+            "x": 0,
+            "top": 5,
+            "bottom": 4,
+            "roundness": 0.3
+          },
+          {
+            "z": -58,
+            "width": 48,
+            "height": 24,
+            "y": 90,
+            "x": 0,
+            "top": 5,
+            "bottom": 4,
+            "roundness": 0.3
+          },
+          {
+            "z": -44,
+            "width": 53,
+            "height": 33.5,
+            "y": 88.75,
+            "x": 0,
+            "top": 5,
+            "bottom": 4,
+            "roundness": 0.3
+          },
+          {
+            "z": -32,
+            "width": 56,
+            "height": 37,
+            "y": 88.5,
+            "x": 0,
+            "top": 5,
+            "bottom": 4,
+            "roundness": 0.3
+          },
+          {
+            "z": -24,
+            "width": 55,
+            "height": 36,
+            "y": 88,
+            "x": 0,
+            "top": 5,
+            "bottom": 4,
+            "roundness": 0.3
+          }
+        ]
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5c6168",
+      "role": "frame"
+    },
+    {
+      "id": "praxs5q",
+      "name": "Cooling grille",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 1,
+        "sections": [
+          {
+            "z": -0.8,
+            "width": 27,
+            "height": 19,
+            "y": 0,
+            "x": 0,
+            "top": 5,
+            "bottom": 5,
+            "roundness": 0
+          },
+          {
+            "z": 0.8,
+            "width": 27,
+            "height": 19,
+            "y": 0,
+            "x": 0,
+            "top": 5,
+            "bottom": 5,
+            "roundness": 0
+          }
+        ]
+      },
+      "position": [
+        0,
+        105.2,
+        -47
+      ],
+      "rotation": [
+        -100,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#2b2d30",
+      "role": "secondary"
+    },
+    {
+      "id": "p1iut0vs",
+      "name": "Grille rib",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 1.3,
+        "length": 16
+      },
+      "position": [
+        -10.2,
+        106,
+        -47
+      ],
+      "rotation": [
+        -10,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5a5e63",
+      "role": "secondary"
+    },
+    {
+      "id": "p1jortyp",
+      "name": "Grille rib",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 1.3,
+        "length": 16
+      },
+      "position": [
+        -6.8,
+        106,
+        -47
+      ],
+      "rotation": [
+        -10,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5a5e63",
+      "role": "secondary"
+    },
+    {
+      "id": "p1jes89q",
+      "name": "Grille rib",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 1.3,
+        "length": 16
+      },
+      "position": [
+        -3.4,
+        106,
+        -47
+      ],
+      "rotation": [
+        -10,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5a5e63",
+      "role": "secondary"
+    },
+    {
+      "id": "p1k8r1cn",
+      "name": "Grille rib",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 1.3,
+        "length": 16
+      },
+      "position": [
+        0,
+        106,
+        -47
+      ],
+      "rotation": [
+        -10,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5a5e63",
+      "role": "secondary"
+    },
+    {
+      "id": "p1jyrfno",
+      "name": "Grille rib",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 1.3,
+        "length": 16
+      },
+      "position": [
+        3.4,
+        106,
+        -47
+      ],
+      "rotation": [
+        -10,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5a5e63",
+      "role": "secondary",
+      "mirrorOf": "p1jes89q",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p1ksq8ql",
+      "name": "Grille rib",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 1.3,
+        "length": 16
+      },
+      "position": [
+        6.8,
+        106,
+        -47
+      ],
+      "rotation": [
+        -10,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5a5e63",
+      "role": "secondary",
+      "mirrorOf": "p1jortyp",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p1kiqn1m",
+      "name": "Grille rib",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 1.3,
+        "length": 16
+      },
+      "position": [
+        10.2,
+        106,
+        -47
+      ],
+      "rotation": [
+        -10,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5a5e63",
+      "role": "secondary",
+      "mirrorOf": "p1iut0vs",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p196zttc",
+      "name": "Lower frame",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 2,
+        "sections": [
+          {
+            "z": -30,
+            "width": 50,
+            "height": 14,
+            "y": 67,
+            "x": 0,
+            "top": 3,
+            "bottom": 4,
+            "roundness": 0.3
+          },
+          {
+            "z": -10,
+            "width": 60,
+            "height": 16,
+            "y": 62,
+            "x": 0,
+            "top": 3,
+            "bottom": 4,
+            "roundness": 0.3
+          },
+          {
+            "z": 14,
+            "width": 62,
+            "height": 20,
+            "y": 60,
+            "x": 0,
+            "top": 3,
+            "bottom": 4,
+            "roundness": 0.3
+          },
+          {
+            "z": 34,
+            "width": 58,
+            "height": 20,
+            "y": 58,
+            "x": 0,
+            "top": 3,
+            "bottom": 4,
+            "roundness": 0.3
+          },
+          {
+            "z": 50,
+            "width": 46,
+            "height": 16,
+            "y": 58,
+            "x": 0,
+            "top": 3,
+            "bottom": 4,
+            "roundness": 0.3
+          }
+        ]
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5c6168",
+      "role": "frame"
+    },
+    {
+      "id": "ppkht8",
+      "name": "Side frame",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -28.5,
+          97,
+          -38
+        ],
+        "end": [
+          -30,
+          64,
+          24
+        ],
+        "startWidth": 5,
+        "endWidth": 6,
+        "startHeight": 22,
+        "endHeight": 20,
+        "roll": 0,
+        "bevel": 1.5,
+        "segments": 2
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5c6168",
+      "role": "frame"
+    },
+    {
+      "id": "pc8rzef",
+      "name": "Side window",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.6,
+        "height": 13,
+        "length": 25
+      },
+      "position": [
+        -32.2,
+        77,
+        -2
+      ],
+      "rotation": [
+        28.02,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#2b2d30",
+      "role": "secondary"
+    },
+    {
+      "id": "p5yeglt",
+      "name": "Frame screw",
+      "parent": null,
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 1.7,
+        "radiusTop": 1.7,
+        "height": 2,
+        "segments": 12
+      },
+      "position": [
+        -31,
+        92,
+        -34
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#c3c7ca",
+      "role": "accent"
+    },
+    {
+      "id": "p54fniw",
+      "name": "Frame screw",
+      "parent": null,
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 1.7,
+        "radiusTop": 1.7,
+        "height": 2,
+        "segments": 12
+      },
+      "position": [
+        -31.57,
+        80,
+        -10
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#c3c7ca",
+      "role": "accent"
+    },
+    {
+      "id": "p5ef97v",
+      "name": "Frame screw",
+      "parent": null,
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 1.7,
+        "radiusTop": 1.7,
+        "height": 2,
+        "segments": 12
+      },
+      "position": [
+        -32.29,
+        68,
+        20
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#c3c7ca",
+      "role": "accent"
+    },
+    {
+      "id": "p1jjaw5",
+      "name": "Side frame",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          28.5,
+          97,
+          -38
+        ],
+        "end": [
+          30,
+          64,
+          24
+        ],
+        "startWidth": 5,
+        "endWidth": 6,
+        "startHeight": 22,
+        "endHeight": 20,
+        "roll": 0,
+        "bevel": 1.5,
+        "segments": 2
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5c6168",
+      "role": "frame",
+      "mirrorOf": "ppkht8",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "pcirl3e",
+      "name": "Side window",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.6,
+        "height": 13,
+        "length": 25
+      },
+      "position": [
+        32.2,
+        77,
+        -2
+      ],
+      "rotation": [
+        28.02,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#2b2d30",
+      "role": "secondary",
+      "mirrorOf": "pc8rzef",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p6sd9oq",
+      "name": "Frame screw",
+      "parent": null,
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 1.7,
+        "radiusTop": 1.7,
+        "height": 2,
+        "segments": 12
+      },
+      "position": [
+        31,
+        92,
+        -34
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#c3c7ca",
+      "role": "accent",
+      "mirrorOf": "p5yeglt",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p72cvdp",
+      "name": "Frame screw",
+      "parent": null,
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 1.7,
+        "radiusTop": 1.7,
+        "height": 2,
+        "segments": 12
+      },
+      "position": [
+        31.57,
+        80,
+        -10
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#c3c7ca",
+      "role": "accent",
+      "mirrorOf": "p54fniw",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p68e2as",
+      "name": "Frame screw",
+      "parent": null,
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 1.7,
+        "radiusTop": 1.7,
+        "height": 2,
+        "segments": 12
+      },
+      "position": [
+        32.29,
+        68,
+        20
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#c3c7ca",
+      "role": "accent",
+      "mirrorOf": "p5ef97v",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p1ef1twh",
+      "name": "Flight battery",
+      "parent": null,
+      "shape": "roundedBox",
+      "params": {
+        "width": 45,
+        "height": 42,
+        "length": 62,
+        "bevel": 3.4,
+        "segments": 2
+      },
+      "position": [
+        0,
+        66,
+        -41
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#2b2d30",
+      "role": "secondary"
+    },
+    {
+      "id": "p1ush8lf",
+      "name": "Battery foot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 45,
+        "height": 5,
+        "length": 7
+      },
+      "position": [
+        0,
+        45,
+        -70
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#2b2d30",
+      "role": "secondary"
+    },
+    {
+      "id": "pc50365",
+      "name": "Battery cap",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 38,
+        "height": 30,
+        "length": 3
+      },
+      "position": [
+        0,
+        68,
+        -72.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#303336",
+      "role": "secondary"
+    },
+    {
+      "id": "p1goh0ub",
+      "name": "Battery button",
+      "parent": null,
+      "shape": "roundedBox",
+      "params": {
+        "width": 8,
+        "height": 8,
+        "length": 2,
+        "bevel": 0.8,
+        "segments": 2
+      },
+      "position": [
+        -8,
+        70,
+        -74.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#565a5f",
+      "role": "secondary"
+    },
+    {
+      "id": "ph2aqkp",
+      "name": "Charge dot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.7,
+        "height": 1.7,
+        "length": 1
+      },
+      "position": [
+        3,
+        70,
+        -74.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d6d9da",
+      "role": "secondary"
+    },
+    {
+      "id": "pg8bxhs",
+      "name": "Charge dot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.7,
+        "height": 1.7,
+        "length": 1
+      },
+      "position": [
+        6.6,
+        70,
+        -74.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d6d9da",
+      "role": "secondary"
+    },
+    {
+      "id": "pgibj6r",
+      "name": "Charge dot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.7,
+        "height": 1.7,
+        "length": 1
+      },
+      "position": [
+        10.2,
+        70,
+        -74.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d6d9da",
+      "role": "secondary"
+    },
+    {
+      "id": "phw9jnm",
+      "name": "Charge dot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.7,
+        "height": 1.7,
+        "length": 1
+      },
+      "position": [
+        13.8,
+        70,
+        -74.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d6d9da",
+      "role": "secondary"
+    },
+    {
+      "id": "p1kh55sk",
+      "name": "Battery vent",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 13,
+        "length": 2.4
+      },
+      "position": [
+        -22.6,
+        66,
+        -30
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#4a4d51",
+      "role": "secondary"
+    },
+    {
+      "id": "p1lb3yvh",
+      "name": "Battery vent",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 13,
+        "length": 2.4
+      },
+      "position": [
+        -22.6,
+        66,
+        -35
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#4a4d51",
+      "role": "secondary"
+    },
+    {
+      "id": "p1l14d6i",
+      "name": "Battery vent",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 13,
+        "length": 2.4
+      },
+      "position": [
+        -22.6,
+        66,
+        -40
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#4a4d51",
+      "role": "secondary"
+    },
+    {
+      "id": "p1jn6cpn",
+      "name": "Battery vent",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 13,
+        "length": 2.4
+      },
+      "position": [
+        22.6,
+        66,
+        -30
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#4a4d51",
+      "role": "secondary",
+      "mirrorOf": "p1kh55sk",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p1jd6r0o",
+      "name": "Battery vent",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 13,
+        "length": 2.4
+      },
+      "position": [
+        22.6,
+        66,
+        -35
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#4a4d51",
+      "role": "secondary",
+      "mirrorOf": "p1lb3yvh",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p1k75k3l",
+      "name": "Battery vent",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.4,
+        "height": 13,
+        "length": 2.4
+      },
+      "position": [
+        22.6,
+        66,
+        -40
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#4a4d51",
+      "role": "secondary",
+      "mirrorOf": "p1l14d6i",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p1ndavw1",
+      "name": "Sensor bar",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 2,
+        "sections": [
+          {
+            "z": 22,
+            "width": 40,
+            "height": 12,
+            "y": 46,
+            "x": 0,
+            "top": 3,
+            "bottom": 3,
+            "roundness": 0.4
+          },
+          {
+            "z": 40,
+            "width": 58,
+            "height": 15,
+            "y": 44.5,
+            "x": 0,
+            "top": 3,
+            "bottom": 3,
+            "roundness": 0.4
+          },
+          {
+            "z": 55,
+            "width": 60,
+            "height": 11,
+            "y": 43.5,
+            "x": 0,
+            "top": 3,
+            "bottom": 3,
+            "roundness": 0.4
+          },
+          {
+            "z": 59,
+            "width": 56,
+            "height": 7,
+            "y": 43.5,
+            "x": 0,
+            "top": 3,
+            "bottom": 3,
+            "roundness": 0.4
+          }
+        ]
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#393c40",
+      "role": "secondary"
+    },
+    {
+      "id": "p1kts0ft",
+      "name": "Forward sensor",
+      "parent": null,
+      "shape": "group",
+      "params": {},
+      "position": [
+        -22.5,
+        43.5,
+        59
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#807f7e",
+      "role": "main"
+    },
+    {
+      "id": "p1cu1jde",
+      "name": "Lens barrel",
+      "parent": "p1kts0ft",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 6.4,
+        "radiusTop": 6.4,
+        "height": 6,
+        "segments": 22
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#17191b",
+      "role": "camera"
+    },
+    {
+      "id": "p16y187e",
+      "name": "Lens trim",
+      "parent": "p1kts0ft",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 5.38,
+        "radiusTop": 5.38,
+        "height": 1.5,
+        "segments": 22
+      },
+      "position": [
+        0,
+        0,
+        3.3
+      ],
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "darkMetal",
+      "color": "#767c81",
+      "role": "camera"
+    },
+    {
+      "id": "p1ts322q",
+      "name": "Lens glass",
+      "parent": "p1kts0ft",
+      "shape": "ellipsoid",
+      "params": {
+        "width": 9.09,
+        "height": 9.09,
+        "length": 2.82,
+        "segments": 14,
+        "rings": 6
+      },
+      "position": [
+        0,
+        0,
+        3.72
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "cameraGlass",
+      "color": "#12181c",
+      "role": "camera"
+    },
+    {
+      "id": "p1jzt7cw",
+      "name": "Forward sensor",
+      "parent": null,
+      "shape": "group",
+      "params": {},
+      "position": [
+        22.5,
+        43.5,
+        59
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#807f7e",
+      "role": "main",
+      "mirrorOf": "p1kts0ft",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "peip0g7",
+      "name": "Lens barrel",
+      "parent": "p1jzt7cw",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 6.4,
+        "radiusTop": 6.4,
+        "height": 6,
+        "segments": 22
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#17191b",
+      "role": "camera"
+    },
+    {
+      "id": "pypvhj3",
+      "name": "Lens trim",
+      "parent": "p1jzt7cw",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 5.38,
+        "radiusTop": 5.38,
+        "height": 1.5,
+        "segments": 22
+      },
+      "position": [
+        0,
+        0,
+        3.3
+      ],
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "darkMetal",
+      "color": "#767c81",
+      "role": "camera"
+    },
+    {
+      "id": "pm8ybm9",
+      "name": "Lens glass",
+      "parent": "p1jzt7cw",
+      "shape": "ellipsoid",
+      "params": {
+        "width": 9.09,
+        "height": 9.09,
+        "length": 2.82,
+        "segments": 14,
+        "rings": 6
+      },
+      "position": [
+        0,
+        0,
+        3.72
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "cameraGlass",
+      "color": "#12181c",
+      "role": "camera"
+    },
+    {
+      "id": "p1c1xns0",
+      "name": "Belly module",
+      "parent": null,
+      "shape": "roundedBox",
+      "params": {
+        "width": 34,
+        "height": 12,
+        "length": 26,
+        "bevel": 3,
+        "segments": 2
+      },
+      "position": [
+        0,
+        36,
+        36
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#2b2d30",
+      "role": "secondary"
+    },
+    {
+      "id": "pp8kss1",
       "name": "Motor assembly 1",
       "parent": null,
       "shape": "group",
       "params": {},
       "position": [
-        -119,
-        12,
-        91
+        -102,
+        54,
+        69
       ],
       "rotation": [
-        0,
+        20,
         0,
         0
       ],
@@ -316,32 +2005,32 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
+      "color": "#807f7e",
       "role": "main"
     },
     {
-      "id": "tapered-arm-1",
-      "name": "Tapered arm",
+      "id": "p1itdukl",
+      "name": "Front arm",
       "parent": null,
       "shape": "taperedArm",
       "params": {
         "start": [
-          -57.403926576932726,
-          6,
-          55.06895716987742
+          -21,
+          60,
+          32
         ],
         "end": [
-          -119,
-          6,
-          91
+          -102,
+          51,
+          68
         ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
+        "startWidth": 24,
+        "endWidth": 15,
+        "startHeight": 16,
+        "endHeight": 12,
         "roll": 0,
-        "bevel": 0,
-        "segments": 1
+        "bevel": 4.32,
+        "segments": 3
       },
       "position": [
         0,
@@ -359,66 +2048,23 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
-      "role": "main"
+      "color": "#5c6168",
+      "role": "frame"
     },
     {
-      "id": "tapered-arm-riser-1",
-      "name": "Tapered arm riser",
-      "parent": null,
-      "shape": "taperedArm",
-      "params": {
-        "start": [
-          -23,
-          44.9,
-          35
-        ],
-        "end": [
-          -57.403926576932726,
-          6,
-          55.06895716987742
-        ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
-      },
-      "position": [
-        0,
-        0,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#e9eaec",
-      "role": "main"
-    },
-    {
-      "id": "motor-assembly-1-1:motor-bell-1",
-      "name": "Motor bell",
-      "parent": "motor-assembly-1-1",
+      "id": "plnzxxi",
+      "name": "Motor base",
+      "parent": "pp8kss1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 10,
-        "radiusTop": 10,
-        "height": 13,
-        "segments": 8
+        "radiusBottom": 13.23,
+        "radiusTop": 14.62,
+        "height": 15,
+        "segments": 28
       },
       "position": [
         0,
-        0,
+        -6.4,
         0
       ],
       "rotation": [
@@ -431,20 +2077,50 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "mattePlastic",
+      "color": "#5c6168",
+      "role": "frame"
+    },
+    {
+      "id": "p39bf5w",
+      "name": "Motor stator",
+      "parent": "pp8kss1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 11.09,
+        "radiusTop": 11.09,
+        "height": 3,
+        "segments": 24
+      },
+      "position": [
+        0,
+        2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#26282b",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-1-1:motor-cap-1",
-      "name": "Motor cap",
-      "parent": "motor-assembly-1-1",
+      "id": "p1sa5wqu",
+      "name": "Motor bell",
+      "parent": "pp8kss1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 7.7,
-        "radiusTop": 7.7,
-        "height": 2,
-        "segments": 8
+        "radiusBottom": 12.6,
+        "radiusTop": 12.6,
+        "height": 8.4,
+        "segments": 30
       },
       "position": [
         0,
@@ -461,24 +2137,25 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "glossyPlastic",
+      "color": "#aeb2b6",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-1-1:propeller-hub-1",
-      "name": "Propeller hub",
-      "parent": "motor-assembly-1-1",
-      "shape": "cylinder",
+      "id": "p1lxa03s",
+      "name": "Motor bell edge",
+      "parent": "pp8kss1",
+      "shape": "ring",
       "params": {
-        "radiusBottom": 6.730999999999999,
-        "radiusTop": 6.730999999999999,
-        "height": 3.799999999999999,
-        "segments": 8
+        "innerRadius": 10.84,
+        "outerRadius": 12.98,
+        "height": 1.5,
+        "segments": 32,
+        "bevel": 0
       },
       "position": [
         0,
-        7.8999999999999995,
+        10.4,
         0
       ],
       "rotation": [
@@ -491,25 +2168,80 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "glossyPlastic",
+      "color": "#d3d6d9",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-1-1:propeller-1",
+      "id": "p9w14fw",
+      "name": "Motor bell top",
+      "parent": "pp8kss1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 12.1,
+        "radiusTop": 8.32,
+        "height": 3,
+        "segments": 28
+      },
+      "position": [
+        0,
+        12.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#2a2c2f",
+      "role": "motor"
+    },
+    {
+      "id": "pjnt2zp",
+      "name": "Rotor",
+      "parent": "pp8kss1",
+      "shape": "group",
+      "params": {},
+      "position": [
+        0,
+        19.5,
+        0
+      ],
+      "rotation": [
+        0,
+        -70.66,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#807f7e",
+      "role": "main"
+    },
+    {
+      "id": "pcn1w3y",
       "name": "Propeller",
-      "parent": "motor-assembly-1-1",
+      "parent": "pjnt2zp",
       "shape": "propeller",
       "params": {
-        "radius": 67.30999999999999,
+        "radius": 67.3,
         "blades": 3,
-        "chord": 0.11,
-        "thickness": 0.8,
+        "chord": 0.25,
+        "thickness": 1.2,
         "tip": 0.08
       },
       "position": [
         0,
-        8.6,
+        0,
         0
       ],
       "rotation": [
@@ -523,7 +2255,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#15191d",
+      "color": "#3a3d40",
       "role": "propeller",
       "animation": {
         "kind": "rotor",
@@ -531,27 +2263,248 @@
       }
     },
     {
-      "id": "motor-assembly-1-1:front-landing-leg-1",
-      "name": "Front landing leg",
-      "parent": "motor-assembly-1-1",
+      "id": "p1s0qod0",
+      "name": "Propeller hub",
+      "parent": "pjnt2zp",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 7.56,
+        "radiusTop": 6.5,
+        "height": 9,
+        "segments": 16
+      },
+      "position": [
+        0,
+        -1.5,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#3a3d40",
+      "role": "propeller"
+    },
+    {
+      "id": "p1p0q5jt",
+      "name": "Orange prop tip",
+      "parent": "pjnt2zp",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        63.93,
+        -0.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "p1o6rcgw",
+      "name": "Orange prop tip",
+      "parent": "pjnt2zp",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        -31.97,
+        -0.6,
+        55.37
+      ],
+      "rotation": [
+        0,
+        -120,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "p1ogqy5v",
+      "name": "Orange prop tip",
+      "parent": "pjnt2zp",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        -31.97,
+        -0.6,
+        -55.37
+      ],
+      "rotation": [
+        0,
+        -240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "p1a5xfab",
+      "name": "Hub accent",
+      "parent": "pp8kss1",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 3.78,
+        "outerRadius": 6.3,
+        "height": 1,
+        "segments": 20,
+        "bevel": 0
+      },
+      "position": [
+        0,
+        22.4,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "accent"
+    },
+    {
+      "id": "p1y4racz",
+      "name": "Hub cap",
+      "parent": "pp8kss1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 3.53,
+        "radiusTop": 3.02,
+        "height": 2,
+        "segments": 14
+      },
+      "position": [
+        0,
+        22.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#8f9498",
+      "role": "propeller"
+    },
+    {
+      "id": "p1j7f353",
+      "name": "Front leg",
+      "parent": null,
       "shape": "taperedArm",
       "params": {
         "start": [
-          0,
-          -6,
-          0
+          -102,
+          45,
+          66
         ],
         "end": [
-          0,
-          -40,
-          0
+          -105,
+          2.4,
+          50
         ],
-        "startWidth": 7,
-        "endWidth": 4.8999999999999995,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
+        "startWidth": 17,
+        "endWidth": 8.5,
+        "startHeight": 23,
+        "endHeight": 11,
         "roll": 0,
-        "bevel": 0,
+        "bevel": 3.4,
+        "segments": 3
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5c6168",
+      "role": "frame"
+    },
+    {
+      "id": "p14h9jv8",
+      "name": "Leg light",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -103,
+          37,
+          75.2
+        ],
+        "end": [
+          -104.6,
+          14,
+          60.6
+        ],
+        "startWidth": 2.6,
+        "endWidth": 2.6,
+        "startHeight": 3.4,
+        "endHeight": 3.4,
+        "roll": 0,
+        "bevel": 0.78,
         "segments": 1
       },
       "position": [
@@ -569,52 +2522,23 @@
         1,
         1
       ],
-      "material": "mattePlastic",
-      "color": "#e9eaec",
+      "material": "glossyPlastic",
+      "color": "#eef2f4",
       "role": "main"
     },
     {
-      "id": "motor-assembly-1-1:landing-foot-pad-1",
-      "name": "Landing foot pad",
-      "parent": "motor-assembly-1-1",
-      "shape": "box",
-      "params": {
-        "width": 10,
-        "height": 3,
-        "length": 14
-      },
-      "position": [
-        0,
-        -41,
-        2
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "rubber",
-      "color": "#2a2e34",
-      "role": "secondary"
-    },
-    {
-      "id": "motor-assembly-2-1",
+      "id": "pe79esg",
       "name": "Motor assembly 2",
       "parent": null,
       "shape": "group",
       "params": {},
       "position": [
-        119,
-        12,
-        91
+        102,
+        54,
+        69
       ],
       "rotation": [
-        0,
+        20,
         0,
         0
       ],
@@ -624,32 +2548,32 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
+      "color": "#807f7e",
       "role": "main"
     },
     {
-      "id": "tapered-arm-2",
-      "name": "Tapered arm",
+      "id": "p1hzf1ho",
+      "name": "Front arm",
       "parent": null,
       "shape": "taperedArm",
       "params": {
         "start": [
-          57.403926576932726,
-          6,
-          55.06895716987742
+          21,
+          60,
+          32
         ],
         "end": [
-          119,
-          6,
-          91
+          102,
+          51,
+          68
         ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
+        "startWidth": 24,
+        "endWidth": 15,
+        "startHeight": 16,
+        "endHeight": 12,
         "roll": 0,
-        "bevel": 0,
-        "segments": 1
+        "bevel": 4.32,
+        "segments": 3
       },
       "position": [
         0,
@@ -667,70 +2591,25 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
-      "role": "main",
-      "mirrorOf": "tapered-arm-1",
+      "color": "#5c6168",
+      "role": "frame",
+      "mirrorOf": "p1itdukl",
       "mirrorAxis": "x"
     },
     {
-      "id": "tapered-arm-riser-2",
-      "name": "Tapered arm riser",
-      "parent": null,
-      "shape": "taperedArm",
-      "params": {
-        "start": [
-          23,
-          44.9,
-          35
-        ],
-        "end": [
-          57.403926576932726,
-          6,
-          55.06895716987742
-        ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
-      },
-      "position": [
-        0,
-        0,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#e9eaec",
-      "role": "main",
-      "mirrorOf": "tapered-arm-riser-1",
-      "mirrorAxis": "x"
-    },
-    {
-      "id": "motor-assembly-2-1:motor-bell-1",
-      "name": "Motor bell",
-      "parent": "motor-assembly-2-1",
+      "id": "pv12ya1",
+      "name": "Motor base",
+      "parent": "pe79esg",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 10,
-        "radiusTop": 10,
-        "height": 13,
-        "segments": 8
+        "radiusBottom": 13.23,
+        "radiusTop": 14.62,
+        "height": 15,
+        "segments": 28
       },
       "position": [
         0,
-        0,
+        -6.4,
         0
       ],
       "rotation": [
@@ -743,20 +2622,50 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "mattePlastic",
+      "color": "#5c6168",
+      "role": "frame"
+    },
+    {
+      "id": "p1uaazb3",
+      "name": "Motor stator",
+      "parent": "pe79esg",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 11.09,
+        "radiusTop": 11.09,
+        "height": 3,
+        "segments": 24
+      },
+      "position": [
+        0,
+        2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#26282b",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-2-1:motor-cap-1",
-      "name": "Motor cap",
-      "parent": "motor-assembly-2-1",
+      "id": "p1n1w57t",
+      "name": "Motor bell",
+      "parent": "pe79esg",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 7.7,
-        "radiusTop": 7.7,
-        "height": 2,
-        "segments": 8
+        "radiusBottom": 12.6,
+        "radiusTop": 12.6,
+        "height": 8.4,
+        "segments": 30
       },
       "position": [
         0,
@@ -773,24 +2682,25 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "glossyPlastic",
+      "color": "#aeb2b6",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-2-1:propeller-hub-1",
-      "name": "Propeller hub",
-      "parent": "motor-assembly-2-1",
-      "shape": "cylinder",
+      "id": "p1vxasjt",
+      "name": "Motor bell edge",
+      "parent": "pe79esg",
+      "shape": "ring",
       "params": {
-        "radiusBottom": 6.730999999999999,
-        "radiusTop": 6.730999999999999,
-        "height": 3.799999999999999,
-        "segments": 8
+        "innerRadius": 10.84,
+        "outerRadius": 12.98,
+        "height": 1.5,
+        "segments": 32,
+        "bevel": 0
       },
       "position": [
         0,
-        7.8999999999999995,
+        10.4,
         0
       ],
       "rotation": [
@@ -803,25 +2713,80 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "glossyPlastic",
+      "color": "#d3d6d9",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-2-1:propeller-1",
+      "id": "per8fzf",
+      "name": "Motor bell top",
+      "parent": "pe79esg",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 12.1,
+        "radiusTop": 8.32,
+        "height": 3,
+        "segments": 28
+      },
+      "position": [
+        0,
+        12.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#2a2c2f",
+      "role": "motor"
+    },
+    {
+      "id": "p1vytkg",
+      "name": "Rotor",
+      "parent": "pe79esg",
+      "shape": "group",
+      "params": {},
+      "position": [
+        0,
+        19.5,
+        0
+      ],
+      "rotation": [
+        0,
+        -109.34,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#807f7e",
+      "role": "main"
+    },
+    {
+      "id": "p1gnt31z",
       "name": "Propeller",
-      "parent": "motor-assembly-2-1",
+      "parent": "p1vytkg",
       "shape": "propeller",
       "params": {
-        "radius": 67.30999999999999,
+        "radius": 67.3,
         "blades": 3,
-        "chord": 0.11,
-        "thickness": 0.8,
+        "chord": 0.25,
+        "thickness": 1.2,
         "tip": 0.08
       },
       "position": [
         0,
-        8.6,
+        0,
         0
       ],
       "rotation": [
@@ -835,7 +2800,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#15191d",
+      "color": "#3a3d40",
       "role": "propeller",
       "animation": {
         "kind": "rotor",
@@ -843,27 +2808,250 @@
       }
     },
     {
-      "id": "motor-assembly-2-1:front-landing-leg-1",
-      "name": "Front landing leg",
-      "parent": "motor-assembly-2-1",
+      "id": "p5jf73t",
+      "name": "Propeller hub",
+      "parent": "p1vytkg",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 7.56,
+        "radiusTop": 6.5,
+        "height": 9,
+        "segments": 16
+      },
+      "position": [
+        0,
+        -1.5,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#3a3d40",
+      "role": "propeller"
+    },
+    {
+      "id": "p1apq7tw",
+      "name": "Orange prop tip",
+      "parent": "p1vytkg",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        63.93,
+        -0.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "p1bjp0wt",
+      "name": "Orange prop tip",
+      "parent": "p1vytkg",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        -31.97,
+        -0.6,
+        55.37
+      ],
+      "rotation": [
+        0,
+        -120,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "p1b9pf7u",
+      "name": "Orange prop tip",
+      "parent": "p1vytkg",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        -31.97,
+        -0.6,
+        -55.37
+      ],
+      "rotation": [
+        0,
+        -240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "p1e7ei80",
+      "name": "Hub accent",
+      "parent": "pe79esg",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 3.78,
+        "outerRadius": 6.3,
+        "height": 1,
+        "segments": 20,
+        "bevel": 0
+      },
+      "position": [
+        0,
+        22.4,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "accent"
+    },
+    {
+      "id": "p1bqxj0i",
+      "name": "Hub cap",
+      "parent": "pe79esg",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 3.53,
+        "radiusTop": 3.02,
+        "height": 2,
+        "segments": 14
+      },
+      "position": [
+        0,
+        22.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#8f9498",
+      "role": "propeller"
+    },
+    {
+      "id": "p1jheou2",
+      "name": "Front leg",
+      "parent": null,
       "shape": "taperedArm",
       "params": {
         "start": [
-          0,
-          -6,
-          0
+          102,
+          45,
+          66
         ],
         "end": [
-          0,
-          -40,
-          0
+          105,
+          2.4,
+          50
         ],
-        "startWidth": 7,
-        "endWidth": 4.8999999999999995,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
+        "startWidth": 17,
+        "endWidth": 8.5,
+        "startHeight": 23,
+        "endHeight": 11,
         "roll": 0,
-        "bevel": 0,
+        "bevel": 3.4,
+        "segments": 3
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#5c6168",
+      "role": "frame",
+      "mirrorOf": "p1j7f353",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "p15b8cy5",
+      "name": "Leg light",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          103,
+          37,
+          75.2
+        ],
+        "end": [
+          104.6,
+          14,
+          60.6
+        ],
+        "startWidth": 2.6,
+        "endWidth": 2.6,
+        "startHeight": 3.4,
+        "endHeight": 3.4,
+        "roll": 0,
+        "bevel": 0.78,
         "segments": 1
       },
       "position": [
@@ -881,52 +3069,25 @@
         1,
         1
       ],
-      "material": "mattePlastic",
-      "color": "#e9eaec",
-      "role": "main"
+      "material": "glossyPlastic",
+      "color": "#eef2f4",
+      "role": "main",
+      "mirrorOf": "p14h9jv8",
+      "mirrorAxis": "x"
     },
     {
-      "id": "motor-assembly-2-1:landing-foot-pad-1",
-      "name": "Landing foot pad",
-      "parent": "motor-assembly-2-1",
-      "shape": "box",
-      "params": {
-        "width": 10,
-        "height": 3,
-        "length": 14
-      },
-      "position": [
-        0,
-        -41,
-        2
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "rubber",
-      "color": "#2a2e34",
-      "role": "secondary"
-    },
-    {
-      "id": "motor-assembly-3-1",
+      "id": "p1f1siwn",
       "name": "Motor assembly 3",
       "parent": null,
       "shape": "group",
       "params": {},
       "position": [
-        -104,
-        59,
-        -91
+        -98,
+        98,
+        -69
       ],
       "rotation": [
-        0,
+        20,
         0,
         0
       ],
@@ -936,32 +3097,32 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
+      "color": "#807f7e",
       "role": "main"
     },
     {
-      "id": "tapered-arm-3",
-      "name": "Tapered arm",
+      "id": "p101klli",
+      "name": "Rear arm",
       "parent": null,
       "shape": "taperedArm",
       "params": {
         "start": [
-          -21.397894736842105,
-          54.39473684210526,
-          -35
+          -18,
+          90,
+          -44
         ],
         "end": [
-          -104,
-          53,
-          -91
+          -98,
+          95,
+          -70
         ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
+        "startWidth": 24,
+        "endWidth": 15,
+        "startHeight": 16,
+        "endHeight": 12,
         "roll": 0,
-        "bevel": 0,
-        "segments": 1
+        "bevel": 4.32,
+        "segments": 3
       },
       "position": [
         0,
@@ -979,23 +3140,23 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
-      "role": "main"
+      "color": "#5c6168",
+      "role": "frame"
     },
     {
-      "id": "motor-assembly-3-1:motor-bell-1",
-      "name": "Motor bell",
-      "parent": "motor-assembly-3-1",
+      "id": "pr1a2pc",
+      "name": "Motor base",
+      "parent": "p1f1siwn",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 10,
-        "radiusTop": 10,
-        "height": 13,
-        "segments": 8
+        "radiusBottom": 13.23,
+        "radiusTop": 14.62,
+        "height": 15,
+        "segments": 28
       },
       "position": [
         0,
-        0,
+        -6.4,
         0
       ],
       "rotation": [
@@ -1008,20 +3169,50 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "mattePlastic",
+      "color": "#5c6168",
+      "role": "frame"
+    },
+    {
+      "id": "p1ug3gru",
+      "name": "Motor stator",
+      "parent": "p1f1siwn",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 11.09,
+        "radiusTop": 11.09,
+        "height": 3,
+        "segments": 24
+      },
+      "position": [
+        0,
+        2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#26282b",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-3-1:motor-cap-1",
-      "name": "Motor cap",
-      "parent": "motor-assembly-3-1",
+      "id": "pv5inu4",
+      "name": "Motor bell",
+      "parent": "p1f1siwn",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 7.7,
-        "radiusTop": 7.7,
-        "height": 2,
-        "segments": 8
+        "radiusBottom": 12.6,
+        "radiusTop": 12.6,
+        "height": 8.4,
+        "segments": 30
       },
       "position": [
         0,
@@ -1038,24 +3229,25 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "glossyPlastic",
+      "color": "#aeb2b6",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-3-1:propeller-hub-1",
-      "name": "Propeller hub",
-      "parent": "motor-assembly-3-1",
-      "shape": "cylinder",
+      "id": "p19d2q7a",
+      "name": "Motor bell edge",
+      "parent": "p1f1siwn",
+      "shape": "ring",
       "params": {
-        "radiusBottom": 6.730999999999999,
-        "radiusTop": 6.730999999999999,
-        "height": 3.799999999999999,
-        "segments": 8
+        "innerRadius": 10.84,
+        "outerRadius": 12.98,
+        "height": 1.5,
+        "segments": 32,
+        "bevel": 0
       },
       "position": [
         0,
-        7.8999999999999995,
+        10.4,
         0
       ],
       "rotation": [
@@ -1068,25 +3260,80 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "glossyPlastic",
+      "color": "#d3d6d9",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-3-1:propeller-1",
+      "id": "p3u2x3a",
+      "name": "Motor bell top",
+      "parent": "p1f1siwn",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 12.1,
+        "radiusTop": 8.32,
+        "height": 3,
+        "segments": 28
+      },
+      "position": [
+        0,
+        12.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#2a2c2f",
+      "role": "motor"
+    },
+    {
+      "id": "p1sqaqvz",
+      "name": "Rotor",
+      "parent": "p1f1siwn",
+      "shape": "group",
+      "params": {},
+      "position": [
+        0,
+        19.5,
+        0
+      ],
+      "rotation": [
+        0,
+        119.39,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#807f7e",
+      "role": "main"
+    },
+    {
+      "id": "p1n7fw68",
       "name": "Propeller",
-      "parent": "motor-assembly-3-1",
+      "parent": "p1sqaqvz",
       "shape": "propeller",
       "params": {
-        "radius": 67.30999999999999,
+        "radius": 67.3,
         "blades": 3,
-        "chord": 0.11,
-        "thickness": 0.8,
+        "chord": 0.25,
+        "thickness": 1.2,
         "tip": 0.08
       },
       "position": [
         0,
-        8.6,
+        0,
         0
       ],
       "rotation": [
@@ -1100,7 +3347,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#15191d",
+      "color": "#3a3d40",
       "role": "propeller",
       "animation": {
         "kind": "rotor",
@@ -1108,18 +3355,227 @@
       }
     },
     {
-      "id": "motor-assembly-4-1",
+      "id": "p1ou38be",
+      "name": "Propeller hub",
+      "parent": "p1sqaqvz",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 7.56,
+        "radiusTop": 6.5,
+        "height": 9,
+        "segments": 16
+      },
+      "position": [
+        0,
+        -1.5,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#3a3d40",
+      "role": "propeller"
+    },
+    {
+      "id": "pa4l1cn",
+      "name": "Orange prop tip",
+      "parent": "p1sqaqvz",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        63.93,
+        -0.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "paekn1m",
+      "name": "Orange prop tip",
+      "parent": "p1sqaqvz",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        -31.97,
+        -0.6,
+        55.37
+      ],
+      "rotation": [
+        0,
+        -120,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "paok8ql",
+      "name": "Orange prop tip",
+      "parent": "p1sqaqvz",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        -31.97,
+        -0.6,
+        -55.37
+      ],
+      "rotation": [
+        0,
+        -240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "pz2ubn5",
+      "name": "Hub accent",
+      "parent": "p1f1siwn",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 3.78,
+        "outerRadius": 6.3,
+        "height": 1,
+        "segments": 20,
+        "bevel": 0
+      },
+      "position": [
+        0,
+        22.4,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "accent"
+    },
+    {
+      "id": "p165tce5",
+      "name": "Hub cap",
+      "parent": "p1f1siwn",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 3.53,
+        "radiusTop": 3.02,
+        "height": 2,
+        "segments": 14
+      },
+      "position": [
+        0,
+        22.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#8f9498",
+      "role": "propeller"
+    },
+    {
+      "id": "pp4qstq",
+      "name": "Rear light",
+      "parent": "p1f1siwn",
+      "shape": "roundedBox",
+      "params": {
+        "width": 9,
+        "height": 7,
+        "length": 3,
+        "bevel": 1,
+        "segments": 2
+      },
+      "position": [
+        0,
+        -6,
+        -14.11
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#dfe4e6",
+      "role": "secondary"
+    },
+    {
+      "id": "p14cupba",
       "name": "Motor assembly 4",
       "parent": null,
       "shape": "group",
       "params": {},
       "position": [
-        104,
-        59,
-        -91
+        98,
+        98,
+        -69
       ],
       "rotation": [
-        0,
+        20,
         0,
         0
       ],
@@ -1129,32 +3585,32 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
+      "color": "#807f7e",
       "role": "main"
     },
     {
-      "id": "tapered-arm-4",
-      "name": "Tapered arm",
+      "id": "pzrkzwj",
+      "name": "Rear arm",
       "parent": null,
       "shape": "taperedArm",
       "params": {
         "start": [
-          21.397894736842105,
-          54.39473684210526,
-          -35
+          18,
+          90,
+          -44
         ],
         "end": [
-          104,
-          53,
-          -91
+          98,
+          95,
+          -70
         ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
+        "startWidth": 24,
+        "endWidth": 15,
+        "startHeight": 16,
+        "endHeight": 12,
         "roll": 0,
-        "bevel": 0,
-        "segments": 1
+        "bevel": 4.32,
+        "segments": 3
       },
       "position": [
         0,
@@ -1172,25 +3628,25 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
-      "role": "main",
-      "mirrorOf": "tapered-arm-3",
+      "color": "#5c6168",
+      "role": "frame",
+      "mirrorOf": "p101klli",
       "mirrorAxis": "x"
     },
     {
-      "id": "motor-assembly-4-1:motor-bell-1",
-      "name": "Motor bell",
-      "parent": "motor-assembly-4-1",
+      "id": "p1j9litv",
+      "name": "Motor base",
+      "parent": "p14cupba",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 10,
-        "radiusTop": 10,
-        "height": 13,
-        "segments": 8
+        "radiusBottom": 13.23,
+        "radiusTop": 14.62,
+        "height": 15,
+        "segments": 28
       },
       "position": [
         0,
-        0,
+        -6.4,
         0
       ],
       "rotation": [
@@ -1203,20 +3659,50 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "mattePlastic",
+      "color": "#5c6168",
+      "role": "frame"
+    },
+    {
+      "id": "p13b9qgd",
+      "name": "Motor stator",
+      "parent": "p14cupba",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 11.09,
+        "radiusTop": 11.09,
+        "height": 3,
+        "segments": 24
+      },
+      "position": [
+        0,
+        2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#26282b",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-4-1:motor-cap-1",
-      "name": "Motor cap",
-      "parent": "motor-assembly-4-1",
+      "id": "p1p4dh7j",
+      "name": "Motor bell",
+      "parent": "p14cupba",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 7.7,
-        "radiusTop": 7.7,
-        "height": 2,
-        "segments": 8
+        "radiusBottom": 12.6,
+        "radiusTop": 12.6,
+        "height": 8.4,
+        "segments": 30
       },
       "position": [
         0,
@@ -1233,24 +3719,25 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "glossyPlastic",
+      "color": "#aeb2b6",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-4-1:propeller-hub-1",
-      "name": "Propeller hub",
-      "parent": "motor-assembly-4-1",
-      "shape": "cylinder",
+      "id": "pfdrxh3",
+      "name": "Motor bell edge",
+      "parent": "p14cupba",
+      "shape": "ring",
       "params": {
-        "radiusBottom": 6.730999999999999,
-        "radiusTop": 6.730999999999999,
-        "height": 3.799999999999999,
-        "segments": 8
+        "innerRadius": 10.84,
+        "outerRadius": 12.98,
+        "height": 1.5,
+        "segments": 32,
+        "bevel": 0
       },
       "position": [
         0,
-        7.8999999999999995,
+        10.4,
         0
       ],
       "rotation": [
@@ -1263,25 +3750,80 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
+      "material": "glossyPlastic",
+      "color": "#d3d6d9",
       "role": "motor"
     },
     {
-      "id": "motor-assembly-4-1:propeller-1",
+      "id": "p1ewvg0d",
+      "name": "Motor bell top",
+      "parent": "p14cupba",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 12.1,
+        "radiusTop": 8.32,
+        "height": 3,
+        "segments": 28
+      },
+      "position": [
+        0,
+        12.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#2a2c2f",
+      "role": "motor"
+    },
+    {
+      "id": "pvjgnle",
+      "name": "Rotor",
+      "parent": "p14cupba",
+      "shape": "group",
+      "params": {},
+      "position": [
+        0,
+        19.5,
+        0
+      ],
+      "rotation": [
+        0,
+        60.61,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#807f7e",
+      "role": "main"
+    },
+    {
+      "id": "p1aau9p5",
       "name": "Propeller",
-      "parent": "motor-assembly-4-1",
+      "parent": "pvjgnle",
       "shape": "propeller",
       "params": {
-        "radius": 67.30999999999999,
+        "radius": 67.3,
         "blades": 3,
-        "chord": 0.11,
-        "thickness": 0.8,
+        "chord": 0.25,
+        "thickness": 1.2,
         "tip": 0.08
       },
       "position": [
         0,
-        8.6,
+        0,
         0
       ],
       "rotation": [
@@ -1295,7 +3837,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#15191d",
+      "color": "#3a3d40",
       "role": "propeller",
       "animation": {
         "kind": "rotor",
@@ -1303,15 +3845,224 @@
       }
     },
     {
-      "id": "camera-cradle-1",
+      "id": "pcvukc7",
+      "name": "Propeller hub",
+      "parent": "pvjgnle",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 7.56,
+        "radiusTop": 6.5,
+        "height": 9,
+        "segments": 16
+      },
+      "position": [
+        0,
+        -1.5,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#3a3d40",
+      "role": "propeller"
+    },
+    {
+      "id": "p5y5xki",
+      "name": "Orange prop tip",
+      "parent": "pvjgnle",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        63.93,
+        -0.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "p5o6bvj",
+      "name": "Orange prop tip",
+      "parent": "pvjgnle",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        -31.97,
+        -0.6,
+        55.37
+      ],
+      "rotation": [
+        0,
+        -120,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "p5e6q6k",
+      "name": "Orange prop tip",
+      "parent": "pvjgnle",
+      "shape": "box",
+      "params": {
+        "width": 4.17,
+        "height": 1.7,
+        "length": 7.07
+      },
+      "position": [
+        -31.97,
+        -0.6,
+        -55.37
+      ],
+      "rotation": [
+        0,
+        -240,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "tip"
+    },
+    {
+      "id": "pl0m5nq",
+      "name": "Hub accent",
+      "parent": "p14cupba",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 3.78,
+        "outerRadius": 6.3,
+        "height": 1,
+        "segments": 20,
+        "bevel": 0
+      },
+      "position": [
+        0,
+        22.4,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8322a",
+      "role": "accent"
+    },
+    {
+      "id": "p1ye9kkc",
+      "name": "Hub cap",
+      "parent": "p14cupba",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 3.53,
+        "radiusTop": 3.02,
+        "height": 2,
+        "segments": 14
+      },
+      "position": [
+        0,
+        22.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#8f9498",
+      "role": "propeller"
+    },
+    {
+      "id": "pcsbfsl",
+      "name": "Rear light",
+      "parent": "p14cupba",
+      "shape": "roundedBox",
+      "params": {
+        "width": 9,
+        "height": 7,
+        "length": 3,
+        "bevel": 1,
+        "segments": 2
+      },
+      "position": [
+        0,
+        -6,
+        -14.11
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#dfe4e6",
+      "role": "secondary"
+    },
+    {
+      "id": "prr3u1s",
       "name": "Camera cradle",
       "parent": null,
       "shape": "group",
       "params": {},
       "position": [
         0,
-        29,
-        75.1
+        68,
+        62
       ],
       "rotation": [
         0,
@@ -1324,37 +4075,23 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
+      "color": "#807f7e",
       "role": "main"
     },
     {
-      "id": "camera-cradle-1:camera-mount-nose-cheek-1",
-      "name": "Camera mount nose cheek",
-      "parent": "camera-cradle-1",
-      "shape": "taperedArm",
+      "id": "p1h3qh2m",
+      "name": "Camera bay",
+      "parent": "prr3u1s",
+      "shape": "box",
       "params": {
-        "start": [
-          -16,
-          0,
-          0
-        ],
-        "end": [
-          -16,
-          4.0909090909090935,
-          -11.099999999999994
-        ],
-        "startWidth": 4,
-        "endWidth": 2.8,
-        "startHeight": 4,
-        "endHeight": 3.2,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
+        "width": 40,
+        "height": 24,
+        "length": 8
       },
       "position": [
         0,
         0,
-        0
+        -14
       ],
       "rotation": [
         0,
@@ -1367,65 +4104,22 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
-      "role": "main"
+      "color": "#2b2d30",
+      "role": "frame"
     },
     {
-      "id": "camera-cradle-1:camera-mount-nose-cheek-2",
-      "name": "Camera mount nose cheek",
-      "parent": "camera-cradle-1",
-      "shape": "taperedArm",
-      "params": {
-        "start": [
-          16,
-          0,
-          0
-        ],
-        "end": [
-          16,
-          4.0909090909090935,
-          -11.099999999999994
-        ],
-        "startWidth": 4,
-        "endWidth": 2.8,
-        "startHeight": 4,
-        "endHeight": 3.2,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
-      },
-      "position": [
-        0,
-        0,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#e9eaec",
-      "role": "main"
-    },
-    {
-      "id": "camera-cradle-1:camera-mount-pitch-bearing-1",
+      "id": "p131nslr",
       "name": "Camera mount pitch bearing",
-      "parent": "camera-cradle-1",
+      "parent": "prr3u1s",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 1.9600000000000002,
-        "radiusTop": 1.9600000000000002,
-        "height": 4,
-        "segments": 6
+        "radiusBottom": 5,
+        "radiusTop": 5,
+        "height": 39,
+        "segments": 20
       },
       "position": [
-        -15,
+        0,
         0,
         0
       ],
@@ -1440,22 +4134,65 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#30353b",
-      "role": "motor"
+      "color": "#5c6168",
+      "role": "frame"
     },
     {
-      "id": "camera-cradle-1:camera-mount-pitch-bearing-2",
-      "name": "Camera mount pitch bearing",
-      "parent": "camera-cradle-1",
-      "shape": "cylinder",
+      "id": "pb2am4",
+      "name": "Camera mount cheek",
+      "parent": "prr3u1s",
+      "shape": "taperedArm",
       "params": {
-        "radiusBottom": 1.9600000000000002,
-        "radiusTop": 1.9600000000000002,
-        "height": 4,
-        "segments": 6
+        "start": [
+          -17.6,
+          0,
+          -12
+        ],
+        "end": [
+          -17.6,
+          0,
+          3
+        ],
+        "startWidth": 4,
+        "endWidth": 4,
+        "startHeight": 20,
+        "endHeight": 17,
+        "roll": 0,
+        "bevel": 1.6,
+        "segments": 2
       },
       "position": [
-        15,
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#aeb2b6",
+      "role": "camera"
+    },
+    {
+      "id": "phq7udl",
+      "name": "Camera side motor",
+      "parent": "prr3u1s",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 10,
+        "radiusTop": 10,
+        "height": 4.6,
+        "segments": 28
+      },
+      "position": [
+        -19,
         0,
         0
       ],
@@ -1469,20 +4206,93 @@
         1,
         1
       ],
-      "material": "darkMetal",
-      "color": "#30353b",
-      "role": "motor"
+      "material": "glossyPlastic",
+      "color": "#c2c6c9",
+      "role": "camera"
     },
     {
-      "id": "camera-pivot-1",
+      "id": "p1513p1",
+      "name": "Camera mount cheek",
+      "parent": "prr3u1s",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          17.6,
+          0,
+          -12
+        ],
+        "end": [
+          17.6,
+          0,
+          3
+        ],
+        "startWidth": 4,
+        "endWidth": 4,
+        "startHeight": 20,
+        "endHeight": 17,
+        "roll": 0,
+        "bevel": 1.6,
+        "segments": 2
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#aeb2b6",
+      "role": "camera"
+    },
+    {
+      "id": "pgw91ao",
+      "name": "Camera side motor",
+      "parent": "prr3u1s",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 10,
+        "radiusTop": 10,
+        "height": 4.6,
+        "segments": 28
+      },
+      "position": [
+        19,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "glossyPlastic",
+      "color": "#c2c6c9",
+      "role": "camera"
+    },
+    {
+      "id": "p6fvlvt",
       "name": "Camera pivot",
       "parent": null,
       "shape": "group",
       "params": {},
       "position": [
         0,
-        29,
-        75.1
+        68,
+        62
       ],
       "rotation": [
         0,
@@ -1495,7 +4305,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#e9eaec",
+      "color": "#807f7e",
       "role": "main",
       "animation": {
         "kind": "gimbal",
@@ -1505,16 +4315,16 @@
       }
     },
     {
-      "id": "camera-pivot-1:camera-housing-1",
+      "id": "p1ch972",
       "name": "Camera housing",
-      "parent": "camera-pivot-1",
-      "shape": "beveledBox",
+      "parent": "p6fvlvt",
+      "shape": "roundedBox",
       "params": {
         "width": 28,
-        "height": 21,
-        "length": 18.2,
-        "bevel": 2,
-        "segments": 1
+        "height": 24,
+        "length": 18,
+        "bevel": 5,
+        "segments": 3
       },
       "position": [
         0,
@@ -1532,24 +4342,109 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#20272d",
+      "color": "#35383c",
       "role": "camera"
     },
     {
-      "id": "camera-pivot-1:camera-lens-barrel-1",
-      "name": "Camera lens barrel",
-      "parent": "camera-pivot-1",
+      "id": "pgxu5j8",
+      "name": "Camera nose",
+      "parent": "p6fvlvt",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 9.68,
-        "radiusTop": 9.68,
-        "height": 3,
-        "segments": 8
+        "radiusBottom": 11.4,
+        "radiusTop": 11.4,
+        "height": 6,
+        "segments": 28
       },
       "position": [
         0,
         0,
-        9.799999999999999
+        10.4
+      ],
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#2a2d30",
+      "role": "camera"
+    },
+    {
+      "id": "p86np34",
+      "name": "Camera optic",
+      "parent": "p6fvlvt",
+      "shape": "group",
+      "params": {},
+      "position": [
+        0,
+        0,
+        14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#807f7e",
+      "role": "main"
+    },
+    {
+      "id": "p14en16v",
+      "name": "Lens barrel",
+      "parent": "p86np34",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 9.4,
+        "radiusTop": 9.4,
+        "height": 3.4,
+        "segments": 28
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#17191b",
+      "role": "camera"
+    },
+    {
+      "id": "pawqawv",
+      "name": "Lens trim",
+      "parent": "p86np34",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 7.9,
+        "radiusTop": 7.9,
+        "height": 0.85,
+        "segments": 28
+      },
+      "position": [
+        0,
+        0,
+        1.87
       ],
       "rotation": [
         90,
@@ -1562,54 +4457,25 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#30353b",
-      "role": "motor"
-    },
-    {
-      "id": "camera-pivot-1:camera-optic-1",
-      "name": "Camera optic",
-      "parent": "camera-pivot-1",
-      "shape": "cylinder",
-      "params": {
-        "radiusBottom": 8.68,
-        "radiusTop": 8.68,
-        "height": 1.5,
-        "segments": 8
-      },
-      "position": [
-        0,
-        0,
-        11.7
-      ],
-      "rotation": [
-        90,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "cameraGlass",
-      "color": "#1b3441",
+      "color": "#767c81",
       "role": "camera"
     },
     {
-      "id": "recessed-obstacle-sensor-1",
-      "name": "Recessed obstacle sensor",
-      "parent": null,
-      "shape": "cylinder",
+      "id": "pprx8r5",
+      "name": "Lens glass",
+      "parent": "p86np34",
+      "shape": "ellipsoid",
       "params": {
-        "radiusBottom": 3.4,
-        "radiusTop": 3.4,
-        "height": 1.2,
-        "segments": 16
+        "width": 13.35,
+        "height": 13.35,
+        "length": 4.14,
+        "segments": 14,
+        "rings": 6
       },
       "position": [
-        -8.928,
-        71.60000000000001,
-        40
+        0,
+        0,
+        2.11
       ],
       "rotation": [
         0,
@@ -1622,55 +4488,23 @@
         1
       ],
       "material": "cameraGlass",
-      "color": "#20272d",
+      "color": "#171d33",
       "role": "camera"
     },
     {
-      "id": "recessed-obstacle-sensor-2",
-      "name": "Recessed obstacle sensor",
-      "parent": null,
-      "shape": "cylinder",
-      "params": {
-        "radiusBottom": 3.4,
-        "radiusTop": 3.4,
-        "height": 1.2,
-        "segments": 16
-      },
-      "position": [
-        8.928,
-        71.60000000000001,
-        40
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "cameraGlass",
-      "color": "#20272d",
-      "role": "camera",
-      "mirrorOf": "recessed-obstacle-sensor-1",
-      "mirrorAxis": "x"
-    },
-    {
-      "id": "navigation-led-1",
+      "id": "p1jl7tgh",
       "name": "Navigation LED",
       "parent": null,
       "shape": "box",
       "params": {
-        "width": 6,
-        "height": 2,
+        "width": 7,
+        "height": 3,
         "length": 3
       },
       "position": [
-        -8.73,
-        58.08846153846154,
-        -71
+        -15,
+        91,
+        -61.4
       ],
       "rotation": [
         0,
@@ -1687,19 +4521,19 @@
       "role": "led"
     },
     {
-      "id": "navigation-led-2",
+      "id": "p1ir90dk",
       "name": "Navigation LED",
       "parent": null,
       "shape": "box",
       "params": {
-        "width": 6,
-        "height": 2,
+        "width": 7,
+        "height": 3,
         "length": 3
       },
       "position": [
-        8.73,
-        58.08846153846154,
-        -71
+        15,
+        91,
+        -61.4
       ],
       "rotation": [
         0,
@@ -1714,56 +4548,56 @@
       "material": "emissiveLED",
       "color": "#68e993",
       "role": "led",
-      "mirrorOf": "navigation-led-1",
+      "mirrorOf": "p1jl7tgh",
       "mirrorAxis": "x"
     }
   ],
   "motors": [
     {
-      "node": "motor-assembly-1-1",
+      "node": "pp8kss1",
       "position": [
-        -119,
-        12,
-        91
+        -102,
+        54,
+        69
       ],
-      "radius": 67.30999999999999,
-      "rotor": "motor-assembly-1-1:propeller-1",
+      "radius": 67.3,
+      "rotor": "pcn1w3y",
       "direction": 1,
       "pusher": false
     },
     {
-      "node": "motor-assembly-2-1",
+      "node": "pe79esg",
       "position": [
-        119,
-        12,
-        91
+        102,
+        54,
+        69
       ],
-      "radius": 67.30999999999999,
-      "rotor": "motor-assembly-2-1:propeller-1",
+      "radius": 67.3,
+      "rotor": "p1gnt31z",
       "direction": -1,
       "pusher": false
     },
     {
-      "node": "motor-assembly-3-1",
+      "node": "p1f1siwn",
       "position": [
-        -104,
-        59,
-        -91
+        -98,
+        98,
+        -69
       ],
-      "radius": 67.30999999999999,
-      "rotor": "motor-assembly-3-1:propeller-1",
+      "radius": 67.3,
+      "rotor": "p1n7fw68",
       "direction": -1,
       "pusher": false
     },
     {
-      "node": "motor-assembly-4-1",
+      "node": "p14cupba",
       "position": [
-        104,
-        59,
-        -91
+        98,
+        98,
+        -69
       ],
-      "radius": 67.30999999999999,
-      "rotor": "motor-assembly-4-1:propeller-1",
+      "radius": 67.3,
+      "rotor": "p1aau9p5",
       "direction": 1,
       "pusher": false
     }
@@ -1773,8 +4607,8 @@
     "requires": "parametric primitives after Alpha 7.1"
   },
   "dimensions": [
-    182,
-    238,
-    59
+    138,
+    204,
+    98
   ]
 }

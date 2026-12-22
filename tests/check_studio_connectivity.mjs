@@ -23,7 +23,7 @@ export function worldParts(doc){
  for(const n of doc.nodes){if(n.shape==='group'||hidden(n))continue;
   const g=generate(n.shape,n.params),m=world(n),tris=[];
   for(let i=0;i<g.positions.length;i+=9)tris.push([0,3,6].map(o=>apply(m,[g.positions[i+o],g.positions[i+o+1],g.positions[i+o+2]])));
-  parts.push({node:n,tris,origin:m.t});}
+  parts.push({node:n,tris,origin:m.t,R:m.R});}
  return parts;
 }
 // sample points on triangles (<= step mm apart) so two meshes that touch or overlap share close samples
@@ -39,8 +39,9 @@ function inMesh(p,tris){let c=0;for(const [a,b,d] of tris){const e1=[b[0]-a[0],b
 function touch(A,B){ // true if surfaces within TOL, or one part's centroid-sample lies inside the other's (convex-ish) volume
  const ba=A.bb,bb=B.bb;if([0,1,2].some(d=>ba.lo[d]>bb.hi[d]+TOL||bb.lo[d]>ba.hi[d]+TOL))return false;
  const grid=new Map(),key=p=>p.map(v=>Math.floor(v/TOL)).join();
- for(const p of B.pts){const k=p.map(v=>Math.floor(v/TOL));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){}grid.set(key(p),(grid.get(key(p))||[]).concat([p]))}
- for(const p of A.pts){const k=p.map(v=>Math.floor(v/TOL));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const l=grid.get((k[0]+x)+','+(k[1]+y)+','+(k[2]+z));if(l)for(const q of l)if(dist(p,q)<=TOL)return true}}
+ const near=(p,b)=>inside(p,b,TOL);
+ for(const p of B.pts){if(!near(p,ba))continue;const k=key(p),l=grid.get(k);if(l)l.push(p);else grid.set(k,[p])}
+ if(grid.size)for(const p of A.pts){if(!near(p,bb))continue;const k=p.map(v=>Math.floor(v/TOL));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const l=grid.get((k[0]+x)+','+(k[1]+y)+','+(k[2]+z));if(l)for(const q of l)if(dist(p,q)<=TOL)return true}}
  // volume overlap without surface proximity (one part buried inside the other)
  for(const [X,Y] of [[A,B],[B,A]])for(let i=0;i<X.pts.length;i++)if(inside(X.pts[i],Y.bb)&&inMesh(X.pts[i],Y.tris))return true;
  return false}
@@ -64,12 +65,14 @@ export function propellerIntrusions(doc){
  const parts=worldParts(doc),out=[],byId=new Map(parts.map(p=>[p.node.id,p]));
  const props=parts.filter(p=>p.node.animation?.kind==='rotor');
  for(const pr of props){
-  const pts=pr.tris.flat();const [cx,cy,cz]=pr.origin;
+  // everything is measured in the rotor's own frame, so tilted motors are checked against their tilted disc
+  const loc=q=>{const d=[q[0]-pr.origin[0],q[1]-pr.origin[1],q[2]-pr.origin[2]];return [0,1,2].map(j=>pr.R[0][j]*d[0]+pr.R[1][j]*d[1]+pr.R[2][j]*d[2])};
+  const pts=pr.tris.flat().map(loc),cx=0,cy=0,cz=0;
   const R=Math.max(...pts.map(q=>Math.hypot(q[0]-cx,q[2]-cz))),hub=Math.max(R*.25,14);
   for(const other of parts){if(other===pr||/prop tip/i.test(other.node.name))continue; // coloured tips blend into a translucent ring while spinning (studio-fx.js)
 
    // hub parts of the same motor are allowed inside the hub radius only
-   const hits=samples(other.tris,1.5).filter(q=>{const d=Math.hypot(q[0]-cx,q[2]-cz);if(Math.abs(q[1]-cy)>CLEAR)return false;if(other.node.animation?.kind==='rotor')return d<R+CLEAR;return d<R+CLEAR&&!(d<hub&&/hub|cap|bell|lower|prop tip/i.test(other.node.name))});
+   const hits=samples(other.tris,1.5).filter(p=>{const q=loc(p),d=Math.hypot(q[0]-cx,q[2]-cz);if(Math.abs(q[1]-cy)>CLEAR)return false;if(other.node.animation?.kind==='rotor')return d<R+CLEAR;return d<R+CLEAR&&!(d<hub&&/hub|cap|bell|lower|prop tip/i.test(other.node.name))});
    if(hits.length)out.push(other.node.name+' ['+other.node.id+'] in disc of '+pr.node.id)}}
  return [...new Set(out)];
 }
@@ -87,6 +90,6 @@ const variants=[{},
  {armLength:1.4,bodyWidth:.8,bodyHeight:1.25,bodyLength:.8,guards:false,accessories:false}];
 if(process.argv[1].endsWith('check_studio_connectivity.mjs')){
  let bad=0,total=0;const verbose=process.argv.includes('--verbose');
- for(const def of catalog){if(def.legacy!==undefined)continue;if(process.env.ONLY&&!process.env.ONLY.split(',').includes(def.id))continue;for(const [vi,v] of variants.entries()){total++;let doc;try{doc=createDocument(def,v)}catch(e){console.log('ERR',def.id,vi,e.message);bad++;continue}
+ for(const def of catalog){if(def.legacy!==undefined)continue;if(process.env.ONLY&&!process.env.ONLY.split(',').includes(def.id))continue;for(const [vi,v] of variants.entries()){if(process.env.VARIANTS&&!process.env.VARIANTS.split(',').includes(String(vi)))continue;total++;let doc;try{doc=createDocument(def,v)}catch(e){console.log('ERR',def.id,vi,e.message);bad++;continue}
   const f=check(doc).concat(propellerIntrusions(doc).map(x=>'IN-DISC '+x)).concat(hiddenLeds(doc).map(x=>'HIDDEN '+x));if(f.length){bad++;console.log(def.id,'variant',vi,'floating:',f.length);if(verbose||vi===0)console.log('   '+f.join('\n   '))}}}
  console.log(bad?`FAIL ${bad}/${total} model variants have floating parts`:`PASS ${total} model variants fully connected`);process.exit(bad?1:0)}

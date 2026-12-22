@@ -16,8 +16,8 @@ scene.background=new T.Color(q.get('bg')||'#d9dce0');scene.environment=studioEnv
 const sun=new T.DirectionalLight('#fffaf3',1.15);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=6;scene.add(sun,sun.target);
 const cam=new T.PerspectiveCamera(32,W/H,1,5000);
 window.renderDoc=(doc,view)=>{const m=build(doc);scene.add(m);const box=new T.Box3().setFromObject(m),c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3()),R=s.length()*.5;
- const dirs={three:[.8,.55,1.1],front:[0,.12,1],side:[1,.12,0],top:[0,1,.001],back:[-.7,.45,-1],photo1:[0,.4,.92],photo3:[.56,.33,.76],low:[.9,.18,.7]};const d=new T.Vector3(...dirs[view]).normalize();
+ const dirs={three:[.8,.55,1.1],front:[0,.12,1],side:[1,.12,0],top:[0,1,.001],back:[-.7,.45,-1],photo1:[0,.4,.92],photo3:[.56,.33,.76],low:[.9,.18,.7],hi:[.62,.72,.72],qlow:[.6,.2,.8],below:[-.6,-.38,-.8],sidef:[1,.08,.55],of:[0,.36,.93],orear:[-.62,.1,-.78],mf:[0,.42,.9],ms:[-.75,.1,.66],as:[.42,.2,.88],vf:[0,.3,.95],vs:[1,.02,.05],tf:[0,.52,.85],ts:[-1,.05,.08],air:[.1,.62,.78]};const d=new T.Vector3(...dirs[view]).normalize();
  sun.target.position.copy(c);sun.position.copy(c).add(new T.Vector3(.45,1,.5).multiplyScalar(R*2.5));Object.assign(sun.shadow.camera,{left:-R*1.1,right:R*1.1,top:R*1.1,bottom:-R*1.1,near:R*.5,far:R*5});sun.shadow.normalBias=R*.006;sun.shadow.bias=-.0004;sun.shadow.camera.updateProjectionMatrix();
- cam.position.copy(c).addScaledVector(d,R*5.6);cam.fov=13;cam.updateProjectionMatrix();cam.lookAt(c);if(view==='top')cam.up.set(0,0,-1);else cam.up.set(0,1,0);cam.lookAt(c);r.render(scene,cam);scene.remove(m);return r.domElement.toDataURL('image/png')};
+ cam.position.copy(c).addScaledVector(d,R*6.7);cam.fov=13;cam.updateProjectionMatrix();cam.lookAt(c);if(view==='top')cam.up.set(0,0,-1);else cam.up.set(0,1,0);cam.lookAt(c);r.render(scene,cam);scene.remove(m);return r.domElement.toDataURL('image/png')};
 window.ready=true;
 </script>
