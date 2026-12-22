@@ -1,6 +1,6 @@
 // TITAN: cinema lifter. Measured from the reference photos (690 mm diagonal): slim silver wedge fuselage, carbon V arms up to two long side tubes,
 // motors and tapered legs at the tube ends, black twin battery at the tail, large hanging gimbal camera under the nose.
-import {createKit,sec,curve,lerp,HUB_SIGNS} from './model-kit.js?v=fx-3';
+import {createKit,sec,curve,lerp,HUB_SIGNS} from './model-kit.js?v=fx-4';
 export function buildTitan(ctx){
  const {o}=ctx,k=createKit(ctx),{hull,body,box,soft,cyl,disc,ring,arm,ball,plate,eye,group}=k,W=o.bodyWidth,H=o.bodyHeight,L=o.bodyLength,A=o.armLength,T=o.armThickness;
  const dark='#4b4e53',black='#313337',y0=98,yy=y=>y0+(y-y0)*H,tubeY=158;

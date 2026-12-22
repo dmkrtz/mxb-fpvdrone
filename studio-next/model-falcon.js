@@ -1,6 +1,6 @@
 // FALCON PRO: folding camera drone. Measured from the reference photos (380 mm diagonal): wedge body that is widest behind the nose, high front arms with
 // tapered legs, low swept rear arms, dark triple-lens gimbal under the brow, dark battery with power button at the tail.
-import {createKit,sec,curve,HUB_SIGNS} from './model-kit.js?v=fx-3';
+import {createKit,sec,curve,HUB_SIGNS} from './model-kit.js?v=fx-4';
 export function buildFalcon(ctx){
  const {o,node,def}=ctx,k=createKit(ctx),{hull,body,box,soft,cyl,disc,ring,arm,ball,plate,eye,group}=k,W=o.bodyWidth,H=o.bodyHeight,L=o.bodyLength,A=o.armLength,T=o.armThickness;
  const dark='#383b3f',mid='#54575c',grey='#8a8d92',y0=44,yy=y=>y0+(y-y0)*H;

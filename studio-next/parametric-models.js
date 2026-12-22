@@ -1,11 +1,11 @@
-import {MATERIALS} from './parametric.js?v=fx-3';
-import {buildScout} from './model-scout.js?v=fx-3';
-import {buildPico} from './model-pico.js?v=fx-3';
-import {buildOrbit} from './model-orbit.js?v=fx-3';
-import {buildFalcon} from './model-falcon.js?v=fx-3';
-import {buildApex} from './model-apex.js?v=fx-3';
-import {buildVector} from './model-vector.js?v=fx-3';
-import {buildTitan} from './model-titan.js?v=fx-3';
+import {MATERIALS} from './parametric.js?v=fx-4';
+import {buildScout} from './model-scout.js?v=fx-4';
+import {buildPico} from './model-pico.js?v=fx-4';
+import {buildOrbit} from './model-orbit.js?v=fx-4';
+import {buildFalcon} from './model-falcon.js?v=fx-4';
+import {buildApex} from './model-apex.js?v=fx-4';
+import {buildVector} from './model-vector.js?v=fx-4';
+import {buildTitan} from './model-titan.js?v=fx-4';
 const photoModels={vector:buildVector,titan:buildTitan,falcon:buildFalcon,apex:buildApex,orbit:buildOrbit,scout:buildScout,pico:buildPico}; // built from reference photos, one file per model
 export const catalog=[
 ['falcon','FALCON PRO','Consumer','DJI Mavic 3 Pro',9.4,2000],['orbit','ORBIT','Cinewhoop','DJI Avata 2',3,2000],['vector','VECTOR','Cinematic','DJI FPV',5.3,2000],['titan','TITAN','Professional','DJI Inspire 3',16,3000],['wasp','WASP','FPV Freestyle','iFlight Nazgul Evoque F5',5,2000],['scout','SCOUT','Consumer','DJI Neo',2,1000],
@@ -64,7 +64,7 @@ export function createDocument(def,options={}){
  const finish=motorCoords=>{
  const roots=doc.nodes.filter(n=>!n.parent),point=n=>n.shape==='taperedArm'?n.params.end:n.position;
  for(const left of roots.filter(n=>point(n)[0]<-0.01)){const a=point(left),right=roots.find(n=>n.name===left.name&&n.shape===left.shape&&Math.abs(point(n)[0]+a[0])<.001&&Math.abs(point(n)[1]-a[1])<.001&&Math.abs(point(n)[2]-a[2])<.001);if(right){right.mirrorOf=left.id;right.mirrorAxis='x'}}
- doc.dimensions=[Math.max(...motorCoords.map(p=>Math.abs(p[2])))*2,Math.max(...motorCoords.map(p=>Math.abs(p[0])))*2,Math.max(...motorCoords.map(p=>p[1]))];const exact=!photoModels[def.id];if(!exact)shortIds(doc);return JSON.parse(JSON.stringify(doc,(k,v)=>typeof v==='number'&&!exact?+v.toFixed(2):v)); // 0.01 mm keeps detailed models below the 64 KiB relay limit
+ doc.dimensions=[Math.max(...motorCoords.map(p=>Math.abs(p[2])))*2,Math.max(...motorCoords.map(p=>Math.abs(p[0])))*2,Math.max(...motorCoords.map(p=>p[1]))];const exact=!photoModels[def.id];if(!exact){if(o.colors)for(const n of doc.nodes)if(o.colors[n.role])n.color=o.colors[n.role];shortIds(doc)}return JSON.parse(JSON.stringify(doc,(k,v)=>typeof v==='number'&&!exact?+v.toFixed(2):v)); // 0.01 mm keeps detailed models below the 64 KiB relay limit
  };
  if(photoModels[def.id])return finish(photoModels[def.id]({o,def,doc,node,group,box,cyl,beam}));
  const hp=profiles[def.id],pl=plateLayouts[def.id]?.map((v,i)=>v*[o.bodyWidth,o.bodyLength,o.bodyHeight][i]);

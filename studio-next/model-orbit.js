@@ -1,6 +1,6 @@
 // ORBIT: ducted cinewhoop. Measured from the reference photos (212 x 185 mm): long body rising to the rear battery, four smooth ring guards fused
 // in pairs by a waist, open camera bay with orange edge lights, dark lower chassis carrying the motors.
-import {createKit,sec,curve,HUB_SIGNS} from './model-kit.js?v=fx-3';
+import {createKit,sec,curve,HUB_SIGNS} from './model-kit.js?v=fx-4';
 export function buildOrbit(ctx){
  const {o,doc}=ctx,k=createKit(ctx),{node,hull,body,box,soft,cyl,disc,ring,arm,plate,group}=k,W=o.bodyWidth,H=o.bodyHeight,L=o.bodyLength;
  const hx=58.7*o.armLength,hz=44.6*o.armLength,baseY=8,hubs=HUB_SIGNS.map(([sx,sz])=>[sx*hx,baseY,sz*hz]),dark='#36383b',mid='#46494c';

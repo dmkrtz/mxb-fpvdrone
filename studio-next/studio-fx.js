@@ -10,7 +10,7 @@ const smooth=u=>u*u*(3-2*u);
 // position of a blade tip that hangs on the motor group while its rotor has turned by `spin` (three.js rotation.y convention) around the rotor axis
 export function tipPose(base,pivot,spin){const c=Math.cos(spin),s=Math.sin(spin),x=base.x-pivot.x,z=base.z-pivot.z;return{x:pivot.x+x*c+z*s,y:base.y,z:pivot.z-x*s+z*c}}
 export function createFx({scene,ground,ledTiming,ledLevel}){
- let tips=[],rings=[],center=new T.Vector3(),tracked=null,pivot=new T.Vector3(),ext=300,halos=[],tm=0,trickNow=null,lastT=0;
+ let floor=0,tips=[],rings=[],center=new T.Vector3(),tracked=null,pivot=new T.Vector3(),ext=300,halos=[],tm=0,trickNow=null,lastT=0;
  // soft contact shadow under the drone (no floor reflection)
  const blob=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(0,0,0,.55)');r.addColorStop(.45,'rgba(0,0,0,.22)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,128,128);
   const m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,opacity:0}));m.rotation.x=-Math.PI/2;m.renderOrder=-1;scene.add(m);return m})();
@@ -18,7 +18,7 @@ export function createFx({scene,ground,ledTiming,ledLevel}){
  function track(model){
   halos=[];tips=[];rings=[];tracked=model;
   model.position.set(0,0,0);model.quaternion.identity();model.updateMatrixWorld(true);
-  const box=new T.Box3().setFromObject(model);box.getCenter(pivot);ext=Math.max(...box.getSize(new T.Vector3()).toArray());
+  const box=new T.Box3().setFromObject(model);box.getCenter(pivot);floor=box.min.y-.4;ext=Math.max(...box.getSize(new T.Vector3()).toArray());
   model.traverse(o=>{if(o.isMesh&&o.userData.ledBase){o.geometry.computeBoundingBox();const s=o.geometry.boundingBox.getSize(new T.Vector3()),size=Math.max(s.x,s.y,s.z);
    const sp=new T.Sprite(new T.SpriteMaterial({map:glow(),color:o.userData.ledBase.clone(),blending:T.AdditiveBlending,transparent:true,depthTest:true,depthWrite:false,opacity:0,toneMapped:false}));
    sp.scale.setScalar(size*4.2);sp.renderOrder=20;sp.userData.fxGlow=true;o.add(sp);halos.push({sprite:sp,mesh:o,size})}});
@@ -31,11 +31,11 @@ export function createFx({scene,ground,ledTiming,ledLevel}){
  }
  return {
   reset(){tracked=null},
-  update(model,time,dt,rpm,{glow:glowOn=true,motion=true,tricks=true,reflect=false,freezeLeds=false}={}){
+  update(model,time,dt,rpm,{glow:glowOn=true,motion=true,tricks=true,reflect=false}={}){
    if(!model)return;if(model!==tracked)track(model);
    const t=time/1000,m=Math.max(0,Math.min(1,rpm));
    // light emission
-   for(const h of halos){const n=h.mesh.userData.node,lv=glowOn?(freezeLeds?ledTiming(n.led).brightness:ledLevel(ledTiming(n.led),time)):0;h.sprite.visible=lv>.001;h.sprite.material.opacity=Math.min(1,lv*.85)}
+   for(const h of halos){const n=h.mesh.userData.node,lv=glowOn?ledLevel(ledTiming(n.led),time):0;h.sprite.visible=lv>.001;h.sprite.material.opacity=Math.min(1,lv*.85)}
    for(const t of tips){const k=1-m,spin=t.rotor.rotation.y-t.rot0,p=tipPose(t.base,t.rotor.position,spin);
     t.mesh.position.set(p.x,p.y,p.z);t.mesh.rotation.y=t.baseRot+spin;
     t.mesh.visible=k>.02;const mt=t.mesh.material,u=mt.uniforms;if(u?.alpha)u.alpha.value=k;mt.opacity=k;mt.transparent=k<.999;mt.depthWrite=k>=.999}
@@ -54,11 +54,11 @@ export function createFx({scene,ground,ledTiming,ledLevel}){
      else trickNow=null}
    }
    // the drone stays in the picture; the floor sinks away instead, so the trick has room and the camera framing holds
-   const planeY=-lift*m;ground.position.y=planeY;
+   const planeY=floor-lift*m;ground.position.y=planeY;
    const q=new T.Quaternion().setFromEuler(new T.Euler(rx,yaw,rz,'YXZ'));
    model.quaternion.copy(q);model.position.copy(off).add(pivot).sub(pivot.clone().applyQuaternion(q));
    center.copy(off).add(pivot);
-   blob.visible=reflect;{const h=Math.max(0,model.position.y-planeY),k=ext*(1.6+h/ext*.9);blob.scale.set(k,k,1);blob.position.set(model.position.x,planeY+.3,model.position.z);blob.material.opacity=Math.max(.12,.5/(1+h/ext*2.2))*(m>.001?1:0)}
+   blob.visible=reflect;{const h=Math.max(0,model.position.y+floor-planeY),k=ext*(1.6+h/ext*.9);blob.scale.set(k,k,1);blob.position.set(model.position.x,planeY+.3,model.position.z);blob.material.opacity=Math.max(.12,.5/(1+h/ext*2.2))*(m>.001?1:0)}
   },
   get center(){return center},
   get trick(){return trickNow}

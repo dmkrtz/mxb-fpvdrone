@@ -1,6 +1,6 @@
 // PICO: 65 mm brushless whoop. Measured from the reference photos: hubs +-23 mm, 31 mm three-blade props in thin ducts hung on curved ribs,
 // bare flight controller diamond, frosted canopy arch with a tilted round camera, whip antenna.
-import {createKit,sec,segDist,HUB_SIGNS} from './model-kit.js?v=fx-3';
+import {createKit,sec,segDist,HUB_SIGNS} from './model-kit.js?v=fx-4';
 export function buildPico(ctx){
  const {o,doc}=ctx,k=createKit(ctx),{hull,box,soft,cyl,disc,ring,arm,ball,group}=k,W=o.bodyWidth,H=o.bodyHeight,L=o.bodyLength;
  const h=23*o.armLength,hubs=HUB_SIGNS.map(([sx,sz])=>[sx*h,2,sz*h]),blue='main',pcbY=11.4;

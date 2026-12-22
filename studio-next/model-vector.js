@@ -1,6 +1,6 @@
 // VECTOR: fast FPV camera drone. Measured from the reference photos (245 mm diagonal): smoked canopy over a dark X frame, rear motors well above the
 // front ones and all rotors tilted forward, camera with silver cheeks in the nose, big black battery at the back, red blade tips.
-import {createKit,sec,curve,HUB_SIGNS} from './model-kit.js?v=fx-3';
+import {createKit,sec,curve,HUB_SIGNS} from './model-kit.js?v=fx-4';
 export function buildVector(ctx){
  const {o,node}=ctx,k=createKit(ctx),{hull,body,box,soft,cyl,disc,ring,arm,plate,eye,group}=k,W=o.bodyWidth,H=o.bodyHeight,L=o.bodyLength,A=o.armLength,T=o.armThickness;
  const slate='#5c6168',dark='#393c40',black='#2b2d30',y0=62,yy=y=>y0+(y-y0)*H,tilt=20;
