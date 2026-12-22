@@ -4,7 +4,7 @@ static void parametricDraw(const parametric::Model&m,parametric::Vec eye={1000,7
     const char*version=reinterpret_cast<const char*>(glGetString(GL_VERSION));const char*extensions=reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
     const bool srgbSupported=(version&&version[0]>='3')||(extensions&&std::strstr(extensions,"GL_EXT_framebuffer_sRGB"));
     const bool srgb=srgbSupported&&glIsEnabled(0x8DB9);if(srgb)glDisable(0x8DB9);
-    const float keepScale=S;S=1.f; // parametric files are authored in real millimetres, no implicit v1 enlargement
+    const float keepScale=S;S=sizeMul; // parametric files are authored in real millimetres, no implicit v1 enlargement
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_TEXTURE_2D);glDisable(GL_CULL_FACE);
     static ULONGLONG previous=0;static float spin=0,rpm=0;
     ULONGLONG now=GetTickCount64();float dt=previous?std::min(.05f,float(now-previous)*.001f):0.f;previous=now;
