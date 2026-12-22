@@ -5,7 +5,7 @@
 // camera values); this plugin only says where to look. Without MXB-UI (or an older one) there is no button and nothing of this runs.
 namespace menufocus {
 static bool active;
-static float p[3],sz=.6f;
+static float p[3],sz=1.f;
 // Where the camera looks and from how far: the middle of the model as it is drawn (its real size, model.h), so far away that the whole drone fits and
 // fills up to about half of the picture - a small quad comes closer than a big one.
 static void aim(float* q,float& dist){
@@ -45,6 +45,6 @@ static void tick(){
     if(!active)return;
     // away: another screen, the drone flies, or MXB-UI says the main menu's bar is gone (a pop-up, another menu)
     if(*H->stage!=0||drone::enabled||tune::barMenu==0||!showroom::menuOn()){stop();return;}
-    send(true);   // (every frame, cheap: the point may change with the size sliders; MXB-UI ends it when we stop or this plugin is gone)
+    send(true);   // (every frame, cheap: the point may change with the position sliders; MXB-UI ends it when we stop or this plugin is gone)
 }
 }

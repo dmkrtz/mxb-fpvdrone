@@ -89,7 +89,7 @@ inline const std::vector<ChoiceDef>& choices(){static const std::vector<ChoiceDe
     {"follow_style","Follow style",{"Consistent","Dynamic"}},{"alt_ctrl","Altitude control",{"Stable","Terrain Follow","Dynamic"}},
     {"shot_preset","Follow preset",{"Custom","Broadcast","Hybrid FPV","Classic Chase"}},{"ctrl_scheme","Control scheme",{"Modern","Classic"}},
     {"ctrl_profile","Accessibility profile",{"Standard","Single Stick Broadcasting"}},{"ctl_preset","Controller response",{"Precise","Standard","Aggressive","Custom"}},
-    {"fmode","Flight mode",{"Stabilized","Acro","Angle","Horizon","Acro Trainer"}},{"hint_mode","Control hints",{"Compact","Full","Full + list","Off"}},
+    {"fmode","Flight mode",{"Stabilized","Acro","Angle","Horizon","Acro Trainer"}},{"hint_mode","Control hints",{"Compact","Full","Full + list","Off"}},{"show_motion","Menu drone: motion",{"Hover","Still","Tricks"}},
     {"tl_track_manual","Tracking (free flight)",{"Full","Horizontal only"}},{"tl_track_auto","Tracking (Follow / Watch)",{"Full","Horizontal only"}},
     {"tl_move","Stick reference (free flight)",{"Subject relative","Camera direction"}},{"body_heading","Body heading",{"Movement direction","Heading lock"}},
     {"layout","Pad layout (Acro)",{"Game","Mode 2"}},{"thr_in","Mode 2 throttle",{"Right trigger","Left stick 50 %","Left stick hover"}},
@@ -250,7 +250,7 @@ inline std::vector<Page> pages(const Env& e){
      if(e.modelActive)add(*p,info("Studio drone: "+(e.modelName.empty()?std::string("active"):e.modelName)+" (its colours come from Studio)"));
      for(auto id:{"d_frame","d_accent","d_props","d_tpu","d_ant","d_cam"})add(*p,chs(e,id));
      add(*p,act("mdl_imp","Load drone from clipboard"));if(e.modelActive)add(*p,act("mdl_clear","Back to the built-in quad"));add(*p,act("mdl_open","Open the drone folder"));
-     add(*p,tgl(e,"show_menu","Show the drone in the main menu"));add(*p,tgl(e,"show_ride","Show the drone beside my rider"));numList(p,{"show_x","show_z","show_y","show_size","glow_size","glow_str"});}
+     add(*p,tgl(e,"show_menu","Show the drone in the main menu"));add(*p,tgl(e,"show_ride","Show the drone beside my rider"));add(*p,chs(e,"show_motion"));numList(p,{"show_x","show_z","show_y","glow_size","glow_str"});}
     {Page* p=mk("adv_share","Share settings");
      static const std::pair<const char*,const char*> sp[]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"},{"sound","Sound"}};
      for(auto& x:sp)add(*p,act((std::string("exp_")+x.first).c_str(),(std::string("Copy code: ")+x.second).c_str()));

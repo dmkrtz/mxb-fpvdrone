@@ -107,7 +107,7 @@ static P ps[]={
  {"show_x","Menu drone: left / right","showroom",0,-150,150,5,"%+.0f cm",{0,0,0},true},   // alpha.7.2-led.15: shift of the menu drone in the menu scene (showroom.h): world X, height, world Z
  {"show_y","Menu drone: height","showroom",0,-100,150,5,"%+.0f cm",{0,0,0},true},
  {"show_z","Menu drone: forward / back","showroom",0,-150,150,5,"%+.0f cm",{0,0,0},true},
- {"show_size","Menu drone: size","showroom",60,30,250,5,"%.0f %%",{60,60,60},true},
+ {"show_motion","Menu drone: motion","showroom",0,0,2,1,"%.0f",{0,0,0},true},   // 0 Hover, 1 Still, 2 Tricks (showroom.h); the drone is always shown at its true 1:1 size
  {"glow_size","LED glow: size","showroom",100,0,300,10,"%.0f %%",{100,100,100},true},   // alpha.7.2-led.21: halo around lit emissive LEDs (parametric_draw.h), 0 = off
  {"glow_str","LED glow: strength","showroom",100,0,200,10,"%.0f %%",{100,100,100},true},
  {"show_ride","Show the drone beside my rider","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // alpha.7.2-led.2: hovering next to the own bike while riding with the game camera (showroom.h)
@@ -466,7 +466,8 @@ static std::string json(){
             {auto sl=[](const char* id){for(auto&p:ps)if(!strcmp(p.id,id)){char tx[64],b[512];snprintf(tx,64,p.fmt,p.v);
                 snprintf(b,512,",{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
                     p.id,p.label,p.v,p.mn,p.mx,p.st,tx,fabsf(p.v-p.def[1])>1e-4f?"true":"false");return std::string(b);}return std::string();};
-             s+=sl("show_x")+sl("show_z")+sl("show_y")+sl("show_size");
+             s+=sl("show_x")+sl("show_z")+sl("show_y");
+             s+=std::string(",{\"type\":\"choice\",\"id\":\"show_motion\",\"label\":\"Menu drone: motion\",\"style\":\"dropdown\",\"value\":")+std::to_string(int(g("show_motion")+.5f))+",\"options\":[\"Hover\",\"Still\",\"Tricks\"]}";
              s+=std::string(",{\"type\":\"heading\",\"label\":\"LED glow\"}")+sl("glow_size")+sl("glow_str");}
             first=false;}
         if(i==4){
