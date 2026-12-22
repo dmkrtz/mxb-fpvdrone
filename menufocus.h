@@ -7,7 +7,7 @@ namespace menufocus {
 static bool active;
 static float p[3],sz=.6f;
 static void send(bool on){
-    if(tune::ui&&tune::ui->version>=5)tune::ui->SetSceneFocus(tune::handle,on?1:0,p[0],p[1],p[2],std::clamp(2.6f*sz,.9f,3.f));
+    if(tune::ui&&tune::ui->version>=5)tune::ui->SetSceneFocus(tune::handle,on?1:0,p[0],p[1],p[2],std::clamp(1.4f*sz,.8f,2.5f));
     tune::barFocus=on;
 }
 static void stop(){
