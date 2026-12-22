@@ -320,7 +320,7 @@
         ],
         "end": [
           -58,
-          0,
+          10,
           56
         ],
         "startWidth": 11,
@@ -418,12 +418,12 @@
       "params": {
         "radiusBottom": 5.5,
         "radiusTop": 5.5,
-        "height": 2.4,
+        "height": 8.2,
         "segments": 8
       },
       "position": [
         0,
-        -7,
+        -10.1,
         0
       ],
       "rotation": [
@@ -454,7 +454,7 @@
       },
       "position": [
         0,
-        -7,
+        -13,
         0
       ],
       "rotation": [
@@ -481,15 +481,15 @@
       "parent": "motor-assembly-1-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 45.449999999999996,
-        "outerRadius": 48.449999999999996,
+        "innerRadius": 48.58351868862637,
+        "outerRadius": 50.88351868862637,
         "height": 4,
         "segments": 16,
         "bevel": 0
       },
       "position": [
         0,
-        -7,
+        -13,
         0
       ],
       "rotation": [
@@ -514,13 +514,13 @@
       "params": {
         "start": [
           0,
-          -7,
+          -9.5,
           0
         ],
         "end": [
-          34.13559930629605,
-          -7,
-          -32.95850967504446
+          34.85500076691346,
+          -9.5,
+          -33.65310418874403
         ],
         "startWidth": 3,
         "endWidth": 2.0999999999999996,
@@ -587,7 +587,7 @@
         ],
         "end": [
           58,
-          0,
+          10,
           56
         ],
         "startWidth": 11,
@@ -687,12 +687,12 @@
       "params": {
         "radiusBottom": 5.5,
         "radiusTop": 5.5,
-        "height": 2.4,
+        "height": 8.2,
         "segments": 8
       },
       "position": [
         0,
-        -7,
+        -10.1,
         0
       ],
       "rotation": [
@@ -723,7 +723,7 @@
       },
       "position": [
         0,
-        -7,
+        -13,
         0
       ],
       "rotation": [
@@ -750,15 +750,15 @@
       "parent": "motor-assembly-2-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 45.449999999999996,
-        "outerRadius": 48.449999999999996,
+        "innerRadius": 48.58351868862637,
+        "outerRadius": 50.88351868862637,
         "height": 4,
         "segments": 16,
         "bevel": 0
       },
       "position": [
         0,
-        -7,
+        -13,
         0
       ],
       "rotation": [
@@ -783,13 +783,13 @@
       "params": {
         "start": [
           0,
-          -7,
+          -9.5,
           0
         ],
         "end": [
-          -34.13559930629605,
-          -7,
-          -32.95850967504446
+          -34.85500076691346,
+          -9.5,
+          -33.65310418874403
         ],
         "startWidth": 3,
         "endWidth": 2.0999999999999996,
@@ -856,7 +856,7 @@
         ],
         "end": [
           -58,
-          0,
+          10,
           -56
         ],
         "startWidth": 11,
@@ -954,12 +954,12 @@
       "params": {
         "radiusBottom": 5.5,
         "radiusTop": 5.5,
-        "height": 2.4,
+        "height": 8.2,
         "segments": 8
       },
       "position": [
         0,
-        -7,
+        -10.1,
         0
       ],
       "rotation": [
@@ -990,7 +990,7 @@
       },
       "position": [
         0,
-        -7,
+        -13,
         0
       ],
       "rotation": [
@@ -1017,15 +1017,15 @@
       "parent": "motor-assembly-3-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 45.449999999999996,
-        "outerRadius": 48.449999999999996,
+        "innerRadius": 48.58351868862637,
+        "outerRadius": 50.88351868862637,
         "height": 4,
         "segments": 16,
         "bevel": 0
       },
       "position": [
         0,
-        -7,
+        -13,
         0
       ],
       "rotation": [
@@ -1050,13 +1050,13 @@
       "params": {
         "start": [
           0,
-          -7,
+          -9.5,
           0
         ],
         "end": [
-          34.13559930629605,
-          -7,
-          32.95850967504446
+          34.85500076691346,
+          -9.5,
+          33.65310418874403
         ],
         "startWidth": 3,
         "endWidth": 2.0999999999999996,
@@ -1123,7 +1123,7 @@
         ],
         "end": [
           58,
-          0,
+          10,
           -56
         ],
         "startWidth": 11,
@@ -1223,12 +1223,12 @@
       "params": {
         "radiusBottom": 5.5,
         "radiusTop": 5.5,
-        "height": 2.4,
+        "height": 8.2,
         "segments": 8
       },
       "position": [
         0,
-        -7,
+        -10.1,
         0
       ],
       "rotation": [
@@ -1259,7 +1259,7 @@
       },
       "position": [
         0,
-        -7,
+        -13,
         0
       ],
       "rotation": [
@@ -1286,15 +1286,15 @@
       "parent": "motor-assembly-4-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 45.449999999999996,
-        "outerRadius": 48.449999999999996,
+        "innerRadius": 48.58351868862637,
+        "outerRadius": 50.88351868862637,
         "height": 4,
         "segments": 16,
         "bevel": 0
       },
       "position": [
         0,
-        -7,
+        -13,
         0
       ],
       "rotation": [
@@ -1319,13 +1319,13 @@
       "params": {
         "start": [
           0,
-          -7,
+          -9.5,
           0
         ],
         "end": [
-          -34.13559930629605,
-          -7,
-          32.95850967504446
+          -34.85500076691346,
+          -9.5,
+          33.65310418874403
         ],
         "startWidth": 3,
         "endWidth": 2.0999999999999996,
@@ -1361,17 +1361,17 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          -10.550000000000004,
-          -1,
+          -9.550000000000004,
+          -7,
           56
         ],
         "end": [
-          -10.550000000000004,
-          -1,
+          -9.550000000000004,
+          -7,
           -56
         ],
-        "startWidth": 5,
-        "endWidth": 3.5,
+        "startWidth": 3,
+        "endWidth": 2.0999999999999996,
         "startHeight": 4,
         "endHeight": 3.2,
         "roll": 0,
@@ -1404,17 +1404,17 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          10.550000000000004,
-          -1,
+          9.550000000000004,
+          -7,
           56
         ],
         "end": [
-          10.550000000000004,
-          -1,
+          9.550000000000004,
+          -7,
           -56
         ],
-        "startWidth": 5,
-        "endWidth": 3.5,
+        "startWidth": 3,
+        "endWidth": 2.0999999999999996,
         "startHeight": 4,
         "endHeight": 3.2,
         "roll": 0,
@@ -1715,12 +1715,12 @@
       "params": {
         "width": 6,
         "height": 2,
-        "length": 3
+        "length": 2
       },
       "position": [
         -58,
-        1,
-        -102.94999999999999
+        -5,
+        -105.73351868862636
       ],
       "rotation": [
         0,
@@ -1744,12 +1744,12 @@
       "params": {
         "width": 6,
         "height": 2,
-        "length": 3
+        "length": 2
       },
       "position": [
         58,
-        1,
-        -102.94999999999999
+        -5,
+        -105.73351868862636
       ],
       "rotation": [
         0,

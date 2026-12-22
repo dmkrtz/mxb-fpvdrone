@@ -321,12 +321,12 @@
       "params": {
         "radiusBottom": 41.91,
         "radiusTop": 41.91,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -588,12 +588,12 @@
       "params": {
         "radiusBottom": 41.91,
         "radiusTop": 41.91,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -853,12 +853,12 @@
       "params": {
         "radiusBottom": 41.91,
         "radiusTop": 41.91,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -1120,12 +1120,12 @@
       "params": {
         "radiusBottom": 41.91,
         "radiusTop": 41.91,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [

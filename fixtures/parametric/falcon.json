@@ -331,12 +331,12 @@
       "params": {
         "radiusBottom": 10.031633629380801,
         "radiusTop": 10.031633629380801,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -656,12 +656,12 @@
       "params": {
         "radiusBottom": 10.031633629380801,
         "radiusTop": 10.031633629380801,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -875,14 +875,57 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          -20.636279069767443,
-          27.13953488372093,
-          -35
+          -35.32729585885822,
+          9,
+          -44.47217529090059
         ],
         "end": [
           -123,
           9,
           -101
+        ],
+        "startWidth": 13,
+        "endWidth": 9.1,
+        "startHeight": 7,
+        "endHeight": 5.6000000000000005,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#c4c8cd",
+      "role": "main"
+    },
+    {
+      "id": "tapered-arm-riser-1",
+      "name": "Tapered arm riser",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -20.636279069767443,
+          27.13953488372093,
+          -35
+        ],
+        "end": [
+          -35.32729585885822,
+          9,
+          -44.47217529090059
         ],
         "startWidth": 13,
         "endWidth": 9.1,
@@ -979,12 +1022,12 @@
       "params": {
         "radiusBottom": 10.031633629380801,
         "radiusTop": 10.031633629380801,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -1126,9 +1169,9 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          20.636279069767443,
-          27.13953488372093,
-          -35
+          35.32729585885822,
+          9,
+          -44.47217529090059
         ],
         "end": [
           123,
@@ -1162,6 +1205,51 @@
       "color": "#c4c8cd",
       "role": "main",
       "mirrorOf": "tapered-arm-3",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "tapered-arm-riser-2",
+      "name": "Tapered arm riser",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          20.636279069767443,
+          27.13953488372093,
+          -35
+        ],
+        "end": [
+          35.32729585885822,
+          9,
+          -44.47217529090059
+        ],
+        "startWidth": 13,
+        "endWidth": 9.1,
+        "startHeight": 7,
+        "endHeight": 5.6000000000000005,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#c4c8cd",
+      "role": "main",
+      "mirrorOf": "tapered-arm-riser-1",
       "mirrorAxis": "x"
     },
     {
@@ -1232,12 +1320,12 @@
       "params": {
         "radiusBottom": 10.031633629380801,
         "radiusTop": 10.031633629380801,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [

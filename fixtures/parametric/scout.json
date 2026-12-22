@@ -217,14 +217,57 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          -10.653333333333332,
-          18.65833333333333,
-          23.1
+          -16.809206925164098,
+          2,
+          25.249922926591886
         ],
         "end": [
           -39,
           2,
           33
+        ],
+        "startWidth": 13,
+        "endWidth": 9.1,
+        "startHeight": 7,
+        "endHeight": 5.6000000000000005,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8d8d0",
+      "role": "main"
+    },
+    {
+      "id": "tapered-arm-riser-1",
+      "name": "Tapered arm riser",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -10.653333333333332,
+          18.65833333333333,
+          23.1
+        ],
+        "end": [
+          -16.809206925164098,
+          2,
+          25.249922926591886
         ],
         "startWidth": 13,
         "endWidth": 9.1,
@@ -321,12 +364,12 @@
       "params": {
         "radiusBottom": 3.0250000000000004,
         "radiusTop": 3.0250000000000004,
-        "height": 2.4,
+        "height": 4.1000000000000005,
         "segments": 6
       },
       "position": [
         0,
-        5.4,
+        4.550000000000001,
         0
       ],
       "rotation": [
@@ -349,7 +392,7 @@
       "parent": "motor-assembly-1-1",
       "shape": "propeller",
       "params": {
-        "radius": 25.4,
+        "radius": 19.505212016358225,
         "blades": 2,
         "chord": 0.11,
         "thickness": 0.8,
@@ -384,8 +427,8 @@
       "parent": "motor-assembly-1-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 26.4,
-        "outerRadius": 29.4,
+        "innerRadius": 24.575944392491284,
+        "outerRadius": 26.875944392491284,
         "height": 4,
         "segments": 8,
         "bevel": 0
@@ -417,13 +460,13 @@
       "params": {
         "start": [
           0,
-          5.4,
+          1.9000000000000004,
           0
         ],
         "end": [
-          21.680170504482852,
-          5.4,
-          -18.344759657639337
+          17.94355648798118,
+          1.9000000000000004,
+          -15.183009335984076
         ],
         "startWidth": 3,
         "endWidth": 2.0999999999999996,
@@ -460,7 +503,7 @@
       "params": {
         "width": 1.5,
         "height": 1,
-        "length": 58.8
+        "length": 47.01042403271645
       },
       "position": [
         0,
@@ -513,9 +556,9 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          10.653333333333332,
-          18.65833333333333,
-          23.1
+          16.809206925164098,
+          2,
+          25.249922926591886
         ],
         "end": [
           39,
@@ -549,6 +592,51 @@
       "color": "#d8d8d0",
       "role": "main",
       "mirrorOf": "tapered-arm-1",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "tapered-arm-riser-2",
+      "name": "Tapered arm riser",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          10.653333333333332,
+          18.65833333333333,
+          23.1
+        ],
+        "end": [
+          16.809206925164098,
+          2,
+          25.249922926591886
+        ],
+        "startWidth": 13,
+        "endWidth": 9.1,
+        "startHeight": 7,
+        "endHeight": 5.6000000000000005,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8d8d0",
+      "role": "main",
+      "mirrorOf": "tapered-arm-riser-1",
       "mirrorAxis": "x"
     },
     {
@@ -619,12 +707,12 @@
       "params": {
         "radiusBottom": 3.0250000000000004,
         "radiusTop": 3.0250000000000004,
-        "height": 2.4,
+        "height": 4.1000000000000005,
         "segments": 6
       },
       "position": [
         0,
-        5.4,
+        4.550000000000001,
         0
       ],
       "rotation": [
@@ -647,7 +735,7 @@
       "parent": "motor-assembly-2-1",
       "shape": "propeller",
       "params": {
-        "radius": 25.4,
+        "radius": 19.505212016358225,
         "blades": 2,
         "chord": 0.11,
         "thickness": 0.8,
@@ -682,8 +770,8 @@
       "parent": "motor-assembly-2-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 26.4,
-        "outerRadius": 29.4,
+        "innerRadius": 24.575944392491284,
+        "outerRadius": 26.875944392491284,
         "height": 4,
         "segments": 8,
         "bevel": 0
@@ -715,13 +803,13 @@
       "params": {
         "start": [
           0,
-          5.4,
+          1.9000000000000004,
           0
         ],
         "end": [
-          -21.680170504482852,
-          5.4,
-          -18.344759657639337
+          -17.94355648798118,
+          1.9000000000000004,
+          -15.183009335984076
         ],
         "startWidth": 3,
         "endWidth": 2.0999999999999996,
@@ -758,7 +846,7 @@
       "params": {
         "width": 1.5,
         "height": 1,
-        "length": 58.8
+        "length": 47.01042403271645
       },
       "position": [
         0,
@@ -811,14 +899,57 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          -11.596,
-          19.059375,
-          -23.1
+          -16.893140819760603,
+          2,
+          -25.01365107705554
         ],
         "end": [
           -39,
           2,
           -33
+        ],
+        "startWidth": 13,
+        "endWidth": 9.1,
+        "startHeight": 7,
+        "endHeight": 5.6000000000000005,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8d8d0",
+      "role": "main"
+    },
+    {
+      "id": "tapered-arm-riser-3",
+      "name": "Tapered arm riser",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -11.596,
+          19.059375,
+          -23.1
+        ],
+        "end": [
+          -16.893140819760603,
+          2,
+          -25.01365107705554
         ],
         "startWidth": 13,
         "endWidth": 9.1,
@@ -915,12 +1046,12 @@
       "params": {
         "radiusBottom": 3.0250000000000004,
         "radiusTop": 3.0250000000000004,
-        "height": 2.4,
+        "height": 4.1000000000000005,
         "segments": 6
       },
       "position": [
         0,
-        5.4,
+        4.550000000000001,
         0
       ],
       "rotation": [
@@ -943,7 +1074,7 @@
       "parent": "motor-assembly-3-1",
       "shape": "propeller",
       "params": {
-        "radius": 25.4,
+        "radius": 19.505212016358225,
         "blades": 2,
         "chord": 0.11,
         "thickness": 0.8,
@@ -978,8 +1109,8 @@
       "parent": "motor-assembly-3-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 26.4,
-        "outerRadius": 29.4,
+        "innerRadius": 24.575944392491284,
+        "outerRadius": 26.875944392491284,
         "height": 4,
         "segments": 8,
         "bevel": 0
@@ -1011,13 +1142,13 @@
       "params": {
         "start": [
           0,
-          5.4,
+          1.9000000000000004,
           0
         ],
         "end": [
-          21.680170504482852,
-          5.4,
-          18.344759657639337
+          17.94355648798118,
+          1.9000000000000004,
+          15.183009335984076
         ],
         "startWidth": 3,
         "endWidth": 2.0999999999999996,
@@ -1054,7 +1185,7 @@
       "params": {
         "width": 1.5,
         "height": 1,
-        "length": 58.8
+        "length": 47.01042403271645
       },
       "position": [
         0,
@@ -1107,9 +1238,9 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          11.596,
-          19.059375,
-          -23.1
+          16.893140819760603,
+          2,
+          -25.01365107705554
         ],
         "end": [
           39,
@@ -1143,6 +1274,51 @@
       "color": "#d8d8d0",
       "role": "main",
       "mirrorOf": "tapered-arm-3",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "tapered-arm-riser-4",
+      "name": "Tapered arm riser",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          11.596,
+          19.059375,
+          -23.1
+        ],
+        "end": [
+          16.893140819760603,
+          2,
+          -25.01365107705554
+        ],
+        "startWidth": 13,
+        "endWidth": 9.1,
+        "startHeight": 7,
+        "endHeight": 5.6000000000000005,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#d8d8d0",
+      "role": "main",
+      "mirrorOf": "tapered-arm-riser-3",
       "mirrorAxis": "x"
     },
     {
@@ -1213,12 +1389,12 @@
       "params": {
         "radiusBottom": 3.0250000000000004,
         "radiusTop": 3.0250000000000004,
-        "height": 2.4,
+        "height": 4.1000000000000005,
         "segments": 6
       },
       "position": [
         0,
-        5.4,
+        4.550000000000001,
         0
       ],
       "rotation": [
@@ -1241,7 +1417,7 @@
       "parent": "motor-assembly-4-1",
       "shape": "propeller",
       "params": {
-        "radius": 25.4,
+        "radius": 19.505212016358225,
         "blades": 2,
         "chord": 0.11,
         "thickness": 0.8,
@@ -1276,8 +1452,8 @@
       "parent": "motor-assembly-4-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 26.4,
-        "outerRadius": 29.4,
+        "innerRadius": 24.575944392491284,
+        "outerRadius": 26.875944392491284,
         "height": 4,
         "segments": 8,
         "bevel": 0
@@ -1309,13 +1485,13 @@
       "params": {
         "start": [
           0,
-          5.4,
+          1.9000000000000004,
           0
         ],
         "end": [
-          -21.680170504482852,
-          5.4,
-          18.344759657639337
+          -17.94355648798118,
+          1.9000000000000004,
+          15.183009335984076
         ],
         "startWidth": 3,
         "endWidth": 2.0999999999999996,
@@ -1352,7 +1528,7 @@
       "params": {
         "width": 1.5,
         "height": 1,
-        "length": 58.8
+        "length": 47.01042403271645
       },
       "position": [
         0,
@@ -1380,17 +1556,17 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          -10.600000000000001,
+          -15.494787983641775,
           13.4,
           33
         ],
         "end": [
-          -10.600000000000001,
+          -15.494787983641775,
           13.4,
           -33
         ],
-        "startWidth": 5,
-        "endWidth": 3.5,
+        "startWidth": 3,
+        "endWidth": 2.0999999999999996,
         "startHeight": 4,
         "endHeight": 3.2,
         "roll": 0,
@@ -1423,17 +1599,17 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          10.600000000000001,
+          15.494787983641775,
           13.4,
           33
         ],
         "end": [
-          10.600000000000001,
+          15.494787983641775,
           13.4,
           -33
         ],
-        "startWidth": 5,
-        "endWidth": 3.5,
+        "startWidth": 3,
+        "endWidth": 2.0999999999999996,
         "startHeight": 4,
         "endHeight": 3.2,
         "roll": 0,
@@ -1791,12 +1967,12 @@
       "params": {
         "width": 6,
         "height": 2,
-        "length": 3
+        "length": 2
       },
       "position": [
         -39,
         15.4,
-        -60.9
+        -58.725944392491286
       ],
       "rotation": [
         0,
@@ -1820,12 +1996,12 @@
       "params": {
         "width": 6,
         "height": 2,
-        "length": 3
+        "length": 2
       },
       "position": [
         39,
         15.4,
-        -60.9
+        -58.725944392491286
       ],
       "rotation": [
         0,
@@ -1852,7 +2028,7 @@
         8,
         33
       ],
-      "radius": 25.4,
+      "radius": 19.505212016358225,
       "rotor": "motor-assembly-1-1:propeller-1",
       "direction": 1,
       "pusher": false
@@ -1864,7 +2040,7 @@
         8,
         33
       ],
-      "radius": 25.4,
+      "radius": 19.505212016358225,
       "rotor": "motor-assembly-2-1:propeller-1",
       "direction": -1,
       "pusher": false
@@ -1876,7 +2052,7 @@
         8,
         -33
       ],
-      "radius": 25.4,
+      "radius": 19.505212016358225,
       "rotor": "motor-assembly-3-1:propeller-1",
       "direction": -1,
       "pusher": false
@@ -1888,7 +2064,7 @@
         8,
         -33
       ],
-      "radius": 25.4,
+      "radius": 19.505212016358225,
       "rotor": "motor-assembly-4-1:propeller-1",
       "direction": 1,
       "pusher": false
