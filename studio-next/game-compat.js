@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {generate,defaults} from './geometry.js';
-import {MATERIALS,clone,validate} from './parametric.js?v=fx-4';
+import {MATERIALS,clone,validate} from './parametric.js?v=fx-5';
 const materialMap={mattePlastic:'plastic',glossyPlastic:'plastic',carbon:'carbon',rubber:'rubber',aluminium:'silver',darkMetal:'metal',cameraGlass:'glass',transparent:'glass',emissiveLED:'light'};
 export function validateV1(v){
  if(v?.fmt!=='mxbfpv1')throw Error('Expected mxbfpv1');if(new TextEncoder().encode(JSON.stringify(v)).length>262144)throw Error('Game file exceeds 256 KiB');

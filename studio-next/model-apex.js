@@ -1,6 +1,6 @@
 // APEX: folding flagship. Measured from the reference photos (430 mm diagonal): waisted body with a round ball gimbal filling the nose,
 // level arms from strong shoulders, three upward eyes, tail vent, slim front legs, domed motors.
-import {createKit,sec,curve,HUB_SIGNS} from './model-kit.js?v=fx-4';
+import {createKit,sec,curve,HUB_SIGNS} from './model-kit.js?v=fx-5';
 export function buildApex(ctx){
  const {o}=ctx,k=createKit(ctx),{hull,body,box,soft,cyl,disc,ring,arm,ball,plate,eye,group}=k,W=o.bodyWidth,H=o.bodyHeight,L=o.bodyLength,A=o.armLength,T=o.armThickness;
  const dark='#34373b',mid='#4e5156',grey='#7d8086',y0=58,yy=y=>y0+(y-y0)*H;

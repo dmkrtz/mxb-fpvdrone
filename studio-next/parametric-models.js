@@ -1,11 +1,11 @@
-import {MATERIALS} from './parametric.js?v=fx-4';
-import {buildScout} from './model-scout.js?v=fx-4';
-import {buildPico} from './model-pico.js?v=fx-4';
-import {buildOrbit} from './model-orbit.js?v=fx-4';
-import {buildFalcon} from './model-falcon.js?v=fx-4';
-import {buildApex} from './model-apex.js?v=fx-4';
-import {buildVector} from './model-vector.js?v=fx-4';
-import {buildTitan} from './model-titan.js?v=fx-4';
+import {MATERIALS} from './parametric.js?v=fx-5';
+import {buildScout} from './model-scout.js?v=fx-5';
+import {buildPico} from './model-pico.js?v=fx-5';
+import {buildOrbit} from './model-orbit.js?v=fx-5';
+import {buildFalcon} from './model-falcon.js?v=fx-5';
+import {buildApex} from './model-apex.js?v=fx-5';
+import {buildVector} from './model-vector.js?v=fx-5';
+import {buildTitan} from './model-titan.js?v=fx-5';
 const photoModels={vector:buildVector,titan:buildTitan,falcon:buildFalcon,apex:buildApex,orbit:buildOrbit,scout:buildScout,pico:buildPico}; // built from reference photos, one file per model
 export const catalog=[
 ['falcon','FALCON PRO','Consumer','DJI Mavic 3 Pro',9.4,2000],['orbit','ORBIT','Cinewhoop','DJI Avata 2',3,2000],['vector','VECTOR','Cinematic','DJI FPV',5.3,2000],['titan','TITAN','Professional','DJI Inspire 3',16,3000],['wasp','WASP','FPV Freestyle','iFlight Nazgul Evoque F5',5,2000],['scout','SCOUT','Consumer','DJI Neo',2,1000],
