@@ -224,7 +224,7 @@ int main(int argc,char** argv){
     {CHECK(std::fabs(modelTilt(false,25,-17.6f*DEG,.1f)-(-17.6f+.1f/DEG))<1e-3f);CHECK(modelTilt(true,25,-1,1)==25);}
 
 
-    // ================= additional alpha.3 verification (Dominik 18.12.) =================
+    // ================= additional alpha.3 verification (dmkrtz 18.12.) =================
     // ---- 13. neutral re-arm delay of the reference: 50 / 100 / 150 / 200 ms (200 ms stays the implementation)
     {printf("\n  re-arm delay comparison (Movement Direction, camera 44 deg off the reference when the stick comes back):\n");
      Csv csv("alpha3_rearm.csv","delay_ms,fps,case,param,relatched,ref_jump_deg");
