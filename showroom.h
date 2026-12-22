@@ -46,6 +46,7 @@ static void drawMenu(){
     {ULONGLONG nowMs=GetTickCount64();float dt=last?std::min(.1f,float(nowMs-last)*.001f):0.f;last=nowMs;
      if(!hold||inTrick)tm+=dt;
      if(motion==2&&!hold&&!inTrick){float c=std::fmod(tm,cyc);inTrick=c>=trickStart&&c<trickStart+trickLen;}}
+    {static bool was=false;if(inTrick!=was){was=inTrick;static const char* const nm[3]={"roll","backflip","loop"};fx::note("showroom: trick %s %s%s\n",nm[int((inTrick?tm:std::max(0.f,tm-trickLen))/cyc)%3],inTrick?"starts":"ends",hold?" (menu focus)":"");}}
     float t=tm;
     if(motion==1){p[4]=0;p[5]=.14f;}   // still: a fixed pose, turned toward the viewer
     else{
