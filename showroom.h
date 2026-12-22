@@ -82,9 +82,10 @@ static void drawMenu(){
         for(int i=0;i<4;i++)c[i]=P[i]*v[0]+P[4+i]*v[1]+P[8+i]*v[2]+P[12+i]*v[3];
         fx::note("showroom: drone at %.2f %.2f %.2f, view z %.2f, ndc %.2f %.2f w %.2f\n",p[0],p[1],p[2],v[2],c[3]!=0?c[0]/c[3]:0.f,c[3]!=0?c[1]/c[3]:0.f,c[3]);}}
     if(hold)model::lensSkip=.12f;   // (up close on purpose)
+    model::boundsWanted=hold;
     memcpy(now,p,4*sizeof(float));nowAt=GetTickCount64();
     model::drawRemote(p,rtmodel::active?&rtmodel::cur:nullptr,view,eye,cam);
-    model::lensSkip=.5f;
+    model::lensSkip=.5f;model::boundsWanted=false;
 }
 static void drawRide(){
     drawMenu();

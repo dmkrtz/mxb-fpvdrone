@@ -21,7 +21,7 @@ enum{GL_VERSION,GL_EXTENSIONS,GL_DEPTH_TEST,GL_LEQUAL,GL_TEXTURE_2D,GL_CULL_FACE
 static void glEnable(int e){if(e==0x8DB9)srgbEnabled=true;}static void glDisable(int e){if(e==0x8DB9)srgbEnabled=false;}static void glDepthFunc(int){}static void glDepthMask(int){}static void glBlendFunc(int,int){}static void glBegin(int){}static void glEnd(){}static void glColor4f(float r,float g,float b,float a){assert(std::isfinite(r)&&std::isfinite(g)&&std::isfinite(b)&&std::isfinite(a));assert(r>=0&&r<=1&&g>=0&&g<=1&&b>=0&&b<=1&&a>=0&&a<=1);assert(!srgbEnabled);}
 namespace tune{static float g(const char*){return 100.f;}}
 namespace acro{static bool active=false,armed=true;}
-namespace model{static float S=1.2f,alpha=1,camTilt=0,camPan=0,sizeMul=1;static float O[3],U[3][3]={{1,0,0},{0,1,0},{0,0,1}},Vd[3]={0,0,1};static size_t submitted=0;
+namespace model{static float S=1.2f,alpha=1,camTilt=0,camPan=0,sizeMul=1;static float O[3],U[3][3]={{1,0,0},{0,1,0},{0,0,1}},Vd[3]={0,0,1},nativeEyeWorld[3]={0,.3f,1.f};static size_t submitted=0;
 static void mat(float,float,float,float,float){}static void nrm(float x,float y,float z){assert(std::abs(std::sqrt(x*x+y*y+z*z)-1)<1e-4);}
 static void vtx(float x,float y,float z){assert(std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z));submitted++;}
 #include "../parametric_draw.h"

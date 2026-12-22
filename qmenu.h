@@ -97,7 +97,7 @@ inline const std::vector<ChoiceDef>& choices(){static const std::vector<ChoiceDe
     {"ret_follow_free","Return: Follow, Free Look",{"Hold","Spring","Smooth"}},{"ret_follow_lock","Return: Follow, Target Lock",{"Hold","Spring","Smooth"}},
     {"ret_watch_free","Return: Watch, Free Look",{"Hold","Spring","Smooth"}},{"ret_watch_lock","Return: Watch, Target Lock",{"Hold","Spring","Smooth"}},
     {"preset","Preset",{"Smooth","Balanced","Aggressive","Custom"}},{"pilot","Pilot level",{"1 Beginner","2 Learner","3 Intermediate","4 Advanced","5 Freestyle pro","Custom"}},
-    {"d_frame","Frame (arms, plates)",colorOpts()},{"d_accent","Accents (standoffs, motor caps)",colorOpts()},{"d_props","Props",colorOpts()},{"d_tpu","TPU parts (mounts, antenna caps, strap)",colorOpts()},
+    {"d_frame","Frame (arms, plates)",colorOpts()},{"d_accent","Accents (standoffs, motor caps)",colorOpts()},{"d_props","Propellers",colorOpts()},{"d_tpu","TPU parts (mounts, antenna caps, strap)",colorOpts()},
     {"d_ant","Antenna",{"None","One","Two (V)","Two long whips"}},{"d_cam","Action camera",{"None","GoPro","Naked GoPro (small)"}},
     {"menu_key","Quick Menu key",{"None","Insert","Delete","Tab","F10","F11","F12"}},
 };return c;}
@@ -157,8 +157,8 @@ inline std::string describe(const Item& i){
         {"mdl_clear","Back to the built-in quad."},
         {"show_menu","Shows your drone next to the bike in the main menu of the game."},
         {"show_ride","Shows your drone beside your own bike while you ride with the game camera. Display only, it does not fly."},
-        {"glow_size","Size of the glow around lit LEDs of Studio drones. 0 switches it off."},
-        {"glow_str","Strength of the glow around lit LEDs of Studio drones. 0 switches it off."},
+        {"glow_size","Size of the glow around lit LEDs. 0 switches it off."},
+        {"glow_str","Strength of the glow around lit LEDs. 0 switches it off."},
         {"mdl_open","Opens the drone folder in Explorer."},
         {"reset_preset","Sets all follower and flight values back to the chosen preset. Your controls and HUD choices stay."},
         {"close","Closes the menu. Flying goes on exactly where you left it."}};

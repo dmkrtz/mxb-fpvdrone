@@ -457,7 +457,7 @@ static std::string json(){
             s+="{\"type\":\"note\",\"text\":\"Your quad as it shows in the third-person view (V / Select). The FPV camera tilts with the camera uptilt.\"},";
             s+=ch("d_frame","Frame (arms, plates)",dFrame,colNames);
             s+=ch("d_accent","Accents (standoffs, motor caps)",dAccent,colNames);
-            s+=ch("d_props","Props",dProps,colNames);
+            s+=ch("d_props","Propellers",dProps,colNames);
             s+=ch("d_tpu","TPU parts (mounts, antenna caps, strap)",dTpu,colNames);
             s+=ch("d_ant","Antenna",dAnt,"[\"None\",\"One\",\"Two (V)\",\"Two long whips\"]");
             std::string last=ch("d_cam","Action camera",dCam,"[\"None\",\"GoPro\",\"Naked GoPro (small)\"]");last.pop_back();s+=last;s+=modelItems();
@@ -707,7 +707,9 @@ inline std::string uiSettingsKey(){char n[24]{};if(uiApi4()&&ui->GetSettingsKey&
 // Is MXB-UI's plugin window open (on any plugin / on the drone's page)?
 inline bool uiWindow(bool* mine=nullptr){if(mine)*mine=false;if(!uiApi4()||!ui->GetWindowState)return false;MXBUI_WindowState w{};w.size=sizeof w;if(!ui->GetWindowState(handle,&w))return false;if(mine)*mine=w.mine!=0;return w.open!=0;}
 // The hand-off: open the window on the drone's page NOW. Returns false when it cannot (no host, host older than API 4, HTML layer off): the caller shows the drone's own pages.
-inline bool uiOpen(){if(!uiApi4()||!ui->OpenWindow)return false;return ui->OpenWindow(handle,"")==1;}
+inline bool uiOpen(const char* page=""){if(!uiApi4()||!ui->OpenWindow)return false;return ui->OpenWindow(handle,page)==1;}
+// Closes it again, only while it shows the drone.
+inline bool uiClose(){return uiApi4()&&ui->CloseWindow&&ui->CloseWindow(handle)==1;}
 inline bool uiCanOpen(){return uiApi4()&&ui->OpenWindow;}
 // alpha.6: the Quick Menu changes a setting the way the F8 page does (one store, one save). Returns false for an id it does not know.
 static bool menuSet(const char* id,float v){

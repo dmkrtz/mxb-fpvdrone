@@ -1,4 +1,35 @@
 // Included inside namespace model; uses the shared native lighting and OpenGL sink.
+// The glow of a lit LED: a soft additive halo (sprites facing the camera, depth-tested so a body in front hides it), so it reads as light and not only as a
+// coloured dot. For every kind of drone: Studio models, older Studio files and the built-in quad. F8 > Drone design > LED glow: size / strength in percent (0 = off).
+static float haloSize,haloStrength;
+static bool haloBegin(){
+    haloSize=std::clamp(tune::g("glow_size")*.01f,0.f,3.f);haloStrength=std::clamp(tune::g("glow_str")*.01f,0.f,2.f);
+    if(haloSize<=.01f||haloStrength<=.01f)return false;
+    glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthMask(GL_FALSE);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDisable(GL_TEXTURE_2D);return true;
+}
+// Lit LEDs are noted while the parts are drawn (lamp: middle in the axes in use then, radius in metres, colour as shown on the screen, level 0..1 of the
+// pulse) and get their halo at the end, over everything else (lamps).
+struct Lamp{float c[3],r,col[3],level;};static std::vector<Lamp> lampList;
+static void lamp(float x,float y,float z,float r,float cr,float cg,float cb,float level=1){
+    if(lampList.size()>=256)return;Lamp l{{},r*S,{cr,cg,cb},level};for(int a=0;a<3;a++)l.c[a]=O[a]+(U[0][a]*x+U[1][a]*y+U[2][a]*z)*S;lampList.push_back(l);}
+static void halo(const Lamp& lamp){
+    const float r=lamp.r,cr=lamp.col[0],cg=lamp.col[1],cb=lamp.col[2];
+    float c[3],to[3];for(int a=0;a<3;a++){c[a]=lamp.c[a];to[a]=nativeEyeWorld[a]-c[a];}
+    const float dist=std::sqrt(to[0]*to[0]+to[1]*to[1]+to[2]*to[2]);if(dist<1e-3f)return;for(float&t:to)t/=dist;
+    const float front=std::min(r*1.15f,dist*.3f);for(int a=0;a<3;a++)c[a]+=to[a]*front;   // just in front of the LED: its own housing does not cover the glow
+    float rt[3]={to[2],0.f,-to[0]};float l=std::sqrt(rt[0]*rt[0]+rt[2]*rt[2]);if(l<1e-4f){rt[0]=1;rt[2]=0;l=1;}for(float&t:rt)t/=l;
+    const float up[3]={to[1]*rt[2]-to[2]*rt[1],to[2]*rt[0]-to[0]*rt[2],to[0]*rt[1]-to[1]*rt[0]};
+    const float rad[2]={std::max(.009f,r*3.2f),std::max(.024f,r*8.f)},alphas[2]={.75f,.28f};
+    for(int k=0;k<2;k++){const float R=rad[k]*haloSize;
+        glBegin(GL_TRIANGLE_FAN);glColor4f(std::min(1.f,cr*.6f+.4f),std::min(1.f,cg*.6f+.4f),std::min(1.f,cb*.6f+.4f),std::min(1.f,alphas[k]*haloStrength*lamp.level));glVertex3f(c[0],c[1],c[2]);
+        glColor4f(cr,cg,cb,0.f);
+        for(int i=0;i<=24;i++){const float t=i*6.2831853f/24,cs=std::cos(t)*R,sn=std::sin(t)*R;glVertex3f(c[0]+rt[0]*cs+up[0]*sn,c[1]+rt[1]*cs+up[1]*sn,c[2]+rt[2]*cs+up[2]*sn);}
+        glEnd();}
+}
+static void lamps(){
+    if(!lampList.empty()&&haloBegin()){for(auto& l:lampList)halo(l);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);}
+    lampList.clear();
+}
 static void parametricDraw(const parametric::Model&m,parametric::Vec eye={1000,700,1200}){
     // glColor receives display-sRGB; prevent a second transfer on modern game contexts.
     const char*version=reinterpret_cast<const char*>(glGetString(GL_VERSION));const char*extensions=reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
@@ -23,35 +54,18 @@ static void parametricDraw(const parametric::Model&m,parametric::Vec eye={1000,7
             if(rotor&&rpm>.01f){double radius=node.params.get("radius");alpha=.13f*rpm;glColor4f(float(parametric::displayRGB(base.x)),float(parametric::displayRGB(base.y)),float(parametric::displayRGB(base.z)),alpha);glBegin(GL_TRIANGLES);for(int k=0;k<24;k++){double a=k*2*parametric::PI/24,b=(k+1)*2*parametric::PI/24;for(auto p:{parametric::Vec{0,0,0},parametric::Vec{radius*std::cos(b),0,radius*std::sin(b)},parametric::Vec{radius*std::cos(a),0,radius*std::sin(a)}}){auto w=transforms[i].point(p);vtx(float(w.x)*.001f,float(w.y)*.001f,float(w.z)*.001f);}}glEnd();}
         }
     }
-    // alpha.7.2-led.19: emissive parts shine - a soft additive halo around each lit LED (camera-facing sprites, depth-tested so a body in front hides it),
-    // so a lit LED reads as light and not only as a coloured dot. Intensity follows the LED pulse.
+    // alpha.7.2-led.19: lit emissive parts shine (halo above). Strength follows the LED pulse.
     {
-        // billboard axes in world: right = up x toCamera, up' = toCamera x right
-        float rt[3]={Vd[2],0.f,-Vd[0]};float rl=std::sqrt(rt[0]*rt[0]+rt[2]*rt[2]);if(rl<1e-4f){rt[0]=1;rt[2]=0;rl=1;}for(float&c:rt)c/=rl;
-        float up2[3]={Vd[1]*rt[2]-Vd[2]*rt[1],Vd[2]*rt[0]-Vd[0]*rt[2],Vd[0]*rt[1]-Vd[1]*rt[0]};
-        const float gs=std::clamp(tune::g("glow_size")*.01f,0.f,3.f),gk=std::clamp(tune::g("glow_str")*.01f,0.f,2.f);   // F8 > Drone design > LED glow: size / strength in percent (0 = off)
-        if(gs>.01f&&gk>.01f){
-        glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthMask(GL_FALSE);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDisable(GL_TEXTURE_2D);
         for(size_t i=0;i<m.nodes.size();i++){const auto&node=m.nodes[i];
             if(!node.material.emissive||node.mesh.empty()||!visible(i))continue;
             const double lvl=node.led.level(now);if(lvl<.02)continue;
             parametric::Vec c{0,0,0};size_t n=node.mesh.size();
             for(size_t v=0;v<n;v++)c=c+transforms[i].point(node.mesh[v].p);c=c*(1./double(n));
             double r=0;for(size_t v=0;v<n;v++){auto d=transforms[i].point(node.mesh[v].p)-c;r=std::max(r,std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z));}
-            r=std::min(r,25.0);
-            // centre in drone-local metres -> world (as vtx does)
-            const float x=float(c.x)*.001f,y=float(c.y)*.001f,z=float(c.z)*.001f;
-            float W[3];for(int a=0;a<3;a++)W[a]=O[a]+(U[0][a]*x+U[1][a]*y+U[2][a]*z)*S;
-            const float cr0=float(parametric::displayRGB(node.color.x)),cg0=float(parametric::displayRGB(node.color.y)),cb0=float(parametric::displayRGB(node.color.z));
-            struct L{float rad,alpha;};const L layers[2]={{float(std::max(9.0,r*3.2))*gs*.001f*S,.75f*gk},{float(std::max(24.0,r*8.0))*gs*.001f*S,.28f*gk}};
-            for(const L&l:layers){
-                glBegin(GL_TRIANGLE_FAN);glColor4f(std::min(1.f,cr0*.6f+.4f),std::min(1.f,cg0*.6f+.4f),std::min(1.f,cb0*.6f+.4f),l.alpha*float(lvl));glVertex3f(W[0],W[1],W[2]);
-                glColor4f(cr0,cg0,cb0,0.f);
-                for(int k=0;k<=24;k++){float t=k*6.2831853f/24,cs=std::cos(t)*l.rad,sn=std::sin(t)*l.rad;glVertex3f(W[0]+rt[0]*cs+up2[0]*sn,W[1]+rt[1]*cs+up2[1]*sn,W[2]+rt[2]*cs+up2[2]*sn);}
-                glEnd();}
+            lamp(float(c.x)*.001f,float(c.y)*.001f,float(c.z)*.001f,float(std::min(r,25.0))*.001f,
+                 float(parametric::displayRGB(node.color.x)),float(parametric::displayRGB(node.color.y)),float(parametric::displayRGB(node.color.z)),float(lvl));
         }
-        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-        }
+        lamps();
     }
     if(srgb)glEnable(0x8DB9);
     alpha=1;S=keepScale;glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);
