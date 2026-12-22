@@ -8,9 +8,7 @@
 #include <string>
 #include <vector>
 #include <map>
-#include <cmath>
 #include <cstdio>
-#include <cstring>
 #include <algorithm>
 #include "input_core.h"
 namespace qm{

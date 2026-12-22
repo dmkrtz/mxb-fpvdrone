@@ -6,7 +6,6 @@
 #include <vector>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <cmath>
 #include <filesystem>
 #include <system_error>

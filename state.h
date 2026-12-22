@@ -3,7 +3,6 @@
 // variables of 1.3.2 (which still fly the drone). Nothing reads it for flying yet; later milestones move one axis after the other
 // from the old variables to this model. Pure C++, tools/state_test.cpp runs it natively.
 #include <cstdint>
-#include <cmath>
 namespace state {
 enum class FlightMode:uint8_t{Stabilized=0,Acro=1,Angle=2,Horizon=3,AcroTrainer=4};   // = tune::fmode (ints unchanged; Race will be an Acro preset)
 enum class Autopilot:uint8_t{Manual,Watch,Follow,Land};

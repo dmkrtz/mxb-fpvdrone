@@ -5,7 +5,6 @@
 #include <windows.h>
 #include <gl/GL.h>
 #include <filesystem>
-#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
