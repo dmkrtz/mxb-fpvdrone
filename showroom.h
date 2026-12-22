@@ -12,7 +12,7 @@ static bool devPose(float* o){
 static bool rideOn(){return tune::g("show_ride")>.5f&&*H->stage==2&&!drone::enabled&&online::sceneSeen&&H->abi>=8&&H->event;}
 // Main menu: the game draws its own 3D scene there (the bike); when the camera hook saw it (sceneSeen), the drone hovers in that scene,
 // above and beside the middle of the picture, turned toward the viewer. Otherwise osd.h draws the turntable panel.
-// menufocus.h: while the focus camera circles the drone, it holds still: fixed heading, no drift (the camera is then H->camera->world)
+// menufocus.h: while MXB-UI circles the drone with the menu camera, it holds still: fixed heading, no drift
 static bool hold;static float holdYaw;
 static bool menuOn(){return tune::g("show_menu")>.5f&&*H->stage==0&&!drone::enabled&&chase::frame.count==0&&H->frame3d->haveProj;}
 static bool anchorOk(){return menuOn()&&online::sceneSeen;}
@@ -28,7 +28,7 @@ static void drawMenu(){
     if(tune::g("show_menu")>.5f&&*H->stage==0&&GetTickCount64()>logAt){logAt=GetTickCount64()+4000;
         const float* W=H->camera->game;fx::note("showroom: menu scene=%d proj=%d cam %.2f %.2f %.2f fwd %.2f %.2f %.2f\n",online::sceneSeen,H->frame3d->haveProj,W[3],W[7],W[11],W[2],W[6],W[10]);}
     if(!menuScene())return;
-    const float* W=hold&&H->camera->override_?H->camera->world:H->camera->game;
+    const float* W=H->camera->game;
     float eye[3]={W[3],W[7],W[11]};for(float x:eye)if(!std::isfinite(x))return;
     float f[3]={W[2],W[6],W[10]},r[3]={W[0],W[4],W[8]},u[3]={W[1],W[5],W[9]};
     // World-fixed: the menu bike stands at the world origin and the menu camera orbits it (show mode, home camera, zoom). The point is above and behind the
