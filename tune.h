@@ -181,6 +181,8 @@ static bool haveCustom,customOn;static int cMode=1;static bool cAlt,cAir=true;st
 inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;return 0;}
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
+// alpha.7.2-led.19: the drone button in MXB-UI's main menu bar (API 5): menufocus.h reads what the events left here
+static volatile int barPress;static volatile int barMenu=-1;static bool barFocus;   // barFocus: the button is shown pressed (menufocus.h)
 static std::vector<std::string> extraLines;   // keys of a newer plugin version: kept and written back
 static bool cfgWriteBlocked;                   // an old-format file could not be backed up: it stays as it is (no save)
 static void save(){
@@ -598,10 +600,16 @@ static void tick(){
     if(!ui&&takePick()&&pendingChanged){pendingChanged=false;save();}   // alpha.6.1c: a file dialog result (Settings) also without MXB-UI
     if(!ui){static ULONGLONG next;auto now=GetTickCount64();if(now<next)return;next=now+2000;
         if((ui=MXBUI_Load())){handle=ui->Register("fpvdrone","MXB FPV Drone",FPV_VERSION,"");if(handle<=0){ui=nullptr;return;}ui->Publish(handle,json().c_str());}else return;}
+    if(ui->version>=5){static int sentLang=-1,sentOn=-1;if(sentLang!=int(i18n::generation())||sentOn!=int(barFocus)){sentLang=int(i18n::generation());sentOn=int(barFocus);   // (again when the language changes: the tooltip)
+        ui->SetMenuButton(handle,"focus",i18n::tr("Show my drone up close").c_str(),
+            "M1.8 6a4.2 4.2 0 1 1 8.4 0a4.2 4.2 0 1 1-8.4 0z M21.8 6a4.2 4.2 0 1 1 8.4 0a4.2 4.2 0 1 1-8.4 0z M1.8 26a4.2 4.2 0 1 1 8.4 0a4.2 4.2 0 1 1-8.4 0z M21.8 26a4.2 4.2 0 1 1 8.4 0a4.2 4.2 0 1 1-8.4 0z "
+            "M5 7.4L7.4 5L27 24.6L24.6 27Z M24.6 5L27 7.4L7.4 27L5 24.6Z M11 11h10v10h-10z",barFocus?1:0);}}
     char e[512];bool changed=false;
     if(modelReloaded){modelReloaded=false;ui->Publish(handle,json().c_str());}
     if(takePick()){if(pendingChanged){pendingChanged=false;changed=true;}else ui->Publish(handle,json().c_str());}
     while(ui->Poll(handle,e,sizeof e)>0){
+        if(strstr(e,"\"type\":\"button\"")){if(strstr(e,"\"id\":\"focus\""))barPress=1;continue;}   // (API 5: the player pressed the drone button)
+        if(strstr(e,"\"type\":\"menubar\"")){barMenu=strstr(e,"\"on\":true")?1:0;continue;}   // (API 5: the main menu's bar is shown / gone)
         if(strstr(e,"\"type\":\"set\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
             if(!strcmp(id,"online")){onlineOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"sound_on")){soundOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}

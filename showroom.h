@@ -12,26 +12,35 @@ static bool devPose(float* o){
 static bool rideOn(){return tune::g("show_ride")>.5f&&*H->stage==2&&!drone::enabled&&online::sceneSeen&&H->abi>=8&&H->event;}
 // Main menu: the game draws its own 3D scene there (the bike); when the camera hook saw it (sceneSeen), the drone hovers in that scene,
 // above and beside the middle of the picture, turned toward the viewer. Otherwise osd.h draws the turntable panel.
-static bool menuScene(){return tune::g("show_menu")>.5f&&*H->stage==0&&!drone::enabled&&chase::frame.count==0&&online::sceneSeen&&H->frame3d->haveProj;}
+// menufocus.h: while the focus camera circles the drone, it holds still: fixed heading, no drift (the camera is then H->camera->world)
+static bool hold;static float holdYaw;
+static bool menuOn(){return tune::g("show_menu")>.5f&&*H->stage==0&&!drone::enabled&&chase::frame.count==0&&H->frame3d->haveProj;}
+static bool anchorOk(){return menuOn()&&online::sceneSeen;}
+static bool menuScene(){return anchorOk();}
+// The drone's fixed place in the menu scene (world metres) and its size: the sliders of F8 > Drone design > Showroom, or the dev pose file.
+static void anchorPose(float* p,float& sz){
+    float dev[4];sz=tune::g("show_size")*.01f;
+    p[0]=-.2f+tune::g("show_x")*.01f;p[1]=1.55f+tune::g("show_y")*.01f;p[2]=.6f+tune::g("show_z")*.01f;
+    if(devPose(dev)){p[0]=dev[0];p[1]=dev[1];p[2]=dev[2];sz=dev[3]*.01f;}
+}
 static void drawMenu(){
     static ULONGLONG logAt;
     if(tune::g("show_menu")>.5f&&*H->stage==0&&GetTickCount64()>logAt){logAt=GetTickCount64()+4000;
         const float* W=H->camera->game;fx::note("showroom: menu scene=%d proj=%d cam %.2f %.2f %.2f fwd %.2f %.2f %.2f\n",online::sceneSeen,H->frame3d->haveProj,W[3],W[7],W[11],W[2],W[6],W[10]);}
     if(!menuScene())return;
-    const float* W=H->camera->game;
+    const float* W=hold&&H->camera->override_?H->camera->world:H->camera->game;
     float eye[3]={W[3],W[7],W[11]};for(float x:eye)if(!std::isfinite(x))return;
     float f[3]={W[2],W[6],W[10]},r[3]={W[0],W[4],W[8]},u[3]={W[1],W[5],W[9]};
     // World-fixed: the menu bike stands at the world origin and the menu camera orbits it (show mode, home camera, zoom). The point is above and behind the
     // rear wheel on the side the standard menu view shows at the left (taken from that view: camera -1.30 1.03 -1.93, 2.6 m ahead, 0.7 left, 0.45 up).
-    float dev[4],sz=tune::g("show_size")*.01f;
-    float p[6]={-.2f+tune::g("show_x")*.01f,1.55f+tune::g("show_y")*.01f,.6f+tune::g("show_z")*.01f,0,0,0};
-    if(devPose(dev)){p[0]=dev[0];p[1]=dev[1];p[2]=dev[2];sz=dev[3]*.01f;}   // + the sliders of F8 > Drone design > Showroom (cm)
+    float p[6]={0,0,0,0,0,0},sz=.6f;anchorPose(p,sz);
     p[3]=atan2f(eye[0]-p[0],eye[2]-p[2]);p[4]=0;p[5]=.2f;
     // hovering like a real quad on a gentle breeze: slow, uneven drift (two sines each, unrelated periods), small bank / tilt changes, a small yaw wander
     float t=float(GetTickCount64()%1000000)/1000.f;
     float dx=.05f*sinf(t*.61f)+.03f*sinf(t*1.37f+1.f),dz=.05f*sinf(t*.47f+2.f)+.03f*sinf(t*1.13f),dy=.035f*sinf(t*1.21f)+.02f*sinf(t*2.3f+.5f);
-    for(int i=0;i<3;i++)p[i]+=r[i]*dx+f[i]*dz;
-    p[1]+=dy;p[3]+=.18f*sinf(t*.31f)+.07f*sinf(t*.83f);p[4]=.07f*sinf(t*.71f+.3f)+.03f*sinf(t*1.7f);p[5]=.14f+.05f*sinf(t*.9f)+.02f*sinf(t*2.1f);
+    if(hold){p[3]=holdYaw;p[4]=0;p[5]=.14f;}   // (menufocus.h: still, the camera moves)
+    else{for(int i=0;i<3;i++)p[i]+=r[i]*dx+f[i]*dz;
+    p[1]+=dy;p[3]+=.18f*sinf(t*.31f)+.07f*sinf(t*.83f);p[4]=.07f*sinf(t*.71f+.3f)+.03f*sinf(t*1.7f);p[5]=.14f+.05f*sinf(t*.9f)+.02f*sinf(t*2.1f);}
     float view[16];memset(view,0,sizeof view);view[15]=1;
     for(int a=0;a<3;a++)for(int c=0;c<3;c++)view[a*4+c]=W[a*4+c];
     for(int j=0;j<3;j++)for(int i=0;i<3;i++)view[12+j]-=view[i*4+j]*eye[i];
