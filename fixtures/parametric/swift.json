@@ -22,7 +22,8 @@
     "antennas": false,
     "actionCamera": false,
     "battery": true,
-    "accessories": true
+    "accessories": true,
+    "cameraRigVersion": 2
   },
   "materials": {
     "mattePlastic": {
@@ -150,7 +151,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main"
     },
     {
@@ -181,7 +182,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#292e34",
+      "color": "#8a8e8c",
       "role": "secondary"
     },
     {
@@ -206,7 +207,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main"
     },
     {
@@ -216,9 +217,9 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          -23,
-          24,
-          35
+          -13.607111111111113,
+          24.570833333333333,
+          29.150000000000002
         ],
         "end": [
           -104,
@@ -249,7 +250,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main"
     },
     {
@@ -279,7 +280,7 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#383d43",
+      "color": "#3a3f44",
       "role": "motor"
     },
     {
@@ -309,7 +310,37 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#383d43",
+      "color": "#3a3f44",
+      "role": "motor"
+    },
+    {
+      "id": "motor-assembly-1-1:propeller-hub-1",
+      "name": "Propeller hub",
+      "parent": "motor-assembly-1-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 7.619999999999999,
+        "radiusTop": 7.619999999999999,
+        "height": 2.4,
+        "segments": 8
+      },
+      "position": [
+        0,
+        8.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "darkMetal",
+      "color": "#3a3f44",
       "role": "motor"
     },
     {
@@ -326,7 +357,7 @@
       },
       "position": [
         0,
-        11,
+        8.6,
         0
       ],
       "rotation": [
@@ -359,7 +390,7 @@
       },
       "position": [
         72.38999999999999,
-        11.2,
+        8.799999999999999,
         0
       ],
       "rotation": [
@@ -373,7 +404,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#df8b3a",
+      "color": "#ff8a3d",
       "role": "tip"
     },
     {
@@ -388,7 +419,7 @@
       },
       "position": [
         -72.38999999999999,
-        11.2,
+        8.799999999999999,
         8.865218179027688e-15
       ],
       "rotation": [
@@ -402,29 +433,29 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#df8b3a",
+      "color": "#ff8a3d",
       "role": "tip"
     },
     {
-      "id": "motor-assembly-1-1:front-landing-foot-1",
-      "name": "Front landing foot",
+      "id": "motor-assembly-1-1:front-landing-leg-1",
+      "name": "Front landing leg",
       "parent": "motor-assembly-1-1",
       "shape": "taperedArm",
       "params": {
         "start": [
           0,
-          -7,
+          -6,
           0
         ],
         "end": [
           0,
-          -31,
-          8
+          -26,
+          0
         ],
-        "startWidth": 5,
-        "endWidth": 3.5,
-        "startHeight": 5,
-        "endHeight": 4,
+        "startWidth": 7,
+        "endWidth": 4.8999999999999995,
+        "startHeight": 7,
+        "endHeight": 5.6000000000000005,
         "roll": 0,
         "bevel": 0,
         "segments": 1
@@ -445,8 +476,37 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:landing-foot-pad-1",
+      "name": "Landing foot pad",
+      "parent": "motor-assembly-1-1",
+      "shape": "box",
+      "params": {
+        "width": 10,
+        "height": 3,
+        "length": 14
+      },
+      "position": [
+        0,
+        -27,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "rubber",
+      "color": "#8a8e8c",
+      "role": "secondary"
     },
     {
       "id": "motor-assembly-2-1",
@@ -470,7 +530,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main"
     },
     {
@@ -480,9 +540,9 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          23,
-          24,
-          35
+          13.607111111111113,
+          24.570833333333333,
+          29.150000000000002
         ],
         "end": [
           104,
@@ -513,7 +573,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main",
       "mirrorOf": "tapered-arm-1",
       "mirrorAxis": "x"
@@ -545,7 +605,7 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#383d43",
+      "color": "#3a3f44",
       "role": "motor"
     },
     {
@@ -575,7 +635,37 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#383d43",
+      "color": "#3a3f44",
+      "role": "motor"
+    },
+    {
+      "id": "motor-assembly-2-1:propeller-hub-1",
+      "name": "Propeller hub",
+      "parent": "motor-assembly-2-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 7.619999999999999,
+        "radiusTop": 7.619999999999999,
+        "height": 2.4,
+        "segments": 8
+      },
+      "position": [
+        0,
+        8.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "darkMetal",
+      "color": "#3a3f44",
       "role": "motor"
     },
     {
@@ -592,7 +682,7 @@
       },
       "position": [
         0,
-        11,
+        8.6,
         0
       ],
       "rotation": [
@@ -625,7 +715,7 @@
       },
       "position": [
         72.38999999999999,
-        11.2,
+        8.799999999999999,
         0
       ],
       "rotation": [
@@ -639,7 +729,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#df8b3a",
+      "color": "#ff8a3d",
       "role": "tip"
     },
     {
@@ -654,7 +744,7 @@
       },
       "position": [
         -72.38999999999999,
-        11.2,
+        8.799999999999999,
         8.865218179027688e-15
       ],
       "rotation": [
@@ -668,29 +758,29 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#df8b3a",
+      "color": "#ff8a3d",
       "role": "tip"
     },
     {
-      "id": "motor-assembly-2-1:front-landing-foot-1",
-      "name": "Front landing foot",
+      "id": "motor-assembly-2-1:front-landing-leg-1",
+      "name": "Front landing leg",
       "parent": "motor-assembly-2-1",
       "shape": "taperedArm",
       "params": {
         "start": [
           0,
-          -7,
+          -6,
           0
         ],
         "end": [
           0,
-          -31,
-          8
+          -26,
+          0
         ],
-        "startWidth": 5,
-        "endWidth": 3.5,
-        "startHeight": 5,
-        "endHeight": 4,
+        "startWidth": 7,
+        "endWidth": 4.8999999999999995,
+        "startHeight": 7,
+        "endHeight": 5.6000000000000005,
         "roll": 0,
         "bevel": 0,
         "segments": 1
@@ -711,8 +801,37 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:landing-foot-pad-1",
+      "name": "Landing foot pad",
+      "parent": "motor-assembly-2-1",
+      "shape": "box",
+      "params": {
+        "width": 10,
+        "height": 3,
+        "length": 14
+      },
+      "position": [
+        0,
+        -27,
+        2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "rubber",
+      "color": "#8a8e8c",
+      "role": "secondary"
     },
     {
       "id": "motor-assembly-3-1",
@@ -722,7 +841,7 @@
       "params": {},
       "position": [
         -96,
-        3,
+        10,
         -80
       ],
       "rotation": [
@@ -736,7 +855,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main"
     },
     {
@@ -746,13 +865,13 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          -23,
-          24,
-          -35
+          -13.014857142857142,
+          23.66857142857143,
+          -29.150000000000002
         ],
         "end": [
           -96,
-          -3,
+          4,
           -80
         ],
         "startWidth": 13,
@@ -779,7 +898,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main"
     },
     {
@@ -809,7 +928,7 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#383d43",
+      "color": "#3a3f44",
       "role": "motor"
     },
     {
@@ -839,7 +958,37 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#383d43",
+      "color": "#3a3f44",
+      "role": "motor"
+    },
+    {
+      "id": "motor-assembly-3-1:propeller-hub-1",
+      "name": "Propeller hub",
+      "parent": "motor-assembly-3-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 7.619999999999999,
+        "radiusTop": 7.619999999999999,
+        "height": 2.4,
+        "segments": 8
+      },
+      "position": [
+        0,
+        8.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "darkMetal",
+      "color": "#3a3f44",
       "role": "motor"
     },
     {
@@ -856,7 +1005,7 @@
       },
       "position": [
         0,
-        11,
+        8.6,
         0
       ],
       "rotation": [
@@ -889,7 +1038,7 @@
       },
       "position": [
         72.38999999999999,
-        11.2,
+        8.799999999999999,
         0
       ],
       "rotation": [
@@ -903,7 +1052,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#df8b3a",
+      "color": "#ff8a3d",
       "role": "tip"
     },
     {
@@ -918,7 +1067,7 @@
       },
       "position": [
         -72.38999999999999,
-        11.2,
+        8.799999999999999,
         8.865218179027688e-15
       ],
       "rotation": [
@@ -932,7 +1081,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#df8b3a",
+      "color": "#ff8a3d",
       "role": "tip"
     },
     {
@@ -943,7 +1092,7 @@
       "params": {},
       "position": [
         96,
-        3,
+        10,
         -80
       ],
       "rotation": [
@@ -957,7 +1106,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main"
     },
     {
@@ -967,13 +1116,13 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          23,
-          24,
-          -35
+          13.014857142857142,
+          23.66857142857143,
+          -29.150000000000002
         ],
         "end": [
           96,
-          -3,
+          4,
           -80
         ],
         "startWidth": 13,
@@ -1000,7 +1149,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
+      "color": "#e0e0da",
       "role": "main",
       "mirrorOf": "tapered-arm-3",
       "mirrorAxis": "x"
@@ -1032,7 +1181,7 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#383d43",
+      "color": "#3a3f44",
       "role": "motor"
     },
     {
@@ -1062,7 +1211,37 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#383d43",
+      "color": "#3a3f44",
+      "role": "motor"
+    },
+    {
+      "id": "motor-assembly-4-1:propeller-hub-1",
+      "name": "Propeller hub",
+      "parent": "motor-assembly-4-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 7.619999999999999,
+        "radiusTop": 7.619999999999999,
+        "height": 2.4,
+        "segments": 8
+      },
+      "position": [
+        0,
+        8.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "darkMetal",
+      "color": "#3a3f44",
       "role": "motor"
     },
     {
@@ -1079,7 +1258,7 @@
       },
       "position": [
         0,
-        11,
+        8.6,
         0
       ],
       "rotation": [
@@ -1112,7 +1291,7 @@
       },
       "position": [
         72.38999999999999,
-        11.2,
+        8.799999999999999,
         0
       ],
       "rotation": [
@@ -1126,7 +1305,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#df8b3a",
+      "color": "#ff8a3d",
       "role": "tip"
     },
     {
@@ -1141,7 +1320,7 @@
       },
       "position": [
         -72.38999999999999,
-        11.2,
+        8.799999999999999,
         8.865218179027688e-15
       ],
       "rotation": [
@@ -1155,19 +1334,19 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#df8b3a",
+      "color": "#ff8a3d",
       "role": "tip"
     },
     {
-      "id": "camera-pivot-1",
-      "name": "Camera pivot",
+      "id": "camera-cradle-1",
+      "name": "Camera cradle",
       "parent": null,
       "shape": "group",
       "params": {},
       "position": [
         0,
-        6,
-        55
+        -0.029411764705884025,
+        45
       ],
       "rotation": [
         0,
@@ -1180,25 +1359,60 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d0d0c8",
-      "role": "main",
-      "animation": {
-        "kind": "gimbal",
-        "axis": "x",
-        "min": -80,
-        "max": 35
-      }
+      "color": "#e0e0da",
+      "role": "main"
     },
     {
-      "id": "camera-pivot-1:camera-housing-1",
-      "name": "Camera housing",
-      "parent": "camera-pivot-1",
-      "shape": "beveledBox",
+      "id": "camera-cradle-1:camera-mount-plate-1",
+      "name": "Camera mount plate",
+      "parent": "camera-cradle-1",
+      "shape": "box",
       "params": {
-        "width": 24,
-        "height": 18,
-        "length": 13.200000000000001,
-        "bevel": 2,
+        "width": 17,
+        "height": 3,
+        "length": 9.1
+      },
+      "position": [
+        0,
+        10.5,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#8a8e8c",
+      "role": "secondary"
+    },
+    {
+      "id": "camera-cradle-1:camera-mount-neck-1",
+      "name": "Camera mount neck",
+      "parent": "camera-cradle-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          0,
+          10.5,
+          0
+        ],
+        "end": [
+          0,
+          5.5,
+          -9.5
+        ],
+        "startWidth": 6,
+        "endWidth": 4.199999999999999,
+        "startHeight": 4,
+        "endHeight": 3.2,
+        "roll": 0,
+        "bevel": 0,
         "segments": 1
       },
       "position": [
@@ -1217,54 +1431,24 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#20272d",
-      "role": "camera"
+      "color": "#8a8e8c",
+      "role": "secondary"
     },
     {
-      "id": "camera-pivot-1:camera-optic-1",
-      "name": "Camera optic",
-      "parent": "camera-pivot-1",
-      "shape": "cylinder",
-      "params": {
-        "radiusBottom": 7.4399999999999995,
-        "radiusTop": 7.4399999999999995,
-        "height": 1.5,
-        "segments": 10
-      },
-      "position": [
-        0,
-        0,
-        7.4399999999999995
-      ],
-      "rotation": [
-        90,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "cameraGlass",
-      "color": "#1b3441",
-      "role": "camera"
-    },
-    {
-      "id": "camera-pivot-1:gimbal-support-1",
-      "name": "Gimbal support",
-      "parent": "camera-pivot-1",
+      "id": "camera-cradle-1:camera-mount-fork-1",
+      "name": "Camera mount fork",
+      "parent": "camera-cradle-1",
       "shape": "taperedArm",
       "params": {
         "start": [
           0,
-          0,
-          -8
+          5.5,
+          -9.5
         ],
         "end": [
-          0,
-          24,
-          -8
+          -12,
+          5.5,
+          -9.5
         ],
         "startWidth": 4,
         "endWidth": 2.8,
@@ -1290,7 +1474,318 @@
         1
       ],
       "material": "mattePlastic",
+      "color": "#8a8e8c",
+      "role": "secondary"
+    },
+    {
+      "id": "camera-cradle-1:camera-mount-side-1",
+      "name": "Camera mount side",
+      "parent": "camera-cradle-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -12,
+          5.5,
+          -9.5
+        ],
+        "end": [
+          -12,
+          0,
+          0
+        ],
+        "startWidth": 4,
+        "endWidth": 2.8,
+        "startHeight": 4,
+        "endHeight": 3.2,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#8a8e8c",
+      "role": "secondary"
+    },
+    {
+      "id": "camera-cradle-1:camera-mount-fork-2",
+      "name": "Camera mount fork",
+      "parent": "camera-cradle-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          0,
+          5.5,
+          -9.5
+        ],
+        "end": [
+          12,
+          5.5,
+          -9.5
+        ],
+        "startWidth": 4,
+        "endWidth": 2.8,
+        "startHeight": 4,
+        "endHeight": 3.2,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#8a8e8c",
+      "role": "secondary"
+    },
+    {
+      "id": "camera-cradle-1:camera-mount-side-2",
+      "name": "Camera mount side",
+      "parent": "camera-cradle-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          12,
+          5.5,
+          -9.5
+        ],
+        "end": [
+          12,
+          0,
+          0
+        ],
+        "startWidth": 4,
+        "endWidth": 2.8,
+        "startHeight": 4,
+        "endHeight": 3.2,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#8a8e8c",
+      "role": "secondary"
+    },
+    {
+      "id": "camera-cradle-1:camera-mount-pitch-bearing-1",
+      "name": "Camera mount pitch bearing",
+      "parent": "camera-cradle-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 1.4000000000000001,
+        "radiusTop": 1.4000000000000001,
+        "height": 4,
+        "segments": 6
+      },
+      "position": [
+        -11,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "darkMetal",
+      "color": "#3a3f44",
+      "role": "motor"
+    },
+    {
+      "id": "camera-cradle-1:camera-mount-pitch-bearing-2",
+      "name": "Camera mount pitch bearing",
+      "parent": "camera-cradle-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 1.4000000000000001,
+        "radiusTop": 1.4000000000000001,
+        "height": 4,
+        "segments": 6
+      },
+      "position": [
+        11,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        90
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "darkMetal",
+      "color": "#3a3f44",
+      "role": "motor"
+    },
+    {
+      "id": "camera-pivot-1",
+      "name": "Camera pivot",
+      "parent": null,
+      "shape": "group",
+      "params": {},
+      "position": [
+        0,
+        -0.029411764705884025,
+        45
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#e0e0da",
+      "role": "main",
+      "animation": {
+        "kind": "gimbal",
+        "axis": "x",
+        "min": -80,
+        "max": 35
+      }
+    },
+    {
+      "id": "camera-pivot-1:camera-housing-1",
+      "name": "Camera housing",
+      "parent": "camera-pivot-1",
+      "shape": "beveledBox",
+      "params": {
+        "width": 20,
+        "height": 15,
+        "length": 13,
+        "bevel": 1.5,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
       "color": "#20272d",
+      "role": "camera"
+    },
+    {
+      "id": "camera-pivot-1:camera-lens-barrel-1",
+      "name": "Camera lens barrel",
+      "parent": "camera-pivot-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 7.2,
+        "radiusTop": 7.2,
+        "height": 3,
+        "segments": 8
+      },
+      "position": [
+        0,
+        0,
+        7.2
+      ],
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "darkMetal",
+      "color": "#3a3f44",
+      "role": "motor"
+    },
+    {
+      "id": "camera-pivot-1:camera-optic-1",
+      "name": "Camera optic",
+      "parent": "camera-pivot-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 6.2,
+        "radiusTop": 6.2,
+        "height": 1.5,
+        "segments": 8
+      },
+      "position": [
+        0,
+        0,
+        9.1
+      ],
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "cameraGlass",
+      "color": "#1b3441",
       "role": "camera"
     },
     {
@@ -1299,18 +1794,18 @@
       "parent": null,
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 3.6,
-        "radiusTop": 3.6,
-        "height": 1,
+        "radiusBottom": 3.4,
+        "radiusTop": 3.4,
+        "height": 1.2,
         "segments": 8
       },
       "position": [
-        -22,
-        35,
+        -8.191764705882353,
+        34.68235294117647,
         40
       ],
       "rotation": [
-        90,
+        0,
         0,
         0
       ],
@@ -1329,18 +1824,18 @@
       "parent": null,
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 3.6,
-        "radiusTop": 3.6,
-        "height": 1,
+        "radiusBottom": 3.4,
+        "radiusTop": 3.4,
+        "height": 1.2,
         "segments": 8
       },
       "position": [
-        22,
-        35,
+        8.191764705882353,
+        34.68235294117647,
         40
       ],
       "rotation": [
-        90,
+        0,
         0,
         0
       ],
@@ -1366,9 +1861,9 @@
         "length": 3
       },
       "position": [
-        -22,
-        28,
-        -30
+        -5.46,
+        26.97391304347826,
+        -53
       ],
       "rotation": [
         0,
@@ -1395,9 +1890,9 @@
         "length": 3
       },
       "position": [
-        22,
-        28,
-        -30
+        5.46,
+        26.97391304347826,
+        -53
       ],
       "rotation": [
         0,
@@ -1445,7 +1940,7 @@
       "node": "motor-assembly-3-1",
       "position": [
         -96,
-        3,
+        10,
         -80
       ],
       "radius": 76.19999999999999,
@@ -1457,7 +1952,7 @@
       "node": "motor-assembly-4-1",
       "position": [
         96,
-        3,
+        10,
         -80
       ],
       "radius": 76.19999999999999,
