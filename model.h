@@ -17,7 +17,35 @@ static float sizeMul=1;   // drawRemote: size of this drone relative to the usua
 static float lensSkip=.5f; // drawRemote: nearer to the eye than this (m) it is not drawn (the menu focus goes closer)
 static float actPan=0,actTilt=0;static bool actOn=false;   // the Action camera part on its own gimbal (alpha.4): pan / tilt relative to the body (deg), gimbal on
 static void mat(float r,float g,float b,float spec,float shininess){base[0]=r;base[1]=g;base[2]=b;specK=spec;shin=shininess;}
+// The extent of the drone as it is drawn (menufocus.h, the camera frames it): while boundsOn, every vertex counts - propellers, antennas and feet too, the LED
+// glow not. Kept in body axes (the pose at the start of the drawing), as the reach along up and in 16 directions around it; the newest half to one second.
+static bool boundsWanted=false,boundsOn=false;
+static float inView[4];static bool inViewOk=false;static float boundsVP[16];   // where all of it was on the screen in the last picture: left right bottom top, -1..1 is the picture (for the log)
+struct Reach{float hi[8],lo[8],top,low;bool any;void clear(){for(int i=0;i<8;i++){hi[i]=-1e9f;lo[i]=1e9f;}top=-1e9f;low=1e9f;any=false;}};
+static Reach reach[2];static float bO[3],bU[3][3];static ULONGLONG reachAt=0;
+static void boundsPoint(const float* w){
+    float d[3];for(int k=0;k<3;k++)d[k]=(w[0]-bO[0])*bU[k][0]+(w[1]-bO[1])*bU[k][1]+(w[2]-bO[2])*bU[k][2];
+    static const float c[8]={1,.9238795f,.7071068f,.3826834f,0,-.3826834f,-.7071068f,-.9238795f},s[8]={0,.3826834f,.7071068f,.9238795f,1,.9238795f,.7071068f,.3826834f};
+    Reach& r=reach[0];for(int i=0;i<8;i++){const float v=d[0]*c[i]+d[2]*s[i];if(v>r.hi[i])r.hi[i]=v;if(v<r.lo[i])r.lo[i]=v;}
+    if(d[1]>r.top)r.top=d[1];if(d[1]<r.low)r.low=d[1];r.any=true;
+    const float* M=boundsVP;const float cw=M[3]*w[0]+M[7]*w[1]+M[11]*w[2]+M[15];if(cw<1e-3f)return;
+    const float x=(M[0]*w[0]+M[4]*w[1]+M[8]*w[2]+M[12])/cw,y=(M[1]*w[0]+M[5]*w[1]+M[9]*w[2]+M[13])/cw;
+    inView[0]=std::min(inView[0],x);inView[1]=std::max(inView[1],x);inView[2]=std::min(inView[2],y);inView[3]=std::max(inView[3],y);inViewOk=true;}
+static void boundsBegin(const float* proj,const float* view){
+    for(int c=0;c<4;c++)for(int r=0;r<4;r++){float v=0;for(int k=0;k<4;k++)v+=proj[k*4+r]*view[c*4+k];boundsVP[c*4+r]=v;}
+    inView[0]=inView[2]=1e9f;inView[1]=inView[3]=-1e9f;inViewOk=false;
+    const ULONGLONG n=GetTickCount64();if(n-reachAt>1500){reach[0].clear();reach[1].clear();reachAt=n;}else if(n-reachAt>500){reach[1]=reach[0];reach[0].clear();reachAt=n;}
+    memcpy(bO,O,sizeof bO);memcpy(bU,U,sizeof bU);boundsOn=true;}
+// Its middle (world, in the pose it was drawn in last), the radius around the up axis and half the height (metres). False: not drawn yet.
+static bool bounds(float* mid,float& radius,float& half){
+    Reach a=reach[0];if(!a.any)a=reach[1];else if(reach[1].any){for(int i=0;i<8;i++){a.hi[i]=std::max(a.hi[i],reach[1].hi[i]);a.lo[i]=std::min(a.lo[i],reach[1].lo[i]);}a.top=std::max(a.top,reach[1].top);a.low=std::min(a.low,reach[1].low);}
+    if(!a.any)return false;
+    const float x=(a.hi[0]+a.lo[0])*.5f,z=(a.hi[4]+a.lo[4])*.5f,y=(a.top+a.low)*.5f;half=(a.top-a.low)*.5f;radius=0;
+    for(int i=0;i<8;i++){const float t=i*.3926991f,m=x*cosf(t)+z*sinf(t);radius=std::max({radius,a.hi[i]-m,m-a.lo[i]});}
+    for(int i=0;i<3;i++)mid[i]=bO[i]+bU[0][i]*x+bU[1][i]*y+bU[2][i]*z;
+    return std::isfinite(radius+half)&&radius>.005f&&radius<5.f&&half<5.f;}
 static void vtx(float x,float y,float z){
+    if(boundsOn){const float w[3]={O[0]+(U[0][0]*x+U[1][0]*y+U[2][0]*z)*S,O[1]+(U[0][1]*x+U[1][1]*y+U[2][1]*z)*S,O[2]+(U[0][2]*x+U[1][2]*y+U[2][2]*z)*S};boundsPoint(w);glVertex3f(w[0],w[1],w[2]);return;}
     glVertex3f(O[0]+(U[0][0]*x+U[1][0]*y+U[2][0]*z)*S,O[1]+(U[0][1]*x+U[1][1]*y+U[2][1]*z)*S,O[2]+(U[0][2]*x+U[1][2]*y+U[2][2]*z)*S);}
 // Normal in body axes -> colour of the following vertices.
 static void nrm(float x,float y,float z){
@@ -147,6 +175,7 @@ static void rtDraw(const rtmodel::Model& m){
         if(p.kind=='b')box(a[0]*mm,a[1]*mm,a[2]*mm,a[3]*mm,a[4]*mm,a[5]*mm);
         else if(p.kind=='c')cyl(a[0]*mm,a[1]*mm,a[2]*mm,a[3]*mm,a[4]*mm,a[5]*mm,p.n);
         else arm(a[0]*mm,a[1]*mm,a[2]*mm,a[3]*mm,a[4]*mm,a[5]*mm,a[6]*mm,a[7]*mm);
+        if(p.lit)lamp(a[0]*mm,a[1]*mm,a[2]*mm,std::min(.005f,std::max({a[3],a[4],a[5]})*mm),p.col[0],p.col[1],p.col[2]);
         if(p.tilt){memcpy(U,keepU,sizeof U);memcpy(O,keepO,sizeof O);}
     }
     // Spinning props: faint smoked disc, three blurred blades; solid blades as they slow down.
@@ -167,6 +196,7 @@ static void rtDraw(const rtmodel::Model& m){
         for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(pc[0],pc[1],pc[2],.30f*blur);vtx(x,py+.0003f,z);
             glColor4f(pc[0],pc[1],pc[2],.12f*blur);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
         glEnd();}
+    lamps();
     glDepthMask(GL_TRUE);glDisable(GL_DEPTH_TEST);
 }
 // The quad itself (O, U, S, light set by the caller).
@@ -222,7 +252,7 @@ static void parts(){
      else{plastic();box(0,.022f,0,.021f,.0155f,.0105f);}  // camera body
      metal();barrel(-.008f*sc,.003f+.022f*sc,.0105f*sc,.0085f*sc,.004f);     // lens ring
      mat(.03f,.07f,.16f,1.4f,160);barrel(-.008f*sc,.003f+.022f*sc,.0105f*sc+.0041f,.0068f*sc,.0006f);   // glass
-     if(!naked){mat(1,.05f,.04f,0,1);box(.014f,.033f,.0108f,.0015f,.0015f,.0004f);}       // record light
+     if(!naked){mat(1,.05f,.04f,0,1);box(.014f,.033f,.0108f,.0015f,.0015f,.0004f);lamp(.014f,.033f,.0108f,.0022f,1,.10f,.08f);}       // record light
      memcpy(U,keepU,sizeof U);memcpy(O,keepO,sizeof O);}
     // Motors: dark base, metal bell with a red ring, prop nut.
     for(int i=0;i<4;i++){float x=i&1?AX:-AX,z=i&2?AZ:-AZ;
@@ -239,6 +269,7 @@ static void parts(){
      if(tune::dAnt==1)stalk(0);else{stalk(-1);stalk(1);}}
     glColor4f(1,.08f,.05f,1);
     glBegin(GL_QUADS);vtx(-.008f,.006f,-.0665f);vtx(.008f,.006f,-.0665f);vtx(.008f,.011f,-.0665f);vtx(-.008f,.011f,-.0665f);glEnd();
+    lamp(0,.0085f,-.0665f,.005f,1,.10f,.07f);
     // Spinning props: a faint smoked disc with three blurred blades.
     glEnable(GL_BLEND);glDepthMask(GL_FALSE);
     // Motors off (acro disarmed): the props run down in ~1.5 s and stand still as
@@ -261,6 +292,7 @@ static void parts(){
         for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(pc[0],pc[1],pc[2],.30f*blur);vtx(x,py+.0003f,z);
             glColor4f(pc[0],pc[1],pc[2],.12f*blur);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
         glEnd();}
+    lamps();
     glDepthMask(GL_TRUE);glDisable(GL_DEPTH_TEST);
 }
 // Live preview for the F8 design page: the quad turning slowly in a box (screen px,
@@ -306,6 +338,8 @@ static void drawRemote(const float* d,const rtmodel::Model* m,const float* view,
      l=sqrtf(h[0]*h[0]+h[1]*h[1]+h[2]*h[2]);if(l<1e-4f){h[1]=1;l=1;}for(int i=0;i<3;i++)Hd[i]=h[i]/l;}
     glMatrixMode(GL_PROJECTION);glLoadMatrixf(f.proj);
     glMatrixMode(GL_MODELVIEW);glLoadMatrixf(view);
+    if(boundsWanted)boundsBegin(f.proj,view);
     if(m)rtDraw(*m);else{builtinOnly=true;parts();builtinOnly=false;}
+    boundsOn=false;
 }
 }

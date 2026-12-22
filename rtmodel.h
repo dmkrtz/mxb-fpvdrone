@@ -18,7 +18,7 @@
 #include <memory>
 #include "parametric_geometry.h"
 namespace rtmodel {
-struct Part{char kind;float col[3];float spec,shin;float a[8];int n;bool tilt,pan;int pk;float ty,tz,deg;};   // pk: 1 FPV camera, 2 action camera (deg is then an offset to the live tilt)
+struct Part{char kind;float col[3];float spec,shin;float a[8];int n;bool tilt,pan;int pk;float ty,tz,deg;bool lit;};   // lit: a light (material "light", box), drawn with a glow; pk: 1 FPV camera, 2 action camera (deg is then an offset to the live tilt)
 struct Hub{float x,z,dir;};
 struct Model{std::shared_ptr<parametric::Model> param;std::string name;std::vector<Part> parts;std::vector<Hub> hubs;float R=63,py=24.5f,pc[3]={.05f,.05f,.05f};};
 static const size_t MAX_BYTES=262144;
@@ -91,7 +91,7 @@ static Result parse(const std::string& text,Model& out){
         else if(q.kind=='b'){for(int i=3;i<6;i++)if(q.a[i]<0)return{false,i18n::tr("A box has a negative size (part {0}).",{at})};cost+=6;}
         else cost+=6;
         if(!nums(p.get("c"),3,3,q.col,0,1))return{false,i18n::tr("Colour is missing or out of range (part {0}).",{at})};
-        auto mt=p.get("m");material(mt&&mt->t=='s'?mt->s:std::string(),q.spec,q.shin);
+        auto mt=p.get("m");material(mt&&mt->t=='s'?mt->s:std::string(),q.spec,q.shin);q.lit=q.kind=='b'&&mt&&mt->t=='s'&&mt->s=="light";
         if(auto t=p.get("r");t&&t->t=='a'){float tt[3];if(!nums(t,3,3,tt,-500,500)||std::fabs(tt[2])>180)return{false,i18n::tr("A tilt is out of range (part {0}).",{at})};q.tilt=true;if(auto pn=p.get("pn");pn&&pn->t=='n'&&pn->n!=0)q.pan=true;
             if(auto pk=p.get("pk");pk&&pk->t=='n'&&(pk->n==1||pk->n==2)){q.pk=int(pk->n);q.pan=q.pk==1;}q.ty=tt[0];q.tz=tt[1];q.deg=tt[2];}
         m.parts.push_back(q);}

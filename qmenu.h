@@ -157,8 +157,8 @@ inline std::string describe(const Item& i){
         {"mdl_clear","Back to the built-in quad."},
         {"show_menu","Shows your drone next to the bike in the main menu of the game."},
         {"show_ride","Shows your drone beside your own bike while you ride with the game camera. Display only, it does not fly."},
-        {"glow_size","Size of the glow around lit LEDs of Studio drones. 0 switches it off."},
-        {"glow_str","Strength of the glow around lit LEDs of Studio drones. 0 switches it off."},
+        {"glow_size","Size of the glow around lit LEDs. 0 switches it off."},
+        {"glow_str","Strength of the glow around lit LEDs. 0 switches it off."},
         {"mdl_open","Opens the drone folder in Explorer."},
         {"reset_preset","Sets all follower and flight values back to the chosen preset. Your controls and HUD choices stay."},
         {"close","Closes the menu. Flying goes on exactly where you left it."}};
