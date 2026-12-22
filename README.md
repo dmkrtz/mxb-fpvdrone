@@ -104,6 +104,7 @@ The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thr
 - [docs/ACRO.md](docs/ACRO.md) - Acro / Angle flight: controls, physics, settings
 - [docs/SOUND.md](docs/SOUND.md) - drone sound: synthesis, thrust model, fades, settings
 - [docs/I18N.md](docs/I18N.md) - languages: de, es, fi, fr, it, pt, ru; how texts and `lang/*.json` work, the check tool, adding a language
+- [docs/SETTINGS.md](docs/SETTINGS.md) - every numeric setting with id, default and range (extracted from `tune.h`)
 - [docs/INPUT.md](docs/INPUT.md), [docs/STATE-CONFIG.md](docs/STATE-CONFIG.md), [docs/RIG.md](docs/RIG.md) - 1.4 input layer, state axes and settings file, motion reference and camera rig (German)
 - [docs/PARAMETRIC-ALPHA-7.2.md](docs/PARAMETRIC-ALPHA-7.2.md), [docs/LED.md](docs/LED.md) - parametric drone models and LED
 - [docs/CONCEPT-1.4.md](docs/CONCEPT-1.4.md) - design of the 1.4 line (German, planning document; the later alpha docs above describe what was built)
