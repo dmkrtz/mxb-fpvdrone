@@ -160,6 +160,7 @@ static void rtDraw(const rtmodel::Model& m){
     glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);
     alpha=1;const float mm=.001f;
     for(auto& p:m.parts){
+        if(p.tip)continue;   // (with the propeller below)
         float keepU[3][3],keepO[3];
         if(p.tilt){   // tilt about the x axis through (0,y,z): camera / antenna mounts
             memcpy(keepU,U,sizeof U);memcpy(keepO,O,sizeof O);
@@ -183,12 +184,16 @@ static void rtDraw(const rtmodel::Model& m){
     static float spin,rpm=.9f;rpm+=((acro::active&&!acro::armed?0.f:.9f)-rpm)*.025f;spin+=rpm;
     const float R=m.R*mm,py=m.py*mm;float blur=std::clamp(rpm/.5f,0.f,1.f);const float* pc=m.pc;
     for(size_t i=0;i<m.hubs.size();i++){float x=m.hubs[i].x*mm,z=m.hubs[i].z*mm,dir=m.hubs[i].dir;
+        const float* tc=m.hubs[i].tip;const float t0=(m.hubs[i].tipAt-m.R*.0275f)*mm,t1=(m.hubs[i].tipAt+m.R*.0275f)*mm;const bool tips=m.hubs[i].tipAt>0;
+        auto band=[&](float a,float b,float y){const float r[4]={t0,t1,t1,t0},w[4]={a,a,b,b};for(int j:{0,1,2,0,2,3})vtx(x+r[j]*cosf(w[j]),y,z+r[j]*sinf(w[j]));};
         if(blur<.999f){float t=i*.7f+spin*dir;
             glBegin(GL_TRIANGLES);
             for(int k=0;k<3;k++){float u=t+k*2.0944f;glColor4f(pc[0],pc[1],pc[2],(1-blur)*.95f);vtx(x,py+.0005f,z);
-                vtx(x+R*cosf(u-.07f),py+.0005f,z+R*sinf(u-.07f));vtx(x+R*cosf(u+.09f),py+.0005f,z+R*sinf(u+.09f));}
+                vtx(x+R*cosf(u-.07f),py+.0005f,z+R*sinf(u-.07f));vtx(x+R*cosf(u+.09f),py+.0005f,z+R*sinf(u+.09f));
+                if(tips){glColor4f(tc[0],tc[1],tc[2],(1-blur)*.95f);band(u-.07f,u+.09f,py+.0008f);}}
             glEnd();
             if(blur<.01f)continue;}
+        if(tips){glBegin(GL_TRIANGLES);glColor4f(tc[0],tc[1],tc[2],TIP_RING*blur);for(int k=0;k<48;k++)band(k*6.2831853f/48,(k+1)*6.2831853f/48,py+.0008f);glEnd();}   // the band the coloured tips sweep
         glBegin(GL_TRIANGLE_FAN);glColor4f(pc[0],pc[1],pc[2],.03f*blur);vtx(x,py,z);
         for(int k=0;k<=24;k++){float t=k*6.2831853f/24;glColor4f(pc[0]*1.1f,pc[1]*1.1f,pc[2]*1.1f,.16f*blur);vtx(x+R*cosf(t),py,z+R*sinf(t));}glEnd();
         float t=spin*dir+i;

@@ -30,6 +30,7 @@ static void lamps(){
     if(!lampList.empty()&&haloBegin()){for(auto& l:lampList)halo(l);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);}
     lampList.clear();
 }
+static constexpr float TIP_RING=.35f;   // opacity of the coloured tips' band at full speed
 static void parametricDraw(const parametric::Model&m,parametric::Vec eye={1000,700,1200}){
     // glColor receives display-sRGB; prevent a second transfer on modern game contexts.
     const char*version=reinterpret_cast<const char*>(glGetString(GL_VERSION));const char*extensions=reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
@@ -44,9 +45,15 @@ static void parametricDraw(const parametric::Model&m,parametric::Vec eye={1000,7
     auto visible=[&](size_t i){int p=int(i);while(p>=0){if(!m.nodes[p].visible)return false;p=m.nodes[p].parent;}return true;};
     for(int pass=0;pass<2;pass++){
         if(pass){glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);}else glDisable(GL_BLEND);
-        for(size_t i=0;i<m.nodes.size();i++){const auto&node=m.nodes[i];if(node.mesh.empty()||!visible(i))continue;bool rotor=node.animation==parametric::Node::Rotor;bool translucent=node.material.alpha<1||(rotor&&rpm>.01f);if(translucent!=(pass==1))continue;
+        for(size_t i=0;i<m.nodes.size();i++){const auto&node=m.nodes[i];if(node.mesh.empty()||!visible(i))continue;bool rotor=node.animation==parametric::Node::Rotor;bool translucent=node.material.alpha<1||((rotor||node.tip)&&rpm>.01f);if(translucent!=(pass==1))continue;
             const auto base=node.material.emissive ? node.color*node.led.level(now) : node.color;
-            alpha=float(node.material.alpha)*(rotor?1-rpm*.88f:1.f);mat(float(base.x),float(base.y),float(base.z),float(node.material.spec),float(node.material.shin));
+            alpha=float(node.material.alpha)*(rotor?1-rpm*.88f:node.tip?1-rpm:1.f);mat(float(base.x),float(base.y),float(base.z),float(node.material.spec),float(node.material.shin));
+            if(node.tip&&rpm>.01f&&node.ringOut>0){   // turning: the eye sees the band the coloured tips sweep, not the tips (same width and opacity in the Studio)
+                const double n0=node.ringIn,n1=node.ringOut;glColor4f(float(parametric::displayRGB(base.x)),float(parametric::displayRGB(base.y)),float(parametric::displayRGB(base.z)),TIP_RING*rpm);
+                glBegin(GL_TRIANGLES);for(int k=0;k<48;k++){double a=k*2*parametric::PI/48,b=(k+1)*2*parametric::PI/48;
+                    const parametric::Vec q[4]={{n0*std::cos(a),node.ringY,n0*std::sin(a)},{n1*std::cos(a),node.ringY,n1*std::sin(a)},{n1*std::cos(b),node.ringY,n1*std::sin(b)},{n0*std::cos(b),node.ringY,n0*std::sin(b)}};
+                    for(int j:{0,1,2,0,2,3}){auto w=transforms[node.parent].point(q[j]);vtx(float(w.x)*.001f,float(w.y)*.001f,float(w.z)*.001f);}}glEnd();}
+            if(node.tip&&alpha<.01f)continue;
             glBegin(GL_TRIANGLES);for(size_t v=0;v+2<node.mesh.size();v+=3){
                 auto normal=transforms[i].normal(node.mesh[v].n),center=transforms[i].point((node.mesh[v].p+node.mesh[v+1].p+node.mesh[v+2].p)*(1./3));
                 auto color=parametric::shade(base,normal,eye-center,node.material);glColor4f(float(color.x),float(color.y),float(color.z),alpha);

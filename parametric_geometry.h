@@ -47,7 +47,7 @@ struct Led {
         return (t<on || (mode==Double && t>=2*on && t<3*on)) ? brightness : 0;
     }
 };
-struct Node{Led led;std::string id,name,parentId,shape;int parent=-1;Params params;Vec position,rotation,scale{1,1,1},color;Material material;bool visible=true;enum Animation{None,Rotor,Gimbal}animation=None;int direction=1,axis=0;double minimum=-80,maximum=35;Mesh mesh;};
+struct Node{Led led;std::string id,name,parentId,shape;int parent=-1;Params params;Vec position,rotation,scale{1,1,1},color;Material material;bool visible=true;enum Animation{None,Rotor,Gimbal}animation=None;int direction=1,axis=0;double minimum=-80,maximum=35;Mesh mesh;bool tip=false;double ringIn=0,ringOut=0,ringY=0;};   // tip: a coloured blade tip, turns with its rotor; ring*: the band it sweeps (mm, in the rotor's axes; set on one tip per rotor and colour)
 struct Model{std::vector<Node>nodes;size_t triangles=0;double radius=100;Vec center;};
 inline std::vector<Matrix> matrices(const Model&m,double spin=0,double cameraTilt=0,double cameraPan=0){std::vector<Matrix> out(m.nodes.size());std::vector<unsigned char>done(m.nodes.size());auto calc=[&](auto&&self,int i)->void{if(done[i])return;const auto&n=m.nodes[i];Vec rotation=n.rotation;if(n.animation==Node::Rotor)rotation.y+=spin*n.direction*180/PI;if(n.animation==Node::Gimbal){double*angle=n.axis==0?&rotation.x:n.axis==1?&rotation.y:&rotation.z;*angle=std::clamp(*angle+(n.axis==0?-cameraTilt:n.axis==1?cameraPan:0),n.minimum,n.maximum);}out[i]=transform(n.position,rotation,n.scale);if(n.parent>=0){self(self,n.parent);out[i]=out[n.parent]*out[i];}done[i]=1;};for(int i=0;i<int(m.nodes.size());i++)calc(calc,i);return out;}
 }

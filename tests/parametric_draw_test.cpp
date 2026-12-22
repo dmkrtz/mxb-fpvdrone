@@ -26,4 +26,15 @@ static void mat(float,float,float,float,float){}static void nrm(float x,float y,
 static void vtx(float x,float y,float z){assert(std::isfinite(x)&&std::isfinite(y)&&std::isfinite(z));submitted++;}
 #include "../parametric_draw.h"
 }
-int main(int argc,char**argv){for(int i=1;i<argc;i++){std::ifstream f(argv[i]);std::ostringstream s;s<<f.rdbuf();rtmodel::Model m;auto result=rtmodel::parse(s.str(),m);if(!result.ok||!m.param)return 1;model::submitted=0;model::parametricDraw(*m.param);if(!model::submitted||model::S!=1.2f||model::alpha!=1||!srgbEnabled)return 2;for(int frame=0;frame<60;frame++){model::parametricDraw(*m.param);clockMs+=16;}std::cout<<"PASS draw "<<argv[i]<<" vertices="<<model::submitted<<"\n";}return 0;}
+// Coloured blade tips belong to the rotor: they turn with it, and one of them per rotor carries the band drawn at speed.
+static void checkTips(const std::string& file,const parametric::Model& m){
+    size_t inFile=0,tips=0;for(size_t at=0;(at=file.find("\"tip\"",at))!=std::string::npos;at++){size_t k=file.find_last_not_of(" \t\r\n",at-1);if(file[k]==':'&&k>=6&&file.compare(k-6,6,"\"role\"")==0)inFile++;}
+    const auto still=parametric::matrices(m),turned=parametric::matrices(m,.5);
+    for(size_t i=0;i<m.nodes.size();i++){const auto&n=m.nodes[i];if(!n.tip)continue;tips++;
+        assert(m.nodes[n.parent].animation==parametric::Node::Rotor);
+        const auto hub=still[n.parent].point({0,0,0}),a=still[i].point({0,0,0}),b=turned[i].point({0,0,0});
+        const double r=parametric::length(a-hub);assert(std::abs(parametric::length(b-hub)-r)<1e-6);assert(std::abs(parametric::length(b-a)-2*r*std::sin(.25))<.05);
+        bool band=false;for(const auto&o:m.nodes)if(o.tip&&o.parent==n.parent&&o.ringOut>0)band=band||(o.ringIn>0&&o.ringIn<r&&o.ringOut>r);assert(band);}
+    assert(tips==inFile);if(tips)std::cout<<"     "<<tips<<" blade tips turn\n";
+}
+int main(int argc,char**argv){for(int i=1;i<argc;i++){std::ifstream f(argv[i]);std::ostringstream s;s<<f.rdbuf();rtmodel::Model m;auto result=rtmodel::parse(s.str(),m);if(!result.ok||!m.param)return 1;checkTips(s.str(),*m.param);model::submitted=0;model::parametricDraw(*m.param);if(!model::submitted||model::S!=1.2f||model::alpha!=1||!srgbEnabled)return 2;for(int frame=0;frame<60;frame++){model::parametricDraw(*m.param);clockMs+=16;}std::cout<<"PASS draw "<<argv[i]<<" vertices="<<model::submitted<<"\n";}return 0;}

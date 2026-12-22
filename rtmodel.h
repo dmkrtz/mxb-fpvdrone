@@ -18,8 +18,8 @@
 #include <memory>
 #include "parametric_geometry.h"
 namespace rtmodel {
-struct Part{char kind;float col[3];float spec,shin;float a[8];int n;bool tilt,pan;int pk;float ty,tz,deg;bool lit;};   // lit: a light (material "light", box), drawn with a glow; pk: 1 FPV camera, 2 action camera (deg is then an offset to the live tilt)
-struct Hub{float x,z,dir;};
+struct Part{char kind;float col[3];float spec,shin;float a[8];int n;bool tilt,pan;int pk;float ty,tz,deg;bool lit,tip;};   // lit: a light (material "light", box), drawn with a glow; pk: 1 FPV camera, 2 action camera (deg is then an offset to the live tilt)
+struct Hub{float x,z,dir;float tip[3]{},tipAt=0;};   // tip / tipAt: colour of the blade tips and their distance from the middle (0: none)
 struct Model{std::shared_ptr<parametric::Model> param;std::string name;std::vector<Part> parts;std::vector<Hub> hubs;float R=63,py=24.5f,pc[3]={.05f,.05f,.05f};};
 static const size_t MAX_BYTES=262144;
 static const size_t MAX_PARTS=3000;
@@ -76,7 +76,7 @@ static Result parse(const std::string& text,Model& out){
     auto hubs=pr->get("hubs");if(!hubs||hubs->t!='a'||hubs->a.empty()||hubs->a.size()>8)return{false,i18n::tr("The file needs 1 to 8 motors.")};
     for(auto&h:hubs->a){float x[3];if(h.t!='a'||h.a.size()!=3){return{false,i18n::tr("A motor entry is not valid.")};}
         for(int i=0;i<3;i++){if(h.a[i].t!='n'||std::fabs(h.a[i].n)>500)return{false,i18n::tr("A motor position is out of range.")};x[i]=float(h.a[i].n);}
-        m.hubs.push_back({x[0],x[1],x[2]<0?-1.f:1.f});}
+        Hub hub;hub.x=x[0];hub.z=x[1];hub.dir=x[2]<0?-1.f:1.f;m.hubs.push_back(hub);}
     auto parts=root.get("parts");if(!parts||parts->t!='a'||parts->a.empty())return{false,i18n::tr("The file has no parts.")};
     if(parts->a.size()>MAX_PARTS)return{false,i18n::tr("Too many parts (limit {0}).",{std::to_string(MAX_PARTS)})};
     long cost=0;
@@ -94,6 +94,9 @@ static Result parse(const std::string& text,Model& out){
         auto mt=p.get("m");material(mt&&mt->t=='s'?mt->s:std::string(),q.spec,q.shin);q.lit=q.kind=='b'&&mt&&mt->t=='s'&&mt->s=="light";
         if(auto t=p.get("r");t&&t->t=='a'){float tt[3];if(!nums(t,3,3,tt,-500,500)||std::fabs(tt[2])>180)return{false,i18n::tr("A tilt is out of range (part {0}).",{at})};q.tilt=true;if(auto pn=p.get("pn");pn&&pn->t=='n'&&pn->n!=0)q.pan=true;
             if(auto pk=p.get("pk");pk&&pk->t=='n'&&(pk->n==1||pk->n==2)){q.pk=int(pk->n);q.pan=q.pk==1;}q.ty=tt[0];q.tz=tt[1];q.deg=tt[2];}
+        // a small flat box at the end of a propeller = its coloured tip (Studio export): drawn with the propeller, it turns
+        if(q.kind=='b'&&!q.tilt&&!q.lit&&std::fabs(q.a[1]-m.py)<3&&q.a[4]<1&&std::max(q.a[3],q.a[5])<m.R*.08f)for(auto&h:m.hubs){
+            const float d=std::hypot(q.a[0]-h.x,q.a[2]-h.z);if(d<m.R*.9f||d>m.R)continue;q.tip=true;if(h.tipAt<=0){h.tipAt=d;for(int i=0;i<3;i++)h.tip[i]=q.col[i];}break;}
         m.parts.push_back(q);}
     if(cost>40000)return{false,i18n::tr("The model is too detailed to draw.")};
     out=std::move(m);return{true,i18n::tr("{0} parts, {1} motors",{std::to_string(out.parts.size()),std::to_string(out.hubs.size())})};
