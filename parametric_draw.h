@@ -30,6 +30,10 @@ static void lamps(){
     if(!lampList.empty()&&haloBegin()){for(auto& l:lampList)halo(l);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);}
     lampList.clear();
 }
+// Main menu: MXB-UI blurs the background by the depth image. The see-through bands leave no depth, so it would take them for background and smear them:
+// drawMenu asks for a depth-only pass of the bands after everything else.
+static bool bandDepth;
+static void depthOnly(bool on){const auto c=on?GL_FALSE:GL_TRUE;glColorMask(c,c,c,c);glDepthMask(on?GL_TRUE:GL_FALSE);}
 static constexpr float TIP_RING=.35f;   // opacity of the coloured tips' band at full speed
 static void parametricDraw(const parametric::Model&m,parametric::Vec eye={1000,700,1200}){
     // glColor receives display-sRGB; prevent a second transfer on modern game contexts.
@@ -43,16 +47,17 @@ static void parametricDraw(const parametric::Model&m,parametric::Vec eye={1000,7
     float target=acro::active&&!acro::armed?0.f:1.f;rpm+=(target-rpm)*(1-std::exp(-dt*5.f));spin=std::fmod(spin+rpm*dt*35.f,6.2831853f);
     const auto transforms=parametric::matrices(m,spin,camTilt,camPan);
     auto visible=[&](size_t i){int p=int(i);while(p>=0){if(!m.nodes[p].visible)return false;p=m.nodes[p].parent;}return true;};
+    auto band=[&](const parametric::Node&node){const double n0=node.ringIn,n1=node.ringOut;
+        glBegin(GL_TRIANGLES);for(int k=0;k<48;k++){double a=k*2*parametric::PI/48,b=(k+1)*2*parametric::PI/48;
+            const parametric::Vec q[4]={{n0*std::cos(a),node.ringY,n0*std::sin(a)},{n1*std::cos(a),node.ringY,n1*std::sin(a)},{n1*std::cos(b),node.ringY,n1*std::sin(b)},{n0*std::cos(b),node.ringY,n0*std::sin(b)}};
+            for(int j:{0,1,2,0,2,3}){auto w=transforms[node.parent].point(q[j]);vtx(float(w.x)*.001f,float(w.y)*.001f,float(w.z)*.001f);}}glEnd();};
     for(int pass=0;pass<2;pass++){
         if(pass){glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);}else glDisable(GL_BLEND);
         for(size_t i=0;i<m.nodes.size();i++){const auto&node=m.nodes[i];if(node.mesh.empty()||!visible(i))continue;bool rotor=node.animation==parametric::Node::Rotor;bool translucent=node.material.alpha<1||((rotor||node.tip)&&rpm>.01f);if(translucent!=(pass==1))continue;
             const auto base=node.material.emissive ? node.color*node.led.level(now) : node.color;
             alpha=float(node.material.alpha)*(rotor?1-rpm*.88f:node.tip?1-rpm:1.f);mat(float(base.x),float(base.y),float(base.z),float(node.material.spec),float(node.material.shin));
             if(node.tip&&rpm>.01f&&node.ringOut>0){   // turning: the eye sees the band the coloured tips sweep, not the tips (same width and opacity in the Studio)
-                const double n0=node.ringIn,n1=node.ringOut;glColor4f(float(parametric::displayRGB(base.x)),float(parametric::displayRGB(base.y)),float(parametric::displayRGB(base.z)),TIP_RING*rpm);
-                glBegin(GL_TRIANGLES);for(int k=0;k<48;k++){double a=k*2*parametric::PI/48,b=(k+1)*2*parametric::PI/48;
-                    const parametric::Vec q[4]={{n0*std::cos(a),node.ringY,n0*std::sin(a)},{n1*std::cos(a),node.ringY,n1*std::sin(a)},{n1*std::cos(b),node.ringY,n1*std::sin(b)},{n0*std::cos(b),node.ringY,n0*std::sin(b)}};
-                    for(int j:{0,1,2,0,2,3}){auto w=transforms[node.parent].point(q[j]);vtx(float(w.x)*.001f,float(w.y)*.001f,float(w.z)*.001f);}}glEnd();}
+                glColor4f(float(parametric::displayRGB(base.x)),float(parametric::displayRGB(base.y)),float(parametric::displayRGB(base.z)),TIP_RING*rpm);band(node);}
             if(node.tip&&alpha<.01f)continue;
             glBegin(GL_TRIANGLES);for(size_t v=0;v+2<node.mesh.size();v+=3){
                 auto normal=transforms[i].normal(node.mesh[v].n),center=transforms[i].point((node.mesh[v].p+node.mesh[v+1].p+node.mesh[v+2].p)*(1./3));
@@ -74,6 +79,7 @@ static void parametricDraw(const parametric::Model&m,parametric::Vec eye={1000,7
         }
         lamps();
     }
+    if(bandDepth&&rpm>.3f){depthOnly(true);for(size_t i=0;i<m.nodes.size();i++)if(m.nodes[i].tip&&m.nodes[i].ringOut>0&&visible(i))band(m.nodes[i]);depthOnly(false);}
     if(srgb)glEnable(0x8DB9);
     alpha=1;S=keepScale;glDepthMask(GL_TRUE);glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);
 }

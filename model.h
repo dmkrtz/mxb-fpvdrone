@@ -202,6 +202,11 @@ static void rtDraw(const rtmodel::Model& m){
             glColor4f(pc[0],pc[1],pc[2],.12f*blur);vtx(x+R*cosf(u-.2f),py+.0003f,z+R*sinf(u-.2f));vtx(x+R*cosf(u+.2f),py+.0003f,z+R*sinf(u+.2f));}
         glEnd();}
     lamps();
+    if(bandDepth&&blur>.3f){depthOnly(true);
+        for(auto& h:m.hubs)if(h.tipAt>0){const float t0=(h.tipAt-m.R*.0275f)*mm,t1=(h.tipAt+m.R*.0275f)*mm;glBegin(GL_TRIANGLES);
+            for(int k=0;k<48;k++){const float a=k*6.2831853f/48,b=(k+1)*6.2831853f/48,r[4]={t0,t1,t1,t0},w[4]={a,a,b,b};for(int j:{0,1,2,0,2,3})vtx(h.x*mm+r[j]*cosf(w[j]),py+.0008f,h.z*mm+r[j]*sinf(w[j]));}
+            glEnd();}
+        depthOnly(false);}
     glDepthMask(GL_TRUE);glDisable(GL_DEPTH_TEST);
 }
 // The quad itself (O, U, S, light set by the caller).
