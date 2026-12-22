@@ -13,6 +13,7 @@ static float base[3],specK,shin,alpha=1;
 // FPV camera part relative to the body, of the drone being drawn (deg): the own drone from its camera rig (drone::drawnCam),
 // another player's from the relay when it sends it (O14), else the 1.3.2 look (own uptilt, no pan).
 static float camPan=0,camTilt=25;
+static float sizeMul=1;   // drawRemote: size of this drone relative to the usual (the menu showroom's setting)
 static float actPan=0,actTilt=0;static bool actOn=false;   // the Action camera part on its own gimbal (alpha.4): pan / tilt relative to the body (deg), gimbal on
 static void mat(float r,float g,float b,float spec,float shininess){base[0]=r;base[1]=g;base[2]=b;specK=spec;shin=shininess;}
 static void vtx(float x,float y,float z){
@@ -294,7 +295,7 @@ static void drawRemote(const float* d,const rtmodel::Model* m,const float* view,
     float fw[3],up[3];
     for(int i=0;i<3;i++){float u0=i==1?1.f:0.f;fw[i]=f0[i]*cosf(a)-u0*sinf(a);up[i]=u0*cosf(a)+f0[i]*sinf(a);}
     for(int i=0;i<3;i++){U[0][i]=r0[i]*cosf(b)+up[i]*sinf(b);U[1][i]=up[i]*cosf(b)-r0[i]*sinf(b);U[2][i]=fw[i];O[i]=d[i];}
-    S=1.2f;
+    S=1.2f*sizeMul;
     {float L[3]={.35f,.85f,.4f};if(shadow::sunOk)for(int i=0;i<3;i++)L[i]=shadow::sunW[i];
      if(L[1]<.15f)L[1]=.15f;
      float l=sqrtf(L[0]*L[0]+L[1]*L[1]+L[2]*L[2]);for(int i=0;i<3;i++)Ld[i]=L[i]/l;

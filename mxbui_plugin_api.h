@@ -1,4 +1,4 @@
-// Vendor copy of src/mxbui_plugin_api.h of dmkrtz/mxb-ui, tag preview-v1.2.20 (API 4, published Preview 1.2.20). Read-only reference: the drone includes it for the types and calls API 4 only when api->version >= 4.
+// Vendor copy of src/mxbui_plugin_api.h of dmkrtz/mxb-ui, branch claude/api5-menu-button (API 5: SetMenuButton, SetSceneFocus; not yet released). Read-only reference: the drone includes it for the types and calls API 4 / 5 only when api->version is high enough.
 /*
  * mxbui_plugin_api.h - settings interface of MXB-UI for other plugins
  *
@@ -114,8 +114,8 @@
 #include <string.h>
 #endif
 
-#define MXBUI_API_VERSION 4   /* 2: ShowWindow, 3: the interface switch (GetUiHidden / SetUiHidden / ToggleUiHidden), 4: the plugin window (OpenWindow / CloseWindow / GetWindowState), GetInputCapture, GetSettingsKey */
-#define MXBUI_API_MIN_VERSION 2   /* MXBUI_Load() accepts an MXB-UI whose table is at least this version - check api->version >= 3 / >= 4 before using the version 3 / 4 functions */
+#define MXBUI_API_VERSION 5   /* 2: ShowWindow, 3: the interface switch (GetUiHidden / SetUiHidden / ToggleUiHidden), 4: the plugin window (OpenWindow / CloseWindow / GetWindowState), GetInputCapture, GetSettingsKey, 5: SetMenuButton (own button in the main menu's top bar), SetSceneFocus (depth of field on a point of the 3D menu scene) */
+#define MXBUI_API_MIN_VERSION 2   /* MXBUI_Load() accepts an MXB-UI whose table is at least this version - check api->version >= 3 / >= 4 / >= 5 before using the version 3 / 4 / 5 functions */
 
 /* Event callback: h = your handle, event = JSON (below "Events"), user = your pointer from SetCallback. */
 typedef void (*MXBUI_EventFn)(int h, const char* event, void* user);
@@ -200,6 +200,22 @@ typedef struct MXBUI_Api {
        settings" instead of a fixed "F8". Returns its Windows key code (VK_F8 ...), 0 = no key ("off"; the pause menu entry "Plugin settings" remains).
        If name != NULL and size > 0 the key's name ("F8", "G") is written there ("" when 0). Cheap, any thread. */
     int (*GetSettingsKey)(char* name, int size);
+    /* ---- version 5 (check api->version >= 5 first; needs MXB-UI's loader 8) ---- */
+    /* A button of your plugin in the bar at the top right of the main menu (next to MXB-UI's own: music, reports, settings gear). handle = yours from
+       Register(); id: [a-z0-9_-]{1,32}, unique within your plugin; calling it again with the same id updates the button. tooltip: UTF-8, up to 96 bytes,
+       shown on hover; tooltip = NULL removes the button. iconPath: the outline of the icon as SVG path data in a 32 x 32 box (filled with the bar's text
+       colour; only the path commands MmLlHhVvCcSsQqTtAaZz, numbers, spaces and commas, up to 1024 bytes; NULL or "" = a plain dot). on: 1 = shown
+       pressed (a switch that is on). Up to 4 buttons per plugin. A press arrives as the event {"type":"button","id":"<id>"} (callback or Poll) - the
+       button changes nothing by itself: set "on" again yourself if it is a switch. The bar exists in the main menu only (not on the track), and only
+       with the HTML layer on: a plugin keeps its own way to the function (key, own menu) - the button is an addition. Returns 1 if taken, 0 = refused. */
+    int (*SetMenuButton)(int handle, const char* id, const char* tooltip, const char* iconPath, int on);
+    /* Depth of field on a point of the 3D menu scene (main menu, bike selection ...): while on = 1, MXB-UI blurs the background around the sharp point
+       x / y / z (world metres, the game's own coordinates - the same ones the menu camera and the bike are in; the bike stands at the origin) as it does
+       when the camera looks at the helmet. It does not move the camera: a plugin that moves the menu camera itself passes the point it looks at.
+       Independent of the player's switches for MXB-UI's graphics effects (they are not changed); strength = the player's "Blur of the background".
+       on = 0 ends it (also ended when the plugin unregisters). Only one plugin at a time: the last call wins. Returns 1 if taken, 0 = refused. Cheap -
+       you may call it every frame while the point moves. */
+    int (*SetSceneFocus)(int handle, int on, float x, float y, float z);
 } MXBUI_Api;
 
 typedef const MXBUI_Api* (*MXBUI_GetApiFn)(int version);

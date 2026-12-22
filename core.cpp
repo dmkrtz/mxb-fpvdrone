@@ -39,6 +39,8 @@ static void note(const char* format,...){
 #include "model.h"
 #include "osd.h"
 #include "online.h"
+#include "showroom.h"
+#include "menufocus.h"
 #include "buzz.h"
 
 // Another graphics plugin that replaces shadows (ray traced or shadow mapped)?
@@ -96,10 +98,12 @@ static void overlay(HDC dc){
     if(drone::enabled){try{shadow::draw();}catch(...){}
     try{model::draw();}catch(...){}
     try{model::aimCross();}catch(...){}}
+    try{showroom::drawRide();}catch(...){}   // alpha.7.2-led.2: own drone beside the own rider (show_ride)
     try{online::draw();}catch(...){}   // other players' drones: also while riding / spectating (game camera)
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
     try{osd::designPreview(vp);}catch(...){}
+    if(!showroom::menuScene())try{osd::menuShowroom(vp);}catch(...){}
     try{osd::controllerPreview(vp);}catch(...){}
     try{osd::quickMenuDraw(vp);}catch(...){}   // (alpha.6: also with the OSD hidden or the Action view clean; never touches the OSD setting)
     if(!drone::hideHud&&drone::view!=2&&drone::enabled)try{hud::draw(vp);}catch(...){}
@@ -113,6 +117,7 @@ static void overlay(HDC dc){
 static bool restorePending;
 #include "hwwatch.h"
 static void detach(){
+    menufocus::stop();
     online::stop();
     buzz::stop();
     fovmem::restore();
@@ -197,13 +202,14 @@ static void frameInner(HDC dc){
     drone::drawnCam[0]=drone::gim.pan/rig::DEG;drone::drawnCam[1]=rig::modelTilt(acro::active,tune::g("uptilt"),drone::pitch,drone::bodyTilt);
     drone::drawnActOn=tune::g("action_gimbal")>.5f&&!acro::active;drone::drawnAct[0]=drone::act.g.pan/rig::DEG;drone::drawnAct[1]=rig::modelTilt(false,0.f,drone::act.pitch,drone::bodyTilt);
     memcpy(drone::drawnBody,acro::R,sizeof drone::drawnBody);drone::drawnAcro=acro::active;
-    online::sceneSeen=H->camera->gameValid||drone::enabled;   // (drone::frame clears gameValid while the drone is off)
+    online::sceneSeen=H->camera->gameValid||drone::enabled||menufocus::on();   // (drone::frame clears gameValid while the drone is off)
+    menufocus::tick();   // alpha.7.2-led.19: the drone button of MXB-UI's menu bar (camera glide, circling, depth of field)
     drone::frame(dc);
     buzz::update();
     // (also for 0.7 s after the video signal was lost: the break-up fades out)
-    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage||online::wantsOverlay())overlay(dc);
+    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage||online::wantsOverlay()||showroom::rideOn()||showroom::menuScene()||osd::menuShowroomOn())overlay(dc);
 }
-static void shutdown(){online::stop();fovmem::restore();drone::shutdown();buzz::stop();}
+static void shutdown(){menufocus::stop();online::stop();fovmem::restore();drone::shutdown();buzz::stop();}
 static bool enabled(){return drone::enabled;}
 static Core core={CORE_ABI,frame,detach,shutdown,enabled};
 extern "C" __declspec(dllexport) const Core* GetCore(const Host* host){

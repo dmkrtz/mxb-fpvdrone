@@ -349,6 +349,7 @@
  "Share of bike lean": "Moottoripyörän kallistuksen osuus",
  "Share settings": "Jaa asetukset",
  "Share this page": "Jaa tämä sivu",
+ "Show my drone up close": "Näytä oma drooni läheltä",
  "Show the controller preview on the OSD": "Näytä ohjain ruudulla",
  "Shows where each stick really is (raw), where it counts after dead zone, curve and sensitivity, the triggers, and the rest position it measured while you let go for a moment. A suggested dead zone appears when it sees drift. It only shows; it never changes your neutral position or settings.": "Näyttää raaka- ja käsitellyt arvot, liipaisimet ja lepoasennon. Ehdottaa aluetta ryöminnälle. Ei muuta asetuksia.",
  "Side/Dist": "Sivu/Etäis.",

@@ -102,6 +102,14 @@ static P ps[]={
  {"in_diag","Controller preview on the OSD","hidden",0,0,1,1,"%.0f",{0,0,0},true},
  {"ctl_preset","Controller response","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // 0 Precise, 1 Standard, 2 Aggressive, 3 Custom
  {"hint_mode","OSD control hints","hidden",1,0,3,1,"%.0f",{1,1,1},true},   // alpha.5d: 0 Minimal, 1 Contextual (default), 2 Extended, 3 Off (alpha.6.1 names: Compact, Full, Full + list, Off - the values keep their meaning)
+ {"show_menu","Show the drone in the main menu","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.7.2-led.2: turntable panel in the main menu (osd.h menuShowroom)
+ {"show_x","Menu drone: left / right","hidden",0,-150,150,5,"%+.0f cm",{0,0,0},true},   // alpha.7.2-led.15: shift of the menu drone in the menu scene (showroom.h): world X, height, world Z
+ {"show_y","Menu drone: height","hidden",0,-100,150,5,"%+.0f cm",{0,0,0},true},
+ {"show_z","Menu drone: forward / back","hidden",0,-150,150,5,"%+.0f cm",{0,0,0},true},
+ {"show_size","Menu drone: size","hidden",60,30,250,5,"%.0f %%",{60,60,60},true},
+ {"glow_size","LED glow: size","hidden",100,0,300,10,"%.0f %%",{100,100,100},true},   // alpha.7.2-led.21: halo around lit emissive LEDs (parametric_draw.h), 0 = off
+ {"glow_str","LED glow: strength","hidden",100,0,200,10,"%.0f %%",{100,100,100},true},
+ {"show_ride","Show the drone beside my rider","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // alpha.7.2-led.2: hovering next to the own bike while riding with the game camera (showroom.h)
  {"osd_telem","HUD: telemetry","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the value cells of the bottom panel
  {"osd_rider","HUD: rider information","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the rider plate
  // 1.4 alpha.4: camera control. Limits, return behaviour per context (0 Hold, 1 Spring, 2 Smooth Return), horizon stabilization in percent.
@@ -175,6 +183,8 @@ static bool haveCustom,customOn;static int cMode=1;static bool cAlt,cAir=true;st
 inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;return 0;}
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
+// alpha.7.2-led.19: the drone button in MXB-UI's main menu bar (API 5): menufocus.h reads what the events left here
+static volatile int barPress;static volatile int barMenu=-1;static bool barFocus;   // barFocus: the button is shown pressed (menufocus.h)
 static std::vector<std::string> extraLines;   // keys of a newer plugin version: kept and written back
 static bool cfgWriteBlocked;                   // an old-format file could not be backed up: it stays as it is (no save)
 static void save(){
@@ -449,7 +459,15 @@ static std::string json(){
             s+=ch("d_props","Props",dProps,colNames);
             s+=ch("d_tpu","TPU parts (mounts, antenna caps, strap)",dTpu,colNames);
             s+=ch("d_ant","Antenna",dAnt,"[\"None\",\"One\",\"Two (V)\",\"Two long whips\"]");
-            std::string last=ch("d_cam","Action camera",dCam,"[\"None\",\"GoPro\",\"Naked GoPro (small)\"]");last.pop_back();s+=last;s+=modelItems();first=false;}
+            std::string last=ch("d_cam","Action camera",dCam,"[\"None\",\"GoPro\",\"Naked GoPro (small)\"]");last.pop_back();s+=last;s+=modelItems();
+            s+=std::string(",{\"type\":\"heading\",\"label\":\"Showroom\"},{\"type\":\"toggle\",\"id\":\"show_menu\",\"label\":\"Show the drone in the main menu\",\"value\":")+(g("show_menu")>.5f?"true":"false")+"}";
+            s+=std::string(",{\"type\":\"toggle\",\"id\":\"show_ride\",\"label\":\"Show the drone beside my rider (riding, game camera)\",\"value\":")+(g("show_ride")>.5f?"true":"false")+"}";
+            {auto sl=[](const char* id){for(auto&p:ps)if(!strcmp(p.id,id)){char tx[64],b[512];snprintf(tx,64,p.fmt,p.v);
+                snprintf(b,512,",{\"type\":\"number\",\"id\":\"%s\",\"label\":\"%s\",\"value\":%g,\"min\":%g,\"max\":%g,\"step\":%g,\"text\":\"%s\",\"slider\":true,\"modified\":%s}",
+                    p.id,p.label,p.v,p.mn,p.mx,p.st,tx,fabsf(p.v-p.def[1])>1e-4f?"true":"false");return std::string(b);}return std::string();};
+             s+=sl("show_x")+sl("show_z")+sl("show_y")+sl("show_size");
+             s+=std::string(",{\"type\":\"heading\",\"label\":\"LED glow\"}")+sl("glow_size")+sl("glow_str");}
+            first=false;}
         if(i==4){
             auto B=[](bool b){return std::string(b?"true":"false");};
             auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"},";};
@@ -585,10 +603,16 @@ static void tick(){
     if(!ui&&takePick()&&pendingChanged){pendingChanged=false;save();}   // alpha.6.1c: a file dialog result (Settings) also without MXB-UI
     if(!ui){static ULONGLONG next;auto now=GetTickCount64();if(now<next)return;next=now+2000;
         if((ui=MXBUI_Load())){handle=ui->Register("fpvdrone","MXB FPV Drone",FPV_VERSION,"");if(handle<=0){ui=nullptr;return;}ui->Publish(handle,json().c_str());}else return;}
+    if(ui->version>=5){static int sentLang=-1,sentOn=-1;if(sentLang!=int(i18n::generation())||sentOn!=int(barFocus)){sentLang=int(i18n::generation());sentOn=int(barFocus);   // (again when the language changes: the tooltip)
+        ui->SetMenuButton(handle,"focus",i18n::tr("Show my drone up close").c_str(),
+            "M1.8 6a4.2 4.2 0 1 1 8.4 0a4.2 4.2 0 1 1-8.4 0z M21.8 6a4.2 4.2 0 1 1 8.4 0a4.2 4.2 0 1 1-8.4 0z M1.8 26a4.2 4.2 0 1 1 8.4 0a4.2 4.2 0 1 1-8.4 0z M21.8 26a4.2 4.2 0 1 1 8.4 0a4.2 4.2 0 1 1-8.4 0z "
+            "M5 7.4L7.4 5L27 24.6L24.6 27Z M24.6 5L27 7.4L7.4 27L5 24.6Z M11 11h10v10h-10z",barFocus?1:0);}}
     char e[512];bool changed=false;
     if(modelReloaded){modelReloaded=false;ui->Publish(handle,json().c_str());}
     if(takePick()){if(pendingChanged){pendingChanged=false;changed=true;}else ui->Publish(handle,json().c_str());}
     while(ui->Poll(handle,e,sizeof e)>0){
+        if(strstr(e,"\"type\":\"button\"")){if(strstr(e,"\"id\":\"focus\""))barPress=1;continue;}   // (API 5: the player pressed the drone button)
+        if(strstr(e,"\"type\":\"menubar\"")){barMenu=strstr(e,"\"on\":true")?1:0;continue;}   // (API 5: the main menu's bar is shown / gone)
         if(strstr(e,"\"type\":\"set\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
             if(!strcmp(id,"online")){onlineOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"sound_on")){soundOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
@@ -610,7 +634,7 @@ static void tick(){
             if(!strcmp(id,"cc_manual"))setP("cinema",g("cc_manual")>.5f?1.f:0.f);
             if(!strcmp(id,"ctl_preset")){const int k=std::clamp(int(num(e,"\"value\":")+.5f),0,ctlp::COUNT-1);if(k<ctlp::CUSTOM)applyCtl(k);else setP("ctl_preset",3);changed=true;}
             else if(ctlp::inPreset(id))setP("ctl_preset",3);   // a hand change of a preset value = Custom
-            if(!strcmp(id,"step_zoom")||!strcmp(id,"swap_sticks")||!strcmp(id,"menu_tap")||!strcmp(id,"in_diag")||!strcmp(id,"osd_telem")||!strcmp(id,"osd_rider")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
+            if(!strcmp(id,"step_zoom")||!strcmp(id,"swap_sticks")||!strcmp(id,"menu_tap")||!strcmp(id,"in_diag")||!strcmp(id,"show_menu")||!strcmp(id,"show_ride")||!strcmp(id,"osd_telem")||!strcmp(id,"osd_rider")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"man_indep")||!strcmp(id,"man_toggle")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"action_gimbal")){setP("action_gimbal",strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"cinema")){setP("cc_manual",strstr(e,"\"value\":true")?1.f:0.f);setP("cinema",g("cc_manual"));changed=true;}}
