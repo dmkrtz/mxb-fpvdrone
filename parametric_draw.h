@@ -41,9 +41,9 @@ static void parametricDraw(const parametric::Model&m,parametric::Vec eye={1000,7
             const float x=float(c.x)*.001f,y=float(c.y)*.001f,z=float(c.z)*.001f;
             float W[3];for(int a=0;a<3;a++)W[a]=O[a]+(U[0][a]*x+U[1][a]*y+U[2][a]*z)*S;
             const float cr0=float(parametric::displayRGB(node.color.x)),cg0=float(parametric::displayRGB(node.color.y)),cb0=float(parametric::displayRGB(node.color.z));
-            struct L{float rad,alpha;};const L layers[2]={{float(std::max(9.0,r*3.2))*.001f*S,.75f},{float(std::max(24.0,r*8.0))*.001f*S,.28f}};
+            struct L{float rad,alpha;};const L layers[3]={{float(std::max(18.0,r*6.0))*.001f*S,.95f},{float(std::max(42.0,r*13.0))*.001f*S,.5f},{float(std::max(95.0,r*30.0))*.001f*S,.2f}};
             for(const L&l:layers){
-                glBegin(GL_TRIANGLE_FAN);glColor4f(std::min(1.f,cr0*.6f+.4f),std::min(1.f,cg0*.6f+.4f),std::min(1.f,cb0*.6f+.4f),l.alpha*float(lvl));glVertex3f(W[0],W[1],W[2]);
+                glBegin(GL_TRIANGLE_FAN);glColor4f(std::min(1.f,cr0*.88f+.12f),std::min(1.f,cg0*.88f+.12f),std::min(1.f,cb0*.88f+.12f),l.alpha*float(lvl));glVertex3f(W[0],W[1],W[2]);
                 glColor4f(cr0,cg0,cb0,0.f);
                 for(int k=0;k<=24;k++){float t=k*6.2831853f/24,cs=std::cos(t)*l.rad,sn=std::sin(t)*l.rad;glVertex3f(W[0]+rt[0]*cs+up2[0]*sn,W[1]+rt[1]*cs+up2[1]*sn,W[2]+rt[2]*cs+up2[2]*sn);}
                 glEnd();}
