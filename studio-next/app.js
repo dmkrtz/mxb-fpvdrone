@@ -5,8 +5,8 @@ import {OrbitControls} from './vendor/OrbitControls.js';
 import {TransformControls} from './vendor/TransformControls.js';
 import {createFx} from './studio-fx.js?v=fx-1';
 import {generate,generateRotorDisc,defaults,SHAPES} from './geometry.js';
-import {catalog,createDocument as createParametricDocument,repairCameraMounts} from './parametric-models.js?v=led-72-1';
-import {exportGame,fromV1,validateV1,recoverProject,nativeGame,repairLegacyTransforms} from './game-compat.js?v=led-72-1';
+import {catalog,createDocument as createParametricDocument,repairCameraMounts} from './parametric-models.js?v=fx-1';
+import {exportGame,fromV1,validateV1,recoverProject,nativeGame,repairLegacyTransforms} from './game-compat.js?v=fx-1';
 const legacyCatalog=await (await fetch('./legacy-catalog.json')).json();
 for(const [i,v]of legacyCatalog.entries())catalog.push({id:'legacy-'+i,name:v.name,category:'Original',reference:'Original MXB FPV Studio',prop:v.props.R*2/25.4,budget:4000,motors:v.props.hubs.length,legacy:i});
 try{const saved=JSON.parse(localStorage.getItem('mxb-fpv-unified-originals')||'null');if(Array.isArray(saved)&&saved.length===9){saved.forEach(validateV1);legacyCatalog.splice(0,9,...saved)}}catch{}
@@ -16,7 +16,7 @@ async function importOriginalProject(data){const engine=await originalEngine(),f
 async function changeOriginal(index,values){try{const engine=await originalEngine(),file=engine.render(index,values);validateV1(file);checkpoint();legacyCatalog[index]=file;localStorage.setItem('mxb-fpv-unified-originals',JSON.stringify(legacyCatalog));const ledOverrides=new Map(doc.nodes.filter(n=>n.led).map(n=>[n.id,clone(n.led)]));doc=fromV1(file,'legacy-'+index);for(const n of doc.nodes)if(n.material==='emissiveLED'&&ledOverrides.has(n.id))n.led=ledOverrides.get(n.id);selected=null;delete thumbs[doc.modelId];rebuild();renderInspector();persist()}catch(e){toast(e.message)}}
 function createDocument(def,options={}){return def.legacy!==undefined?fromV1(legacyCatalog[def.legacy],def.id):createParametricDocument(def,options)}
 let compatibility=null,nativePreview=false;
-import {validate,metrics,collisions,MATERIALS,clone} from './parametric.js?v=led-72-1';
+import {validate,metrics,collisions,MATERIALS,clone} from './parametric.js?v=fx-1';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let doc=createDocument(catalog[0]),model,selected=null,tab='library',collection='main',query='',history=[],future=[],clipboard=null,spinning=false,gimbals=false,exploded=false,game=false,wireframe=false,symmetry=false,symmetryAxis='x';
 let camera=new T.PerspectiveCamera(33,1,.1,20000);const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.NoToneMapping;$('#scene').append(renderer.domElement);

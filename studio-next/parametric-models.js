@@ -1,4 +1,4 @@
-import {MATERIALS} from './parametric.js?v=led-72-1';
+import {MATERIALS} from './parametric.js?v=fx-1';
 export const catalog=[
 ['falcon','FALCON PRO','Consumer','DJI Mavic 3 Pro',9.4,2000],['orbit','ORBIT','Cinewhoop','DJI Avata 2',3,2000],['vector','VECTOR','Cinematic','DJI FPV',5.3,2000],['titan','TITAN','Professional','DJI Inspire 3',16,3000],['wasp','WASP','FPV Freestyle','iFlight Nazgul Evoque F5',5,2000],['scout','SCOUT','Consumer','DJI Neo',2,1000],
 ['apex','APEX','Consumer','DJI Mavic 4 Pro',10,2000],['swift','SWIFT','Consumer','DJI Mini 4 Pro',6,1000],['stratus','STRATUS','Consumer','DJI Air 3S',9.4,2000],['spectre','SPECTRE','Professional','DJI Phantom 4 Pro',9.4,2000],['sentinel','SENTINEL','Professional','DJI Matrice 350 RTK',21,3000],['halo','HALO 35','Cinewhoop','GEPRC CineLog35',3.5,2000],['rebel','REBEL 5','FPV Freestyle','GEPRC MARK5',5,2000],['atlas','ATLAS X','Heavy Lift','Freefly Alta X',33,4000],['colossus','COLOSSUS X8','Heavy Lift','X8 Cinema Cinelifter',12,4000],['razor','RAZOR','Racing','Ultralight racing quad',5,1000],['nomad','NOMAD 7','Long Range','Long-range FPV',7,2000],['pico','PICO 65','Cinewhoop','Tinywhoop',1.2,1000]
