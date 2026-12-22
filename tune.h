@@ -457,7 +457,7 @@ static std::string json(){
             s+="{\"type\":\"note\",\"text\":\"Your quad as it shows in the third-person view (V / Select). The FPV camera tilts with the camera uptilt.\"},";
             s+=ch("d_frame","Frame (arms, plates)",dFrame,colNames);
             s+=ch("d_accent","Accents (standoffs, motor caps)",dAccent,colNames);
-            s+=ch("d_props","Props",dProps,colNames);
+            s+=ch("d_props","Propellers",dProps,colNames);
             s+=ch("d_tpu","TPU parts (mounts, antenna caps, strap)",dTpu,colNames);
             s+=ch("d_ant","Antenna",dAnt,"[\"None\",\"One\",\"Two (V)\",\"Two long whips\"]");
             std::string last=ch("d_cam","Action camera",dCam,"[\"None\",\"GoPro\",\"Naked GoPro (small)\"]");last.pop_back();s+=last;s+=modelItems();
