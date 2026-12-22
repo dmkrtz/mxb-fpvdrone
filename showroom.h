@@ -14,7 +14,8 @@ static bool rideOn(){return tune::g("show_ride")>.5f&&*H->stage==2&&!drone::enab
 // above and beside the middle of the picture, turned toward the viewer. Otherwise osd.h draws the turntable panel.
 // menufocus.h: while MXB-UI circles the drone with the menu camera, it holds still: fixed heading, no drift
 static bool hold;static float holdYaw;
-static bool menuOn(){return tune::g("show_menu")>.5f&&*H->stage==0&&!drone::enabled&&chase::frame.count==0&&H->frame3d->haveProj;}
+// (main menu only: MXB-UI, when there, says which menu shows - in the bike selection the drone would hang in front of the rider)
+static bool menuOn(){return tune::g("show_menu")>.5f&&*H->stage==0&&tune::barPage!=0&&!drone::enabled&&chase::frame.count==0&&H->frame3d->haveProj;}
 static bool anchorOk(){return menuOn()&&online::sceneSeen;}
 static bool menuScene(){return anchorOk();}
 // The drone's fixed place in the menu scene (world metres) and its size: the sliders of F8 > Drone design > Showroom, or the dev pose file.

@@ -185,7 +185,7 @@ inline float g(const char* id){for(auto&p:ps)if(!strcmp(p.id,id))return p.v;retu
 static fs::path file;
 static const MXBUI_Api* ui;static int handle;
 // alpha.7.2-led.19: the drone button in MXB-UI's main menu bar (API 5): menufocus.h reads what the events left here
-static volatile int barPress;static volatile int barMenu=-1;static bool barFocus;   // barFocus: the button is shown pressed (menufocus.h)
+static volatile int barPress;static volatile int barMenu=-1,barPage=-1;static bool barFocus;   // barFocus: the button is shown pressed (menufocus.h)
 static std::vector<std::string> extraLines;   // keys of a newer plugin version: kept and written back
 static bool cfgWriteBlocked;                   // an old-format file could not be backed up: it stays as it is (no save)
 static void save(){
@@ -614,7 +614,7 @@ static void tick(){
     if(takePick()){if(pendingChanged){pendingChanged=false;changed=true;}else ui->Publish(handle,json().c_str());}
     while(ui->Poll(handle,e,sizeof e)>0){
         if(strstr(e,"\"type\":\"button\"")){if(strstr(e,"\"id\":\"focus\""))barPress=1;continue;}   // (API 5: the player pressed the drone button)
-        if(strstr(e,"\"type\":\"menubar\"")){barMenu=strstr(e,"\"on\":true")?1:0;continue;}   // (API 5: the main menu's bar is shown / gone)
+        if(strstr(e,"\"type\":\"menubar\"")){barMenu=strstr(e,"\"on\":true")?1:0;barPage=strstr(e,"\"menu\":")?(strstr(e,"\"menu\":true")?1:0):-1;continue;}   // (API 5: the main menu's bar is shown / gone)
         if(strstr(e,"\"type\":\"set\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
             if(!strcmp(id,"online")){onlineOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
             if(!strcmp(id,"sound_on")){soundOn=strstr(e,"\"value\":true")!=nullptr;changed=true;}
