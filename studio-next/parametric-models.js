@@ -29,7 +29,7 @@ falcon:[[-76,24,17,21],[-58,57,28,25],[-15,71,36,29],[30,67,34,32],[61,49,26,29]
 orbit:[[-63,23,17,18],[-48,35,27,23],[-12,43,29,25],[28,38,25,24],[56,28,20,20]],
 vector:[[-76,28,25,40],[-50,57,52,54],[-12,82,73,55],[28,86,66,47],[58,57,45,38],[69,34,27,29]],
 titan:[[-119,31,34,89],[-84,73,57,96],[-22,88,68,101],[39,78,58,98],[85,54,46,87],[106,28,30,82]],
-scout:[[-43,22,12,16],[-25,36,21,19],[7,40,22,20],[31,30,17,18],[42,22,13,16]],
+scout:[[-56,16,12,15],[-42,22,17,17],[-5,24,20,19],[38,23,18,18],[56,17,13,16]],
 apex:[[-89,26,20,26],[-57,69,34,34],[0,88,43,40],[49,73,35,39],[83,41,27,29]],
 swift:[[-58,16,13,18],[-35,39,23,23],[0,49,30,27],[36,41,26,24],[53,25,18,19]],
 stratus:[[-69,20,18,24],[-40,51,32,28],[9,65,39,32],[43,54,34,30],[64,29,22,24]],
@@ -40,7 +40,7 @@ atlas:[[-150,61,34,100],[-91,132,48,105],[0,156,58,112],[91,130,48,105],[150,61,
 const GSEG=32;
 const hubs={falcon:[[-139,27,101],[139,27,101],[-123,15,-101],[123,15,-101]],orbit:[[-54,9,47],[54,9,47],[-54,9,-47],[54,9,-47]],vector:[[-119,12,91],[119,12,91],[-104,59,-91],[104,59,-91]],titan:[[-253,128,220],[253,128,220],[-253,128,-220],[253,128,-220]],wasp:[[-106,9,89],[106,9,89],[-87,9,-92],[87,9,-92]],scout:[[-39,8,33],[39,8,33],[-39,8,-33],[39,8,-33]],apex:[[-156,29,117],[156,29,117],[-139,17,-116],[139,17,-116]],swift:[[-104,19,80],[104,19,80],[-96,10,-80],[96,10,-80]],stratus:[[-130,23,98],[130,23,98],[-119,13,-98],[119,13,-98]],spectre:[[-115,76,115],[115,76,115],[-115,76,-115],[115,76,-115]],sentinel:[[-335,136,278],[335,136,278],[-335,136,-278],[335,136,-278]],halo:[[-58,6,56],[58,6,56],[-58,6,-56],[58,6,-56]],rebel:[[-101,9,95],[101,9,95],[-101,9,-95],[101,9,-95]],atlas:[[-570,120,570],[570,120,570],[-570,120,-570],[570,120,-570]],colossus:[[-248,76,235],[248,76,235],[-248,76,-235],[248,76,-235]],razor:[[-96,5,92],[96,5,92],[-96,5,-92],[96,5,-92]],nomad:[[-151,13,126],[151,13,126],[-123,13,-141],[123,13,-141]],pico:[[-20,4,20],[20,4,20],[-20,4,-20],[20,4,-20]]};
 export function createDocument(def,options={}){
- const o={armLength:1,armThickness:1,bodyWidth:1,bodyHeight:1,bodyLength:1,motorSize:1,propellerSize:1,blades:['vector','wasp','halo','rebel','razor','pico'].includes(def.id)?3:2,cameraTilt:0,cameraPosition:0,landingGear:true,guards:['orbit','scout','halo','pico'].includes(def.id),antennas:['wasp','rebel','nomad','razor'].includes(def.id),actionCamera:def.id==='wasp',battery:true,accessories:true,...options,cameraRigVersion:2};
+ const o={armLength:1,armThickness:1,bodyWidth:1,bodyHeight:1,bodyLength:1,motorSize:1,propellerSize:1,blades:['vector','wasp','halo','rebel','razor','pico','scout'].includes(def.id)?3:2,cameraTilt:0,cameraPosition:0,landingGear:true,guards:['orbit','scout','halo','pico'].includes(def.id),antennas:['wasp','rebel','nomad','razor'].includes(def.id),actionCamera:def.id==='wasp',battery:true,accessories:true,...options,cameraRigVersion:2};
  const c={...colors,...palettes[def.id],...o.colors};
  const doc={fmt:'mxbfpv2-parametric',version:1,name:def.name,modelId:def.id,units:'mm',axes:'x-right,y-up,z-forward',budget:def.budget,options:o,materials:structuredClone(MATERIALS),nodes:[],motors:[],plugin:{current:false,requires:'parametric primitives after Alpha 7.1'}};
  const counters={};const node=(name,shape,params,position=[0,0,0],material='mattePlastic',role='main',parent=null,rotation=[0,0,0])=>{const key=(parent?parent+':':'')+name.toLowerCase().replace(/[^a-z0-9]+/g,'-');const id=key+'-'+(counters[key]=(counters[key]||0)+1);doc.nodes.push({id,name,parent,shape,params,position,rotation,scale:[1,1,1],material,color:c[role],role});return id};
@@ -65,6 +65,7 @@ export function createDocument(def,options={}){
  // Clamp prop radius against every non-coaxial neighbour, with a 2 mm tip gap.
  const minDistance=Math.min(...motorCoords.flatMap((a,i)=>motorCoords.slice(i+1).filter(b=>Math.abs(a[1]-b[1])<20).map(b=>Math.hypot(a[0]-b[0],a[2]-b[2]))));radius=Math.min(radius,minDistance/2-1);
  if(o.guards)radius=Math.min(radius,def.id==='orbit'?(minDistance-14.3)/2.13:(minDistance-12)/2.1);
+ if(def.id==='scout')radius=Math.min(radius,25*o.propellerSize); // Neo class: props sit well inside the guard cages
  if(def.id==='titan')radius=Math.min(radius,Math.min(...motorCoords.map(m=>Math.abs(m[2])))-12); // the transverse boom crosses the middle
  // keep every propeller disc clear of the airframe in plan view wherever the body is at the height of the disc
  {let fd=1e9;for(const [mx,my,mz] of motorCoords){const plane=my+rotorY0;
@@ -79,14 +80,17 @@ export function createDocument(def,options={}){
   const hx=start[0]-x,hz=start[2]-z,D=Math.hypot(hx,hz),reach=radius+4,planeRel=rotorY0,half=ah*.5;
   const yAt=d=>end[1]+(start[1]-end[1])*(d/Math.max(D,1e-6));
   const clear=pusherModel?(yAt(radius+1.5)-half>=y+planeRel+2):(yAt(radius+1.5)+half<=y+planeRel-2);
-  if(D>reach+3&&!clear){const e2=[x+hx/D*reach,end[1],z+hz/D*reach];beam('Tapered arm',e2,end,aw,ah,role);beam('Tapered arm riser',start,e2,aw,ah,role)}
+  // Neo class: the guard cages are moulded into the spine, so no arms are needed as long as the cage touches the body
+  const fused=def.id==='scout'&&o.guards&&Math.abs(x)-((radius+3.2)/Math.cos(Math.PI/GSEG)+3.4)<hullAt(z).width/2-1.5;
+  if(fused){}else if(D>reach+3&&!clear){const e2=[x+hx/D*reach,end[1],z+hz/D*reach];beam('Tapered arm',e2,end,aw,ah,role);beam('Tapered arm riser',start,e2,aw,ah,role)}
   else beam('Tapered arm',start,end,aw,ah,role)}
  const mr=(def.prop>12?17:def.prop<=3?5.5:10)*o.motorSize;cyl('Motor bell',mr,def.prop<3?6:13,[0,0,0],'motor',g,def.prop<3?6:8);cyl('Motor cap',mr*.77,2,[0,def.prop<3?4:7,0],'motor',g,def.prop<3?6:8);
  const pusher=['orbit','halo'].includes(def.id),rotorY=rotorY0;{const hr=Math.max(mr*.55,radius*.1);let top=rotorY+1.2;const bot=pusher?rotorY-1.2:bellTop-.5;if(pusher)top=-bellTop+.5;cyl('Propeller hub',hr,top-bot,[0,(top+bot)/2,0],'motor',g,def.prop<3?6:8)}const rotor=node('Propeller','propeller',{radius,blades:o.blades,chord:.11,thickness:.8,tip:.08},[0,rotorY,0],'mattePlastic','propeller',g);doc.nodes.at(-1).animation={kind:'rotor',direction:i===0||i===3?1:-1};
  // A small single face at each blade tip, rather than a second full blade layer.
  if(['falcon','apex','swift','stratus'].includes(def.id))for(let k=0;k<o.blades;k++){const a=k*2*Math.PI/o.blades;const t=box('Orange prop tip',[radius*.055,.35,radius*.07],[Math.cos(a)*radius*.95,rotorY+.2,Math.sin(a)*radius*.95],'tip',g);doc.nodes.at(-1).rotation=[0,-k*360/o.blades,0]}
  doc.motors.push({node:g,position:[x,y,z],radius,rotor,direction:i===0||i===3?1:-1,pusher});
- if(o.guards)node('Integrated duct','ring',{innerRadius:(radius+3.2)/Math.cos(Math.PI/GSEG),outerRadius:(radius+3.2)/Math.cos(Math.PI/GSEG)+(def.id==='orbit'?7.8:2.3),height:def.id==='orbit'?6:4,segments:GSEG,bevel:0},[0,rotorY,0],'mattePlastic','main',g);
+ if(o.guards)node('Integrated duct','ring',{innerRadius:(radius+3.2)/Math.cos(Math.PI/GSEG),outerRadius:(radius+3.2)/Math.cos(Math.PI/GSEG)+(def.id==='orbit'?7.8:def.id==='scout'?3.4:2.3),height:def.id==='orbit'?6:def.id==='scout'?6:4,segments:GSEG,bevel:0},[0,rotorY,0],'mattePlastic','main',g);
+ if(o.guards&&def.id==='scout')node('Guard cage rim','ring',{innerRadius:radius+.8,outerRadius:radius+3,height:1.8,segments:GSEG,bevel:0},[0,rotorY+3.2,0],'mattePlastic','main',g);
  if(o.guards&&def.id==='orbit')doc.nodes.at(-1).scale=[1.11,1,.98];
  if(o.guards){const d=Math.hypot(x,z)||1,k2=radius+(def.id==='orbit'?6.5:4);{const sy=rotorY+(pusherModel?3.5:-3.5);beam('Duct strut',[0,sy,0],[-x/d*k2,sy,-z/d*k2],3,3,'main',g)}}if(o.guards&&def.id==='scout')box('Upper guard rib',[1.5,1,2*(radius+4)],[0,rotorY+2.5,0],'main',g);
  if(o.landingGear&&front&&['falcon','vector','swift','apex','stratus'].includes(def.id)){const low=def.id==='vector'?-40:-26;beam('Front landing leg',[0,-6,0],[0,low,0],7,7,'main',g);box('Landing foot pad',[10,3,14],[0,low-1,2],'secondary',g);doc.nodes.at(-1).material='rubber'}
@@ -131,7 +135,7 @@ export function createDocument(def,options={}){
  if(o.antennas)for(const s of [-1,1]){const hz=zIn(-42),hh=hp&&hullAt(hz),bx=Math.min(13,hp?hh.width*.3:pl[0]*.3),by=hp?hh.top-2:pl[2],bz=hp?hz:-Math.min(42,pl[1]*.4),e=[s*(bx+15),by+46,bz-23];beam('Antenna',[s*bx,by,bz],e,2,2,'frame');cyl('Antenna cap',3.5,7,e,'accent')}
  if(o.accessories&&profiles[def.id]&&!['scout','orbit'].includes(def.id))for(const s of [-1,1]){{const sz=zIn(40),h=hullAt(sz);cyl('Recessed obstacle sensor',3.4,1.2,[s*Math.min(22,h.width*.12),h.top-.6,sz],'camera')}}
  if(o.guards){ // ducted: the rear duct rings hide the hull, so the lights sit on top of the rear rings
-  const ry=rotorY0,orb=def.id==='orbit',ringH=orb?6:4,rm=((radius+3.2)/Math.cos(Math.PI/GSEG)+(orb?3.9:1.15))*(orb?.98:1);
+  const ry=rotorY0,orb=def.id==='orbit',ringH=orb?6:def.id==='scout'?6:4,rm=((radius+3.2)/Math.cos(Math.PI/GSEG)+(orb?3.9:def.id==='scout'?1.7:1.15))*(orb?.98:1);
   for(const s of [-1,1]){const m=motorCoords[s<0?2:3];box('Navigation LED',[6*ledK,2*Math.min(ledK,1.5),2],[m[0],m[1]+ry+ringH/2,m[2]-rm],'led');doc.nodes.at(-1).material='emissiveLED'}
  }else
  for(const s of [-1,1]){const z=hp?hp[0][0]*o.bodyLength+5:-(pl[1]/2-4),h=hp&&hullAt(z),n=box('Navigation LED',[6*ledK,2*Math.min(ledK,1.5),3*ledK],[s*Math.min(22,hp?h.width*.26:pl[0]*.3),hp?h.top+.3:pl[2]+1.4,z],'led');doc.nodes.at(-1).material='emissiveLED'}
