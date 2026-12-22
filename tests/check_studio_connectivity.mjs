@@ -1,0 +1,67 @@
+// Connectivity check for Studio models: every visible solid part must touch or overlap
+// the rest of the airframe (transitively), also at slider extremes.
+// usage: node tests/check_studio_connectivity.mjs [--verbose]
+import {catalog,createDocument} from '../studio-next/parametric-models.js';
+import {generate} from '../studio-next/geometry.js';
+
+const TOL=0.6; // mm of allowed gap (surface to surface)
+const rotX=a=>[[1,0,0],[0,Math.cos(a),-Math.sin(a)],[0,Math.sin(a),Math.cos(a)]];
+const rotY=a=>[[Math.cos(a),0,Math.sin(a)],[0,1,0],[-Math.sin(a),0,Math.cos(a)]];
+const rotZ=a=>[[Math.cos(a),-Math.sin(a),0],[Math.sin(a),Math.cos(a),0],[0,0,1]];
+const mm=(a,b)=>a.map((r,i)=>[0,1,2].map(j=>r[0]*b[0][j]+r[1]*b[1][j]+r[2]*b[2][j]));
+// three.js Euler 'XYZ': R = Rx*Ry*Rz
+function local(n){const d=Math.PI/180,R=mm(mm(rotX(n.rotation[0]*d),rotY(n.rotation[1]*d)),rotZ(n.rotation[2]*d));
+ return {R:R.map((r,i)=>r.map((v,j)=>v*n.scale[j])),t:n.position};}
+function compose(p,c){return {R:mm(p.R,c.R),t:p.R.map((r,i)=>r[0]*c.t[0]+r[1]*c.t[1]+r[2]*c.t[2]+p.t[i])}}
+const apply=(m,v)=>m.R.map((r,i)=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2]+m.t[i]);
+
+export function worldParts(doc){
+ const byId=new Map(doc.nodes.map(n=>[n.id,n])),cache=new Map();
+ const world=n=>{if(cache.has(n.id))return cache.get(n.id);const l=local(n),w=n.parent?compose(world(byId.get(n.parent)),l):l;cache.set(n.id,w);return w};
+ const hidden=n=>n.visible===false||(n.parent&&hidden(byId.get(n.parent)));
+ const parts=[];
+ for(const n of doc.nodes){if(n.shape==='group'||hidden(n))continue;
+  const g=generate(n.shape,n.params),m=world(n),tris=[];
+  for(let i=0;i<g.positions.length;i+=9)tris.push([0,3,6].map(o=>apply(m,[g.positions[i+o],g.positions[i+o+1],g.positions[i+o+2]])));
+  parts.push({node:n,tris});}
+ return parts;
+}
+// sample points on triangles (<= step mm apart) so two meshes that touch or overlap share close samples
+function samples(tris,step=2){const out=[];for(const [a,b,c] of tris){const e=Math.max(dist(a,b),dist(b,c),dist(c,a)),k=Math.min(12,Math.max(1,Math.ceil(e/step)));
+ for(let i=0;i<=k;i++)for(let j=0;j<=k-i;j++){const u=i/k,v=j/k,w=1-u-v;out.push([0,1,2].map(d=>a[d]*u+b[d]*v+c[d]*w))}}return out}
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+const bbox=pts=>{const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const p of pts)for(let d=0;d<3;d++){lo[d]=Math.min(lo[d],p[d]);hi[d]=Math.max(hi[d],p[d])}return {lo,hi}};
+const inside=(p,bb,e=0)=>[0,1,2].every(d=>p[d]>=bb.lo[d]-e&&p[d]<=bb.hi[d]+e);
+// ray parity point-in-mesh (+X ray, Moller-Trumbore); meshes are closed lofts
+function inMesh(p,tris){let c=0;for(const [a,b,d] of tris){const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[d[0]-a[0],d[1]-a[1],d[2]-a[2]];
+ const h=[0,-e2[2],e2[1]],det=e1[0]*h[0]+e1[1]*h[1]+e1[2]*h[2];if(Math.abs(det)<1e-9)continue;const f=1/det,s=[p[0]-a[0],p[1]-a[1],p[2]-a[2]],u=f*(s[0]*h[0]+s[1]*h[1]+s[2]*h[2]);if(u<0||u>1)continue;
+ const q=[s[1]*e1[2]-s[2]*e1[1],s[2]*e1[0]-s[0]*e1[2],s[0]*e1[1]-s[1]*e1[0]],v=f*q[0];if(v<0||u+v>1)continue;const t=f*(e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2]);if(t>1e-6)c++}return c%2===1}
+function touch(A,B){ // true if surfaces within TOL, or one part's centroid-sample lies inside the other's (convex-ish) volume
+ const ba=A.bb,bb=B.bb;if([0,1,2].some(d=>ba.lo[d]>bb.hi[d]+TOL||bb.lo[d]>ba.hi[d]+TOL))return false;
+ const grid=new Map(),key=p=>p.map(v=>Math.floor(v/TOL)).join();
+ for(const p of B.pts){const k=p.map(v=>Math.floor(v/TOL));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){}grid.set(key(p),(grid.get(key(p))||[]).concat([p]))}
+ for(const p of A.pts){const k=p.map(v=>Math.floor(v/TOL));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const l=grid.get((k[0]+x)+','+(k[1]+y)+','+(k[2]+z));if(l)for(const q of l)if(dist(p,q)<=TOL)return true}}
+ // volume overlap without surface proximity (one part buried inside the other)
+ for(const [X,Y] of [[A,B],[B,A]])for(let i=0;i<X.pts.length;i++)if(inside(X.pts[i],Y.bb)&&inMesh(X.pts[i],Y.tris))return true;
+ return false}
+
+export function check(doc){
+ const parts=worldParts(doc);for(const p of parts){p.pts=samples(p.tris);p.bb=bbox(p.pts)}
+ // propellers are spinning blades: they connect through their hub to the motor cap (treat as connected if blade root touches)
+ const n=parts.length,par=[...Array(n).keys()],find=i=>par[i]===i?i:(par[i]=find(par[i]));
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(touch(parts[i],parts[j]))par[find(i)]=find(j);
+ const sizes=new Map();for(let i=0;i<n;i++)sizes.set(find(i),(sizes.get(find(i))||0)+1);
+ const main=[...sizes.entries()].sort((a,b)=>b[1]-a[1])[0][0];
+ return parts.filter((p,i)=>find(i)!==main).map(p=>p.node.name+' ['+p.node.id+']');
+}
+const variants=[{},{armLength:.6,armThickness:.6,bodyWidth:.6,bodyHeight:.6,bodyLength:.6,motorSize:.6,propellerSize:.6},{armLength:1.6,armThickness:1.6,bodyWidth:1.6,bodyHeight:1.6,bodyLength:1.6,motorSize:1.6,propellerSize:1.3},{armLength:1.5,bodyWidth:.7,bodyLength:1.4},{armLength:.7,bodyWidth:1.5,bodyHeight:1.4},{cameraPosition:6,cameraTilt:-30},
+ // real Studio slider extremes, with every optional part switched on
+ {armLength:.85,armThickness:.65,bodyWidth:.8,bodyHeight:.8,bodyLength:.8,motorSize:.75,propellerSize:.75,cameraPosition:-10,cameraTilt:-65,guards:true,antennas:true,actionCamera:true,blades:5},
+ {armLength:1.4,armThickness:1.6,bodyWidth:1.25,bodyHeight:1.25,bodyLength:1.25,motorSize:1.3,propellerSize:1.15,cameraPosition:15,cameraTilt:35,guards:true,antennas:true,actionCamera:true,blades:4},
+ {armLength:.85,bodyWidth:1.25,bodyHeight:.8,bodyLength:1.25,guards:true,antennas:true,actionCamera:true,landingGear:false,battery:false},
+ {armLength:1.4,bodyWidth:.8,bodyHeight:1.25,bodyLength:.8,guards:false,accessories:false}];
+if(process.argv[1].endsWith('check_studio_connectivity.mjs')){
+ let bad=0,total=0;const verbose=process.argv.includes('--verbose');
+ for(const def of catalog){if(def.legacy!==undefined)continue;for(const [vi,v] of variants.entries()){total++;let doc;try{doc=createDocument(def,v)}catch(e){console.log('ERR',def.id,vi,e.message);bad++;continue}
+  const f=check(doc);if(f.length){bad++;console.log(def.id,'variant',vi,'floating:',f.length);if(verbose||vi===0)console.log('   '+f.join('\n   '))}}}
+ console.log(bad?`FAIL ${bad}/${total} model variants have floating parts`:`PASS ${total} model variants fully connected`);process.exit(bad?1:0)}
