@@ -1,6 +1,6 @@
 # MXB FPV Drone 1.4.0: Architektur (Controls & Camera Overhaul)
 
-Status: **Planung, Stand 2 (unabhängiges Review), 18.12.2026. Nichts implementiert, gebaut oder veröffentlicht.**
+Status: **Historisches Planungsdokument (Stand 2, 18.12.2026).** Es wurde in den Alphas 1 bis 7.x weitgehend umgesetzt, aber nicht nachgeführt: Wo es vom Code abweicht, gilt der Code. Was gebaut wurde, steht in `INPUT.md` (Eingabeschicht), `STATE-CONFIG.md` (Zustand, Einstellungsdatei), `RIG.md` (Bezug, Körperkurs, Kamera), `FOLLOWER.md`, `ACRO.md`, `SETTINGS.md` (alle Einstellungen), `PARAMETRIC-ALPHA-7.2.md` und `LED.md` (Modelle) und `ROADMAP.md` (offene Punkte). Die offenen Entscheidungen (O1 bis O16) und Begründungen unten bleiben als Hintergrund stehen; Verweise aus Code und Docs auf Abschnittsnummern bleiben gültig.
 Basis: 1.3.2 (Branch `claude/project-thread-z2379i`, Commit 16087b6). Plugin-Texte bleiben Englisch, dieses Dokument ist Deutsch.
 Quellen: Stand 1 dieses Dokuments (f6226b4), dmkrtz's "Architecture Decisions – MXB FPV Drone 1.4" (18.12., §1 bis §13), der 1.3.2-Code (`drone.h`, `chase.h`, `acro.h`, `tune.h`, `online.h`, `pad_route.cpp`) und der MXB-UI-Code (`mxb-ui/src/loader.cpp`, `web/plugins.js`, `web/nav.js`, `documentation/MXBIKES-HTMLUI-PLUGINS.md`).
 
