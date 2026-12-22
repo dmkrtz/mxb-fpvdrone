@@ -51,9 +51,9 @@ static void drawMenu(){
         for(int i=0;i<4;i++)v[i]=view[i]*p[0]+view[4+i]*p[1]+view[8+i]*p[2]+view[12+i];
         for(int i=0;i<4;i++)c[i]=P[i]*v[0]+P[4+i]*v[1]+P[8+i]*v[2]+P[12+i]*v[3];
         fx::note("showroom: drone at %.2f %.2f %.2f, view z %.2f, ndc %.2f %.2f w %.2f\n",p[0],p[1],p[2],v[2],c[3]!=0?c[0]/c[3]:0.f,c[3]!=0?c[1]/c[3]:0.f,c[3]);}}
-    model::sizeMul=std::clamp(sz,.3f,2.5f);
+    model::sizeMul=std::clamp(sz,.3f,2.5f);if(hold)model::lensSkip=.12f;   // (up close on purpose)
     model::drawRemote(p,rtmodel::active?&rtmodel::cur:nullptr,view,eye,cam);
-    model::sizeMul=1.f;
+    model::sizeMul=1.f;model::lensSkip=.5f;
 }
 static void drawRide(){
     drawMenu();

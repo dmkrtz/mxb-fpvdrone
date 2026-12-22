@@ -6,8 +6,23 @@
 namespace menufocus {
 static bool active;
 static float p[3],sz=.6f;
+// Where the camera looks and from how far: the middle of the model as it is drawn (its real size, model.h), so far away that the whole drone fits and
+// fills up to about half of the picture - a small quad comes closer than a big one.
+static void aim(float* q,float& dist){
+    float c[3]={0,0,0},rad=170.f,scale=1.2f*sz;   // mm; built-in quad (drawn 1.2 times its size, as in flight)
+    if(rtmodel::active){const auto& m=rtmodel::cur;
+        if(m.param){c[0]=float(m.param->center.x);c[1]=float(m.param->center.y);c[2]=float(m.param->center.z);rad=float(m.param->radius);scale=sz;}   // (parametric: real millimetres)
+        else if(!m.hubs.empty()){rad=0;for(auto& h:m.hubs)rad=std::max(rad,hypotf(h.x,h.z)+m.R);}}
+    const float s=sinf(showroom::holdYaw),k=cosf(showroom::holdYaw),mm=.001f*scale;
+    q[0]=p[0]+(k*c[0]+s*c[2])*mm;q[1]=p[1]+c[1]*mm;q[2]=p[2]+(-s*c[0]+k*c[2])*mm;
+    rad*=mm;
+    const float* P=H->frame3d->proj;const float px=std::clamp(fabsf(P[0]),.3f,4.f),py=std::clamp(fabsf(P[5]),.5f,6.f);
+    dist=std::clamp(std::max(rad*px/.46f,rad*py/.8f),.3f,6.f);
+}
 static void send(bool on){
-    if(tune::ui&&tune::ui->version>=5)tune::ui->SetSceneFocus(tune::handle,on?1:0,p[0],p[1],p[2],std::clamp(1.4f*sz,.8f,2.5f));
+    float q[3]={p[0],p[1],p[2]},dist=1;if(on)aim(q,dist);
+    if(tune::ui&&tune::ui->version>=5)tune::ui->SetSceneFocus(tune::handle,on?1:0,q[0],q[1],q[2],dist);
+    if(on&&!tune::barFocus)fx::note("menufocus: looks at %.2f %.2f %.2f from %.2f m\n",q[0],q[1],q[2],dist);
     tune::barFocus=on;
 }
 static void stop(){
