@@ -44,7 +44,7 @@ static HANDLE netThread=nullptr;
 static volatile LONG quit=0,running=0,sendQuit=0;
 static HINTERNET wsSession=nullptr,ws=nullptr;   // the live socket (closed by stop() to end a waiting receive)
 static std::mutex sendMx;               // one send at a time on the socket
-static std::string token;static long long tokenExp=0;static std::string joinedKey;
+static std::string token;static long long tokenExp=0;
 static std::string ownModelId;static unsigned ownModelVer=0;
 static std::vector<std::string> fetchQueue;
 static std::wstring cacheDir;
@@ -428,5 +428,4 @@ static void draw(){
         for(int c=0;c<4;c++)view[c*4+2]=-view[c*4+2];}
     for(auto& d:list)try{model::drawRemote(d.p,d.custom?d.m.get():nullptr,view,eye,d.hasCam?d.cam:nullptr);}catch(...){}
 }
-static int peerCount(){std::lock_guard<std::mutex> g(mx);return int(peers.size());}
 }
