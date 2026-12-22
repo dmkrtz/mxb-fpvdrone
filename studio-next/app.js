@@ -3,7 +3,7 @@ import {timing as ledTiming,level as ledLevel} from './led.mjs';
 import {nativeFragmentShader} from './lighting.js';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {TransformControls} from './vendor/TransformControls.js';
-import {createFx} from './studio-fx.js?v=fx-1';
+import {createFx} from './studio-fx.js?v=fx-2';
 import {createProgressive} from './studio-rt.js?v=fx-1';
 import {createPathTraced} from './studio-pt.js?v=fx-2';
 import {generate,generateRotorDisc,defaults,SHAPES} from './geometry.js';

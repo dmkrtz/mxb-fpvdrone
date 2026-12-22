@@ -7,6 +7,8 @@ let glowTexture;
 function glow(){if(glowTexture)return glowTexture;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
  r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.18,'rgba(255,255,255,.65)');r.addColorStop(.5,'rgba(255,255,255,.14)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return glowTexture=new T.CanvasTexture(c)}
 const smooth=u=>u*u*(3-2*u);
+// position of a blade tip that hangs on the motor group while its rotor has turned by `spin` (three.js rotation.y convention) around the rotor axis
+export function tipPose(base,pivot,spin){const c=Math.cos(spin),s=Math.sin(spin),x=base.x-pivot.x,z=base.z-pivot.z;return{x:pivot.x+x*c+z*s,y:base.y,z:pivot.z-x*s+z*c}}
 export function createFx({scene,ground,ledTiming,ledLevel}){
  let tips=[],rings=[],center=new T.Vector3(),tracked=null,pivot=new T.Vector3(),ext=300,halos=[],tm=0,trickNow=null,lastT=0;
  // soft contact shadow under the drone (no floor reflection)
@@ -23,7 +25,7 @@ export function createFx({scene,ground,ledTiming,ledLevel}){
   // coloured blade tips: solid marks at rest, while spinning they blend into a thin translucent ring at the disc edge (same values as the game: 0.9225..0.9775 of the radius, 48 segments, opacity .35)
   model.traverse(o=>{const n=o.userData?.node;if(!o.isMesh||n?.role!=='tip'||!o.parent)return;
    const rotor=o.parent.children.find(c=>c.userData?.node?.animation?.kind==='rotor');if(!rotor)return;
-   tips.push({mesh:o,rotor,base:o.position.clone(),baseRot:o.rotation.y,rot0:rotor.rotation.y});
+   tips.push({mesh:o,rotor,base:o.position.clone(),baseRot:o.rotation.y,rot0:(rotor.userData.node.rotation?.[1]||0)*Math.PI/180});
    if(!rotor.userData.fxRing){const R=rotor.userData.node.params.radius,g=new T.RingGeometry(R*.9225,R*.9775,48);g.rotateX(-Math.PI/2);
     const ring=new T.Mesh(g,new T.MeshBasicMaterial({color:new T.Color(n.color),transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));ring.position.copy(rotor.position);ring.position.y+=.3;ring.visible=false;o.parent.add(ring);rotor.userData.fxRing=ring;rings.push(ring)}});
  }
@@ -34,8 +36,8 @@ export function createFx({scene,ground,ledTiming,ledLevel}){
    const t=time/1000,m=Math.max(0,Math.min(1,rpm));
    // light emission
    for(const h of halos){const n=h.mesh.userData.node,lv=glowOn?(freezeLeds?ledTiming(n.led).brightness:ledLevel(ledTiming(n.led),time)):0;h.sprite.visible=lv>.001;h.sprite.material.opacity=Math.min(1,lv*.85)}
-   for(const t of tips){const k=1-m,spin=t.rotor.rotation.y-t.rot0,c=Math.cos(spin),sn=Math.sin(spin);
-    t.mesh.position.set(t.base.x*c+t.base.z*sn,t.base.y,-t.base.x*sn+t.base.z*c);t.mesh.rotation.y=t.baseRot+spin;
+   for(const t of tips){const k=1-m,spin=t.rotor.rotation.y-t.rot0,p=tipPose(t.base,t.rotor.position,spin);
+    t.mesh.position.set(p.x,p.y,p.z);t.mesh.rotation.y=t.baseRot+spin;
     t.mesh.visible=k>.02;const u=t.mesh.material.uniforms;if(u?.alpha){u.alpha.value=k;t.mesh.material.transparent=k<.999;t.mesh.material.depthWrite=k>=.999}}
    for(const r of rings){r.material.opacity=.35*m;r.visible=m>.01}
    // hover / glide / tricks while the props run
