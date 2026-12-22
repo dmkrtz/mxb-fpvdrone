@@ -12,12 +12,13 @@ export function createProgressive({renderer,scene,camera,key,orbit,samples=48}){
   rts=[mk(),mk()];sampleRT=new T.WebGLRenderTarget(W,H,{type:T.HalfFloatType,format:T.RGBAFormat,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true,generateMipmaps:false});
   const vs='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
   mixMat=new T.ShaderMaterial({vertexShader:vs,fragmentShader:'uniform sampler2D prev;uniform sampler2D cur;uniform float w;varying vec2 v;void main(){gl_FragColor=mix(texture2D(prev,v),texture2D(cur,v),w);}',uniforms:{prev:{value:null},cur:{value:null},w:{value:1}},depthTest:false,depthWrite:false,blending:T.NoBlending});
-  showMat=new T.ShaderMaterial({vertexShader:vs,fragmentShader:'uniform sampler2D tex;varying vec2 v;void main(){gl_FragColor=texture2D(tex,v);}',uniforms:{tex:{value:null}},depthTest:false,depthWrite:false,blending:T.NoBlending});
+  showMat=new T.ShaderMaterial({vertexShader:vs,fragmentShader:'uniform sampler2D tex;varying vec2 v;void main(){gl_FragColor=texture2D(tex,v);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',uniforms:{tex:{value:null}},depthTest:false,depthWrite:false,blending:T.NoBlending});
   quad=new T.Mesh(new T.PlaneGeometry(2,2),mixMat);quad.frustumCulled=false;n=0}
  function pass(mat,target){quad.material=mat;renderer.setRenderTarget(target);renderer.clear();renderer.render(quad,qcam)}
  const rnd=()=>{let u,v;do{u=Math.random()*2-1;v=Math.random()*2-1}while(u*u+v*v>1);return [u,v]};
  const halton=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r};
  function oneSample(extent){
+  baseKey.copy(key.position); // the light follows the model size
   const i=n+1,jx=halton(i,2)-.5,jy=halton(i,3)-.5,[ax,ay]=rnd(),[lx,ly]=rnd();
   const keep={pos:camera.position.clone(),quat:camera.quaternion.clone()};
   camera.setViewOffset(W,H,jx,jy,W,H);

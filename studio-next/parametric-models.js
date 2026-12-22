@@ -1,4 +1,5 @@
-import {MATERIALS} from './parametric.js?v=fx-1';
+import {MATERIALS} from './parametric.js?v=fx-3';
+import {buildScout} from './model-scout.js?v=fx-3';
 export const catalog=[
 ['falcon','FALCON PRO','Consumer','DJI Mavic 3 Pro',9.4,2000],['orbit','ORBIT','Cinewhoop','DJI Avata 2',3,2000],['vector','VECTOR','Cinematic','DJI FPV',5.3,2000],['titan','TITAN','Professional','DJI Inspire 3',16,3000],['wasp','WASP','FPV Freestyle','iFlight Nazgul Evoque F5',5,2000],['scout','SCOUT','Consumer','DJI Neo',2,1000],
 ['apex','APEX','Consumer','DJI Mavic 4 Pro',10,2000],['swift','SWIFT','Consumer','DJI Mini 4 Pro',6,1000],['stratus','STRATUS','Consumer','DJI Air 3S',9.4,2000],['spectre','SPECTRE','Professional','DJI Phantom 4 Pro',9.4,2000],['sentinel','SENTINEL','Professional','DJI Matrice 350 RTK',21,3000],['halo','HALO 35','Cinewhoop','GEPRC CineLog35',3.5,2000],['rebel','REBEL 5','FPV Freestyle','GEPRC MARK5',5,2000],['atlas','ATLAS X','Heavy Lift','Freefly Alta X',33,4000],['colossus','COLOSSUS X8','Heavy Lift','X8 Cinema Cinelifter',12,4000],['razor','RAZOR','Racing','Ultralight racing quad',5,1000],['nomad','NOMAD 7','Long Range','Long-range FPV',7,2000],['pico','PICO 65','Cinewhoop','Tinywhoop',1.2,1000]
@@ -10,7 +11,7 @@ orbit:{main:'#46515c',secondary:'#232930',accent:'#2fd0c8',frame:'#2c333a',motor
 vector:{main:'#e9eaec',secondary:'#2a2e34',accent:'#e8472a',frame:'#2a2e34',motor:'#30353b'},
 titan:{main:'#e4e6e8',secondary:'#4a5159',accent:'#f2c21b',frame:'#3c434a',motor:'#2a2f34'},
 wasp:{main:'#23282d',secondary:'#323840',accent:'#b7dd39',frame:'#14171a',motor:'#4a4f55'},
-scout:{main:'#d8d8d0',secondary:'#8f938f',accent:'#ff8a3d',frame:'#bcbdb5',motor:'#3a3f44'},
+scout:{main:'#cfd2d3',secondary:'#9ea2a4',accent:'#ff8a3d',frame:'#c9cbcb',motor:'#2c2f32',propeller:'#26292c',camera:'#34383b'},
 apex:{main:'#6f7a86',secondary:'#404750',accent:'#e8a33a',frame:'#323840',motor:'#2c3137',tip:'#e8a33a'},
 swift:{main:'#e0e0da',secondary:'#8a8e8c',accent:'#ff8a3d',frame:'#b9bab2',motor:'#3a3f44',tip:'#ff8a3d'},
 stratus:{main:'#9fb3c6',secondary:'#566472',accent:'#3fa7ff',frame:'#3a444e',motor:'#2c3238',tip:'#3fa7ff'},
@@ -29,7 +30,6 @@ falcon:[[-76,24,17,21],[-58,57,28,25],[-15,71,36,29],[30,67,34,32],[61,49,26,29]
 orbit:[[-63,23,17,18],[-48,35,27,23],[-12,43,29,25],[28,38,25,24],[56,28,20,20]],
 vector:[[-76,28,25,40],[-50,57,52,54],[-12,82,73,55],[28,86,66,47],[58,57,45,38],[69,34,27,29]],
 titan:[[-119,31,34,89],[-84,73,57,96],[-22,88,68,101],[39,78,58,98],[85,54,46,87],[106,28,30,82]],
-scout:[[-56,22,16,14],[-45,31,23,17],[-5,34,28,18],[38,33,26,17],[55,25,19,15]],
 apex:[[-89,26,20,26],[-57,69,34,34],[0,88,43,40],[49,73,35,39],[83,41,27,29]],
 swift:[[-58,16,13,18],[-35,39,23,23],[0,49,30,27],[36,41,26,24],[53,25,18,19]],
 stratus:[[-69,20,18,24],[-40,51,32,28],[9,65,39,32],[43,54,34,30],[64,29,22,24]],
@@ -38,7 +38,7 @@ sentinel:[[-130,49,30,120],[-95,97,46,129],[-12,119,53,133],[74,94,47,122],[117,
 atlas:[[-150,61,34,100],[-91,132,48,105],[0,156,58,112],[91,130,48,105],[150,61,34,100]]};
 // Every entry has its own hull profile or its own plate layout and motor coordinates.
 const GSEG=32;
-const hubs={falcon:[[-139,27,101],[139,27,101],[-123,15,-101],[123,15,-101]],orbit:[[-54,9,47],[54,9,47],[-54,9,-47],[54,9,-47]],vector:[[-119,12,91],[119,12,91],[-104,59,-91],[104,59,-91]],titan:[[-253,128,220],[253,128,220],[-253,128,-220],[253,128,-220]],wasp:[[-106,9,89],[106,9,89],[-87,9,-92],[87,9,-92]],scout:[[-39,8,33],[39,8,33],[-39,8,-33],[39,8,-33]],apex:[[-156,29,117],[156,29,117],[-139,17,-116],[139,17,-116]],swift:[[-104,19,80],[104,19,80],[-96,10,-80],[96,10,-80]],stratus:[[-130,23,98],[130,23,98],[-119,13,-98],[119,13,-98]],spectre:[[-115,76,115],[115,76,115],[-115,76,-115],[115,76,-115]],sentinel:[[-335,136,278],[335,136,278],[-335,136,-278],[335,136,-278]],halo:[[-58,6,56],[58,6,56],[-58,6,-56],[58,6,-56]],rebel:[[-101,9,95],[101,9,95],[-101,9,-95],[101,9,-95]],atlas:[[-570,120,570],[570,120,570],[-570,120,-570],[570,120,-570]],colossus:[[-248,76,235],[248,76,235],[-248,76,-235],[248,76,-235]],razor:[[-96,5,92],[96,5,92],[-96,5,-92],[96,5,-92]],nomad:[[-151,13,126],[151,13,126],[-123,13,-141],[123,13,-141]],pico:[[-20,4,20],[20,4,20],[-20,4,-20],[20,4,-20]]};
+const hubs={falcon:[[-139,27,101],[139,27,101],[-123,15,-101],[123,15,-101]],orbit:[[-54,9,47],[54,9,47],[-54,9,-47],[54,9,-47]],vector:[[-119,12,91],[119,12,91],[-104,59,-91],[104,59,-91]],titan:[[-253,128,220],[253,128,220],[-253,128,-220],[253,128,-220]],wasp:[[-106,9,89],[106,9,89],[-87,9,-92],[87,9,-92]],apex:[[-156,29,117],[156,29,117],[-139,17,-116],[139,17,-116]],swift:[[-104,19,80],[104,19,80],[-96,10,-80],[96,10,-80]],stratus:[[-130,23,98],[130,23,98],[-119,13,-98],[119,13,-98]],spectre:[[-115,76,115],[115,76,115],[-115,76,-115],[115,76,-115]],sentinel:[[-335,136,278],[335,136,278],[-335,136,-278],[335,136,-278]],halo:[[-58,6,56],[58,6,56],[-58,6,-56],[58,6,-56]],rebel:[[-101,9,95],[101,9,95],[-101,9,-95],[101,9,-95]],atlas:[[-570,120,570],[570,120,570],[-570,120,-570],[570,120,-570]],colossus:[[-248,76,235],[248,76,235],[-248,76,-235],[248,76,-235]],razor:[[-96,5,92],[96,5,92],[-96,5,-92],[96,5,-92]],nomad:[[-151,13,126],[151,13,126],[-123,13,-141],[123,13,-141]],pico:[[-20,4,20],[20,4,20],[-20,4,-20],[20,4,-20]]};
 export function createDocument(def,options={}){
  const o={armLength:1,armThickness:1,bodyWidth:1,bodyHeight:1,bodyLength:1,motorSize:1,propellerSize:1,blades:['vector','wasp','halo','rebel','razor','pico','scout'].includes(def.id)?3:2,cameraTilt:0,cameraPosition:0,landingGear:true,guards:['orbit','scout','halo','pico'].includes(def.id),antennas:['wasp','rebel','nomad','razor'].includes(def.id),actionCamera:def.id==='wasp',battery:true,accessories:true,...options,cameraRigVersion:2};
  const c={...colors,...palettes[def.id],...o.colors};
@@ -51,10 +51,16 @@ export function createDocument(def,options={}){
  const lens=(name,r,pos,parent)=>{const id=cyl(name,r,1.5,pos,'camera',parent,8);doc.nodes.at(-1).rotation=[90,0,0];doc.nodes.at(-1).color='#1b3441';return id};
  // Hull / plate lookups so arms, LEDs and sensors are anchored inside the real body, at any slider value.
  const ledK=def.prop>=20?3:def.prop>12?2:1; // big airframes get bigger lights so they read at normal viewing distance
+ const finish=motorCoords=>{
+ const roots=doc.nodes.filter(n=>!n.parent),point=n=>n.shape==='taperedArm'?n.params.end:n.position;
+ for(const left of roots.filter(n=>point(n)[0]<-0.01)){const a=point(left),right=roots.find(n=>n.name===left.name&&n.shape===left.shape&&Math.abs(point(n)[0]+a[0])<.001&&Math.abs(point(n)[1]-a[1])<.001&&Math.abs(point(n)[2]-a[2])<.001);if(right){right.mirrorOf=left.id;right.mirrorAxis='x'}}
+ doc.dimensions=[Math.max(...motorCoords.map(p=>Math.abs(p[2])))*2,Math.max(...motorCoords.map(p=>Math.abs(p[0])))*2,Math.max(...motorCoords.map(p=>p[1]))];return JSON.parse(JSON.stringify(doc));
+ };
+ if(def.id==='scout')return finish(buildScout({o,def,doc,node,group,box,cyl,beam}));
  const hp=profiles[def.id],pl=plateLayouts[def.id]?.map((v,i)=>v*[o.bodyWidth,o.bodyLength,o.bodyHeight][i]);
  const zIn=z=>hp?Math.max(hp[0][0]*o.bodyLength+8,Math.min(hp.at(-1)[0]*o.bodyLength-8,z)):z;
  const hullAt=z=>{let a=hp[0],b=hp.at(-1);const zz=Math.max(hp[0][0]*o.bodyLength,Math.min(hp.at(-1)[0]*o.bodyLength,z));for(let i=1;i<hp.length;i++)if(zz<=hp[i][0]*o.bodyLength){a=hp[i-1];b=hp[i];break}const t=Math.max(0,Math.min(1,(zz/o.bodyLength-a[0])/(b[0]-a[0]))),y=a[3]+(b[3]-a[3])*t,h=(a[2]+(b[2]-a[2])*t)*o.bodyHeight;return {y,top:y+h/2,bottom:y-h/2,width:(a[1]+(b[1]-a[1])*t)*o.bodyWidth}};
- if(profiles[def.id]){node('Profile fuselage','profileHull',{segments:3,sections:profiles[def.id].map(([z,width,height,y])=>({z:z*o.bodyLength,width:width*o.bodyWidth,height:height*o.bodyHeight,y,x:0,top:height*.2,bottom:height*.18,roundness:.55}))},[0,0,0]);if(o.battery)box('Integrated battery',(def.id==='scout'?[22,2.2,34]:[def.id==='titan'?63:29,5,def.id==='titan'?100:48]),[0,profiles[def.id][2][3]+profiles[def.id][2][2]*o.bodyHeight/2-2,-14],def.id==='scout'?'main':'secondary',null,3)}
+ if(profiles[def.id]){node('Profile fuselage','profileHull',{segments:3,sections:profiles[def.id].map(([z,width,height,y])=>({z:z*o.bodyLength,width:width*o.bodyWidth,height:height*o.bodyHeight,y,x:0,top:height*.2,bottom:height*.18,roundness:.55}))},[0,0,0]);if(o.battery)box('Integrated battery',[def.id==='titan'?63:29,5,def.id==='titan'?100:48],[0,profiles[def.id][2][3]+profiles[def.id][2][2]*o.bodyHeight/2-2,-14],'secondary',null,3)}
  else {const [w,l,h]=plateLayouts[def.id].map((v,i)=>v*[o.bodyWidth,o.bodyLength,o.bodyHeight][i]);const pb=def.id==='pico'?1.4:0;box('Bottom carbon plate',[w,3,l],[0,0,0],'frame',null,pb);box('Upper carbon plate',[w-3,3,l-6],[0,h,0],'frame',null,pb);for(const s of [-1,1])box('Side protection',[3,h,l*.65],[s*(w/2),h/2,0],'secondary');if(def.id==='pico'){if(o.battery)node('LiPo battery','roundedBox',{width:w*.72,height:h*.62,length:l*.42,bevel:3,segments:2},[0,h*1.2,-11],'mattePlastic','secondary')}else{if(o.battery)box('LiPo battery',[w*.82,h*.82,l*.55],[0,h*1.5,-8],'secondary',null,2);for(const z of [-l*.2,l*.12])box('Battery strap',[w+3,h*.95,5],[0,h*1.45,z],'frame')}if(def.id==='pico')node('Micro canopy','ellipsoid',{width:17*o.bodyWidth,height:11*o.bodyHeight,length:32*o.bodyLength,segments:24,rings:10},[0,pl[2]+1.2+5.5*o.bodyHeight,5*o.bodyLength],'mattePlastic','main')}
  if(def.id==='vector'&&o.battery)node('Underslung smart battery','wedge',{width:43,height:38,length:61,frontHeight:20},[0,hullAt(-11).bottom-7,-11],'mattePlastic','secondary');
  if(def.id==='vector')node('Dark sensor canopy','profileHull',{segments:1,sections:[[-53,19,7,77],[-26,52,17,87],[9,56,15,82],[35,33,9,72]].map(([z,width,height,y])=>({z,width,height,y,x:0,top:3,bottom:2,roundness:0}))},[0,0,0],'glossyPlastic','secondary');
@@ -65,7 +71,6 @@ export function createDocument(def,options={}){
  // Clamp prop radius against every non-coaxial neighbour, with a 2 mm tip gap.
  const minDistance=Math.min(...motorCoords.flatMap((a,i)=>motorCoords.slice(i+1).filter(b=>Math.abs(a[1]-b[1])<20).map(b=>Math.hypot(a[0]-b[0],a[2]-b[2]))));radius=Math.min(radius,minDistance/2-1);
  if(o.guards)radius=Math.min(radius,def.id==='orbit'?(minDistance-14.3)/2.13:(minDistance-12)/2.1);
- if(def.id==='scout')radius=Math.min(radius,25*o.propellerSize); // Neo class: props sit well inside the guard cages
  if(def.id==='titan')radius=Math.min(radius,Math.min(...motorCoords.map(m=>Math.abs(m[2])))-12); // the transverse boom crosses the middle
  // keep every propeller disc clear of the airframe in plan view wherever the body is at the height of the disc
  {let fd=1e9;for(const [mx,my,mz] of motorCoords){const plane=my+rotorY0;
@@ -80,19 +85,16 @@ export function createDocument(def,options={}){
   const hx=start[0]-x,hz=start[2]-z,D=Math.hypot(hx,hz),reach=radius+4,planeRel=rotorY0,half=ah*.5;
   const yAt=d=>end[1]+(start[1]-end[1])*(d/Math.max(D,1e-6));
   const clear=pusherModel?(yAt(radius+1.5)-half>=y+planeRel+2):(yAt(radius+1.5)+half<=y+planeRel-2);
-  // Neo class: the guard cages are moulded into the spine, so no arms are needed as long as the cage touches the body
-  const fused=def.id==='scout'&&o.guards&&Math.abs(x)-((radius+3.2)/Math.cos(Math.PI/GSEG)+3.4)<hullAt(z).width/2-1.5;
-  if(fused){}else if(D>reach+3&&!clear){const e2=[x+hx/D*reach,end[1],z+hz/D*reach];beam('Tapered arm',e2,end,aw,ah,role);beam('Tapered arm riser',start,e2,aw,ah,role)}
+  if(D>reach+3&&!clear){const e2=[x+hx/D*reach,end[1],z+hz/D*reach];beam('Tapered arm',e2,end,aw,ah,role);beam('Tapered arm riser',start,e2,aw,ah,role)}
   else beam('Tapered arm',start,end,aw,ah,role)}
  const mr=(def.prop>12?17:def.prop<=3?5.5:10)*o.motorSize;cyl('Motor bell',mr,def.prop<3?6:13,[0,0,0],'motor',g,def.prop<3?6:8);cyl('Motor cap',mr*.77,2,[0,def.prop<3?4:7,0],'motor',g,def.prop<3?6:8);
  const pusher=['orbit','halo'].includes(def.id),rotorY=rotorY0;{const hr=Math.max(mr*.55,radius*.1);let top=rotorY+1.2;const bot=pusher?rotorY-1.2:bellTop-.5;if(pusher)top=-bellTop+.5;cyl('Propeller hub',hr,top-bot,[0,(top+bot)/2,0],'motor',g,def.prop<3?6:8)}const rotor=node('Propeller','propeller',{radius,blades:o.blades,chord:.11,thickness:.8,tip:.08},[0,rotorY,0],'mattePlastic','propeller',g);doc.nodes.at(-1).animation={kind:'rotor',direction:i===0||i===3?1:-1};
  // A small single face at each blade tip, rather than a second full blade layer.
  if(['falcon','apex','swift','stratus'].includes(def.id))for(let k=0;k<o.blades;k++){const a=k*2*Math.PI/o.blades;const t=box('Orange prop tip',[radius*.055,.35,radius*.07],[Math.cos(a)*radius*.95,rotorY+.2,Math.sin(a)*radius*.95],'tip',g);doc.nodes.at(-1).rotation=[0,-k*360/o.blades,0]}
  doc.motors.push({node:g,position:[x,y,z],radius,rotor,direction:i===0||i===3?1:-1,pusher});
- if(o.guards)node('Integrated duct','ring',{innerRadius:(radius+3.2)/Math.cos(Math.PI/GSEG),outerRadius:(radius+3.2)/Math.cos(Math.PI/GSEG)+(def.id==='orbit'?7.8:def.id==='scout'?3.4:2.3),height:def.id==='orbit'?6:def.id==='scout'?6:4,segments:GSEG,bevel:0},[0,rotorY,0],'mattePlastic','main',g);
- if(o.guards&&def.id==='scout')node('Guard cage rim','ring',{innerRadius:radius+.8,outerRadius:radius+3,height:1.8,segments:GSEG,bevel:0},[0,rotorY+3.2,0],'mattePlastic','main',g);
+ if(o.guards)node('Integrated duct','ring',{innerRadius:(radius+3.2)/Math.cos(Math.PI/GSEG),outerRadius:(radius+3.2)/Math.cos(Math.PI/GSEG)+(def.id==='orbit'?7.8:2.3),height:def.id==='orbit'?6:4,segments:GSEG,bevel:0},[0,rotorY,0],'mattePlastic','main',g);
  if(o.guards&&def.id==='orbit')doc.nodes.at(-1).scale=[1.11,1,.98];
- if(o.guards){const d=Math.hypot(x,z)||1,k2=radius+(def.id==='orbit'?6.5:4);{const sy=rotorY+(pusherModel?3.5:-3.5);beam('Duct strut',[0,sy,0],[-x/d*k2,sy,-z/d*k2],3,3,'main',g)}}if(o.guards&&def.id==='scout')box('Upper guard rib',[1.5,1,2*(radius+4)],[0,rotorY+2.5,0],'main',g);
+ if(o.guards){const d=Math.hypot(x,z)||1,k2=radius+(def.id==='orbit'?6.5:4);{const sy=rotorY+(pusherModel?3.5:-3.5);beam('Duct strut',[0,sy,0],[-x/d*k2,sy,-z/d*k2],3,3,'main',g)}}
  if(o.landingGear&&front&&['falcon','vector','swift','apex','stratus'].includes(def.id)){const low=def.id==='vector'?-40:-26;beam('Front landing leg',[0,-6,0],[0,low,0],7,7,'main',g);box('Landing foot pad',[10,3,14],[0,low-1,2],'secondary',g);doc.nodes.at(-1).material='rubber'}
  if(o.landingGear&&heavy){const lift=def.id==='titan'?54:0;beam('Landing strut',[0,-6,0],[0,-90+lift,0],7,7,'frame',g);box('Landing pad',[15,5,28],[0,-90+lift,0],'frame',g)}
  if(def.id==='colossus'){cyl('Coaxial lower motor',mr,13,[0,-36,0],'motor',g);cyl('Coaxial motor shaft',mr*.4,32,[0,-21,0],'motor',g,6);cyl('Lower propeller hub',Math.max(mr*.55,radius*.1),2.4,[0,-43.5,0],'motor',g,8);const id=node('Lower pusher rotor','propeller',{radius,blades:2,chord:.1,thickness:1,tip:.08},[0,-43.5,0],'mattePlastic','propeller',g);doc.nodes.at(-1).animation={kind:'rotor',direction:-(i===0||i===3?1:-1)};doc.motors.push({node:g,position:[x,y-36,z],radius,rotor:id,direction:-1,pusher:true})}
@@ -105,10 +107,9 @@ export function createDocument(def,options={}){
  const suspended={falcon:[30,14,3],apex:[36,18,4],swift:[20,8,3],stratus:[28,12,3],spectre:[26,39,22],titan:[48,64,20],sentinel:[42,72,28],atlas:[52,90,28],colossus:[48,50,16]};
  let cp,size,height,depth,anchor,style;
  if(suspended[def.id]){const [w,setback,drop]=suspended[def.id];size=w;height=size*.75;depth=size*.65;const z=(profile?profile.at(-1)[0]*o.bodyLength:plate[1]/2)-setback*o.bodyLength;const bottom=profile?surface(z).bottom:-1.5;cp=[0,bottom-height/2-drop,z+o.cameraPosition];anchor=[0,bottom,z];style='suspended'}
- else if(profile){size=({orbit:24,vector:28,scout:17})[def.id];height=size*.75;depth=size*.65;const front=profile.at(-1)[0]*o.bodyLength;cp=[0,surface(front).y,front+depth/2-3+o.cameraPosition-(def.id==='scout'?depth*.38:0)];anchor=[0,surface(front-5*o.bodyLength).y,front-5*o.bodyLength];style='nose'}
+ else if(profile){size=({orbit:24,vector:28})[def.id];height=size*.75;depth=size*.65;const front=profile.at(-1)[0]*o.bodyLength;cp=[0,surface(front).y,front+depth/2-3+o.cameraPosition];anchor=[0,surface(front-5*o.bodyLength).y,front-5*o.bodyLength];style='nose'}
  else if(def.id==='pico'){size=10;height=8;depth=7;cp=[0,20*o.bodyHeight,14.5*o.bodyLength+depth/2-2+o.cameraPosition];anchor=[0,20*o.bodyHeight,10*o.bodyLength];style='nose'}
  else {size=Math.min(({wasp:19,halo:19,rebel:20,razor:16,nomad:20})[def.id],plate[0]-8);height=Math.min(size*.75,plate[2]-5);depth=size*.65;cp=[0,plate[2]/2,plate[1]/2-3+o.cameraPosition];anchor=[0,plate[2]/2,plate[1]/2-10];style='fpv'}
- if(def.id==='scout')box('Mode button',[10,1,7],[0,hullAt(8).top,8],'secondary');
  const cradle=group('Camera cradle',cp),half=size/2,wall=def.id==='pico'?1:2;
  if(style==='suspended'){
   // Fixed suspension attaches at the hull underside, with an X-axis pitch fork.
@@ -133,15 +134,13 @@ export function createDocument(def,options={}){
   const ac=group('Action camera mount',[0,top+18,z]);box('Action camera',[37,26,16],[0,0,0],'camera',ac,2);lens('Action lens',8,[-8,2,9],ac);box('TPU action mount',[39,5,23],[0,-15.5,0],'accent',ac)
  }
  if(o.antennas)for(const s of [-1,1]){const hz=zIn(-42),hh=hp&&hullAt(hz),bx=Math.min(13,hp?hh.width*.3:pl[0]*.3),by=hp?hh.top-2:pl[2],bz=hp?hz:-Math.min(42,pl[1]*.4),e=[s*(bx+15),by+46,bz-23];beam('Antenna',[s*bx,by,bz],e,2,2,'frame');cyl('Antenna cap',3.5,7,e,'accent')}
- if(o.accessories&&profiles[def.id]&&!['scout','orbit'].includes(def.id))for(const s of [-1,1]){{const sz=zIn(40),h=hullAt(sz);cyl('Recessed obstacle sensor',3.4,1.2,[s*Math.min(22,h.width*.12),h.top-.6,sz],'camera')}}
+ if(o.accessories&&profiles[def.id]&&def.id!=='orbit')for(const s of [-1,1]){{const sz=zIn(40),h=hullAt(sz);cyl('Recessed obstacle sensor',3.4,1.2,[s*Math.min(22,h.width*.12),h.top-.6,sz],'camera')}}
  if(o.guards){ // ducted: the rear duct rings hide the hull, so the lights sit on top of the rear rings
-  const ry=rotorY0,orb=def.id==='orbit',ringH=orb?6:def.id==='scout'?6:4,rm=((radius+3.2)/Math.cos(Math.PI/GSEG)+(orb?3.9:def.id==='scout'?1.7:1.15))*(orb?.98:1);
+  const ry=rotorY0,orb=def.id==='orbit',ringH=orb?6:4,rm=((radius+3.2)/Math.cos(Math.PI/GSEG)+(orb?3.9:1.15))*(orb?.98:1);
   for(const s of [-1,1]){const m=motorCoords[s<0?2:3];box('Navigation LED',[6*ledK,2*Math.min(ledK,1.5),2],[m[0],m[1]+ry+ringH/2,m[2]-rm],'led');doc.nodes.at(-1).material='emissiveLED'}
  }else
  for(const s of [-1,1]){const z=hp?hp[0][0]*o.bodyLength+5:-(pl[1]/2-4),h=hp&&hullAt(z),n=box('Navigation LED',[6*ledK,2*Math.min(ledK,1.5),3*ledK],[s*Math.min(22,hp?h.width*.26:pl[0]*.3),hp?h.top+.3:pl[2]+1.4,z],'led');doc.nodes.at(-1).material='emissiveLED'}
- const roots=doc.nodes.filter(n=>!n.parent),point=n=>n.shape==='taperedArm'?n.params.end:n.position;
- for(const left of roots.filter(n=>point(n)[0]<-0.01)){const a=point(left),right=roots.find(n=>n.name===left.name&&n.shape===left.shape&&Math.abs(point(n)[0]+a[0])<.001&&Math.abs(point(n)[1]-a[1])<.001&&Math.abs(point(n)[2]-a[2])<.001);if(right){right.mirrorOf=left.id;right.mirrorAxis='x'}}
- doc.dimensions=[Math.max(...motorCoords.map(p=>Math.abs(p[2])))*2,Math.max(...motorCoords.map(p=>Math.abs(p[0])))*2,Math.max(...motorCoords.map(p=>p[1]))];return JSON.parse(JSON.stringify(doc));
+ return finish(motorCoords);
 }
 
 const cameraRoot=n=>n.name==='Camera pivot'||n.name==='Camera cradle'||n.name==='Action camera mount';

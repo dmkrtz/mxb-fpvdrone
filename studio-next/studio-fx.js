@@ -20,7 +20,7 @@ export function createFx({scene,ground,ledTiming,ledLevel}){
   model.position.set(0,0,0);model.quaternion.identity();model.updateMatrixWorld(true);
   const box=new T.Box3().setFromObject(model);box.getCenter(pivot);ext=Math.max(...box.getSize(new T.Vector3()).toArray());
   model.traverse(o=>{if(o.isMesh&&o.userData.ledBase){o.geometry.computeBoundingBox();const s=o.geometry.boundingBox.getSize(new T.Vector3()),size=Math.max(s.x,s.y,s.z);
-   const sp=new T.Sprite(new T.SpriteMaterial({map:glow(),color:o.userData.ledBase.clone(),blending:T.AdditiveBlending,transparent:true,depthTest:true,depthWrite:false,opacity:0}));
+   const sp=new T.Sprite(new T.SpriteMaterial({map:glow(),color:o.userData.ledBase.clone(),blending:T.AdditiveBlending,transparent:true,depthTest:true,depthWrite:false,opacity:0,toneMapped:false}));
    sp.scale.setScalar(size*4.2);sp.renderOrder=20;sp.userData.fxGlow=true;o.add(sp);halos.push({sprite:sp,mesh:o,size})}});
   // coloured blade tips: solid marks at rest, while spinning they blend into a thin translucent ring at the disc edge (same values as the game: 0.9225..0.9775 of the radius, 48 segments, opacity .35)
   model.traverse(o=>{const n=o.userData?.node;if(!o.isMesh||n?.role!=='tip'||!o.parent)return;
@@ -38,7 +38,7 @@ export function createFx({scene,ground,ledTiming,ledLevel}){
    for(const h of halos){const n=h.mesh.userData.node,lv=glowOn?(freezeLeds?ledTiming(n.led).brightness:ledLevel(ledTiming(n.led),time)):0;h.sprite.visible=lv>.001;h.sprite.material.opacity=Math.min(1,lv*.85)}
    for(const t of tips){const k=1-m,spin=t.rotor.rotation.y-t.rot0,p=tipPose(t.base,t.rotor.position,spin);
     t.mesh.position.set(p.x,p.y,p.z);t.mesh.rotation.y=t.baseRot+spin;
-    t.mesh.visible=k>.02;const u=t.mesh.material.uniforms;if(u?.alpha){u.alpha.value=k;t.mesh.material.transparent=k<.999;t.mesh.material.depthWrite=k>=.999}}
+    t.mesh.visible=k>.02;const mt=t.mesh.material,u=mt.uniforms;if(u?.alpha)u.alpha.value=k;mt.opacity=k;mt.transparent=k<.999;mt.depthWrite=k>=.999}
    for(const r of rings){r.material.opacity=.35*m;r.visible=m>.01}
    // hover / glide / tricks while the props run
    let yaw=0,rx=0,rz=0,lift=0,off=new T.Vector3();

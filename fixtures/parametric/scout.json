@@ -14,7 +14,7 @@
     "bodyLength": 1,
     "motorSize": 1,
     "propellerSize": 1,
-    "blades": 2,
+    "blades": 3,
     "cameraTilt": 0,
     "cameraPosition": 0,
     "landingGear": true,
@@ -84,54 +84,154 @@
         "segments": 3,
         "sections": [
           {
-            "z": -43,
-            "width": 22,
-            "height": 12,
-            "y": 16,
-            "x": 0,
-            "top": 2.4000000000000004,
-            "bottom": 2.16,
-            "roundness": 0.55
-          },
-          {
-            "z": -25,
-            "width": 36,
-            "height": 21,
-            "y": 19,
+            "z": -59.5,
+            "width": 14,
+            "height": 11,
+            "y": 9.5,
             "x": 0,
             "top": 4.2,
-            "bottom": 3.78,
-            "roundness": 0.55
+            "bottom": 3.2,
+            "roundness": 0.16
           },
           {
-            "z": 7,
-            "width": 40,
-            "height": 22,
-            "y": 20,
+            "z": -58.6,
+            "width": 18.071272727272724,
+            "height": 14.632727272727266,
+            "y": 9.961890909090908,
             "x": 0,
-            "top": 4.4,
-            "bottom": 3.96,
-            "roundness": 0.55
+            "top": 5.421381818181817,
+            "bottom": 3.2,
+            "roundness": 0.16
           },
           {
-            "z": 31,
-            "width": 30,
-            "height": 17,
-            "y": 18,
+            "z": -57,
+            "width": 21.553977272727273,
+            "height": 17.974594155844155,
+            "y": 10.44760551948052,
             "x": 0,
-            "top": 3.4000000000000004,
-            "bottom": 3.06,
-            "roundness": 0.55
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
           },
           {
-            "z": 42,
-            "width": 22,
-            "height": 13,
-            "y": 16,
+            "z": -54,
+            "width": 24,
+            "height": 20.799999999999997,
+            "y": 11,
             "x": 0,
-            "top": 2.6,
-            "bottom": 2.34,
-            "roundness": 0.55
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": -49,
+            "width": 25.884615384615383,
+            "height": 23.254395604395604,
+            "y": 11.77747252747253,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": -42,
+            "width": 27.363680712669684,
+            "height": 25.64794259049774,
+            "y": 12.78863475678733,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": -34,
+            "width": 28.458392251131222,
+            "height": 27.96284643665158,
+            "y": 13.948971295248867,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": -24,
+            "width": 29.246205200728763,
+            "height": 30.22883971002306,
+            "y": 15.11441985501153,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": -13,
+            "width": 29.543558651530788,
+            "height": 32.038200894392844,
+            "y": 16.019100447196422,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": -2,
+            "width": 29.720926315789477,
+            "height": 33.1002947368421,
+            "y": 16.55014736842105,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": 9,
+            "width": 29.7948,
+            "height": 33.57755,
+            "y": 16.788775,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": 20,
+            "width": 29.810396361273554,
+            "height": 33.60043318171974,
+            "y": 16.80021659085987,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": 30,
+            "width": 29.8,
+            "height": 33.02112482853224,
+            "y": 16.51056241426612,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": 38,
+            "width": 29.8,
+            "height": 31.976406035665295,
+            "y": 15.988203017832648,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
+          },
+          {
+            "z": 46,
+            "width": 29.8,
+            "height": 30.8,
+            "y": 15.4,
+            "x": 0,
+            "top": 5.5,
+            "bottom": 3.2,
+            "roundness": 0.16
           }
         ]
       },
@@ -151,25 +251,163 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "integrated-battery-1",
-      "name": "Integrated battery",
+      "id": "cage-web-1",
+      "name": "Cage web",
       "parent": null,
-      "shape": "beveledBox",
+      "shape": "profileHull",
       "params": {
-        "width": 29,
-        "height": 5,
-        "length": 48,
-        "bevel": 3,
-        "segments": 1
+        "segments": 2,
+        "sections": [
+          {
+            "z": -56,
+            "width": 23.459090909090907,
+            "height": 11.2,
+            "y": 9.6,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": -49.825,
+            "width": 37.645164370192305,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": -41.18,
+            "width": 34.49544935959638,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": -31.3,
+            "width": 31,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": -25.040000000000003,
+            "width": 32.37714343792197,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": -17.215000000000003,
+            "width": 38.358472356028024,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": -9.39,
+            "width": 51.21594457526044,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": -2.817,
+            "width": 80.07739218314022,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": 2.817,
+            "width": 80.07739218314022,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": 9.39,
+            "width": 51.21594457526044,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": 17.215000000000003,
+            "width": 38.358472356028024,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": 25.040000000000003,
+            "width": 32.37714343792197,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": 31.3,
+            "width": 31,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          },
+          {
+            "z": 41.18,
+            "width": 34.49544935959638,
+            "height": 12.799999999999999,
+            "y": 8.799999999999999,
+            "x": 0,
+            "top": 4,
+            "bottom": 3,
+            "roundness": 0.45
+          }
+        ]
       },
       "position": [
         0,
-        29,
-        -14
+        0,
+        0
       ],
       "rotation": [
         0,
@@ -182,8 +420,1150 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
+    },
+    {
+      "id": "shoulder-fairing-1",
+      "name": "Shoulder fairing",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 2,
+        "sections": [
+          {
+            "z": -52,
+            "width": 26.09123923294418,
+            "height": 13.376071700687069,
+            "y": 8.188035850343535,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -46,
+            "width": 27.807794900484556,
+            "height": 13.686989487017794,
+            "y": 8.343494743508897,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -38,
+            "width": 29.236848607842198,
+            "height": 14.065847906877924,
+            "y": 8.532923953438962,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -30,
+            "width": 30.438765692830277,
+            "height": 14.541771735114303,
+            "y": 8.770885867557151,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -22,
+            "width": 32.2176181053562,
+            "height": 15.470663189116081,
+            "y": 9.23533159455804,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -14,
+            "width": 35.29397057637243,
+            "height": 17.32692952710669,
+            "y": 10.163464763553344,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -7,
+            "width": 38.45216806757609,
+            "height": 19.3104663741205,
+            "y": 11.15523318706025,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 0,
+            "width": 39.939473684210526,
+            "height": 20.341947368421053,
+            "y": 11.670973684210526,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 7,
+            "width": 38.58089438336556,
+            "height": 19.619701876432373,
+            "y": 11.309850938216186,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 14,
+            "width": 35.58049989895267,
+            "height": 17.826597294537276,
+            "y": 10.413298647268638,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 22,
+            "width": 32.693228700471444,
+            "height": 16.05091697060839,
+            "y": 9.525458485304195,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 30,
+            "width": 31.399731473373265,
+            "height": 15.190390140009924,
+            "y": 9.095195070004962,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 38,
+            "width": 31.06085171870193,
+            "height": 14.835251509264786,
+            "y": 8.917625754632393,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 43,
+            "width": 31.014985094107857,
+            "height": 14.698613341959902,
+            "y": 8.849306670979951,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          }
+        ]
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "shoulder-fairing-2",
+      "name": "Shoulder fairing",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 2,
+        "sections": [
+          {
+            "z": -52,
+            "width": 26.092362569419105,
+            "height": 12.916505212182862,
+            "y": 7.65825260609143,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -46,
+            "width": 27.8163875345178,
+            "height": 13.04235288760244,
+            "y": 7.72117644380122,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -38,
+            "width": 29.3247455348561,
+            "height": 13.195700343260112,
+            "y": 7.7978501716300554,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -30,
+            "width": 31.016155598813885,
+            "height": 13.388336178498648,
+            "y": 7.894168089249323,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -22,
+            "width": 34.65325644268435,
+            "height": 13.764316052737462,
+            "y": 8.082158026368731,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -14,
+            "width": 41.89185242449503,
+            "height": 14.515661951447946,
+            "y": 8.457830975723972,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": -7,
+            "width": 49.42474533477664,
+            "height": 15.318522103810682,
+            "y": 8.85926105190534,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 0,
+            "width": 52.939473684210526,
+            "height": 15.736026315789474,
+            "y": 9.068013157894736,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 7,
+            "width": 49.55347165056611,
+            "height": 15.443688854746437,
+            "y": 8.921844427373218,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 14,
+            "width": 42.178381747075264,
+            "height": 14.717908428741278,
+            "y": 8.558954214370639,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 22,
+            "width": 35.128867037799594,
+            "height": 13.999180678579588,
+            "y": 8.199590339289793,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 30,
+            "width": 31.977121379356873,
+            "height": 13.650872199527827,
+            "y": 8.025436099763914,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 38,
+            "width": 31.14874864571583,
+            "height": 13.50712561089289,
+            "y": 7.9535628054464445,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          },
+          {
+            "z": 43,
+            "width": 31.036630230041418,
+            "height": 13.451819686031389,
+            "y": 7.925909843015694,
+            "x": 0,
+            "top": 5,
+            "bottom": 3,
+            "roundness": 1
+          }
+        ]
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "nose-cheek-1",
+      "name": "Nose cheek",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 1,
+        "sections": [
+          {
+            "z": 44,
+            "width": 3.9,
+            "height": 27.4,
+            "y": 13.7,
+            "x": -12.95,
+            "top": 1.6,
+            "bottom": 1.2,
+            "roundness": 0.3
+          },
+          {
+            "z": 50.4,
+            "width": 3.9,
+            "height": 28.2,
+            "y": 14.1,
+            "x": -12.95,
+            "top": 1.6,
+            "bottom": 1.2,
+            "roundness": 0.3
+          },
+          {
+            "z": 54,
+            "width": 3.9,
+            "height": 25.8,
+            "y": 13.1,
+            "x": -12.95,
+            "top": 1.6,
+            "bottom": 1.2,
+            "roundness": 0.3
+          },
+          {
+            "z": 58.8,
+            "width": 3.9,
+            "height": 19.599999999999998,
+            "y": 10.6,
+            "x": -12.95,
+            "top": 1.6,
+            "bottom": 1.2,
+            "roundness": 0.3
+          },
+          {
+            "z": 62.5,
+            "width": 3.9,
+            "height": 9.9,
+            "y": 7.55,
+            "x": -12.95,
+            "top": 1.6,
+            "bottom": 1.2,
+            "roundness": 0.3
+          }
+        ]
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "nose-cheek-2",
+      "name": "Nose cheek",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 1,
+        "sections": [
+          {
+            "z": 44,
+            "width": 3.9,
+            "height": 27.4,
+            "y": 13.7,
+            "x": 12.95,
+            "top": 1.6,
+            "bottom": 1.2,
+            "roundness": 0.3
+          },
+          {
+            "z": 50.4,
+            "width": 3.9,
+            "height": 28.2,
+            "y": 14.1,
+            "x": 12.95,
+            "top": 1.6,
+            "bottom": 1.2,
+            "roundness": 0.3
+          },
+          {
+            "z": 54,
+            "width": 3.9,
+            "height": 25.8,
+            "y": 13.1,
+            "x": 12.95,
+            "top": 1.6,
+            "bottom": 1.2,
+            "roundness": 0.3
+          },
+          {
+            "z": 58.8,
+            "width": 3.9,
+            "height": 19.599999999999998,
+            "y": 10.6,
+            "x": 12.95,
+            "top": 1.6,
+            "bottom": 1.2,
+            "roundness": 0.3
+          },
+          {
+            "z": 62.5,
+            "width": 3.9,
+            "height": 9.9,
+            "y": 7.55,
+            "x": 12.95,
+            "top": 1.6,
+            "bottom": 1.2,
+            "roundness": 0.3
+          }
+        ]
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "nose-hood-1",
+      "name": "Nose hood",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 2,
+        "sections": [
+          {
+            "z": 43,
+            "width": 29.400000000000002,
+            "height": 4.100000000000001,
+            "y": 28.95,
+            "x": 0,
+            "top": 4,
+            "bottom": 0.3,
+            "roundness": 0.16
+          },
+          {
+            "z": 46.2,
+            "width": 29.8,
+            "height": 3.960000000000001,
+            "y": 28.88,
+            "x": 0,
+            "top": 4.4,
+            "bottom": 0.3,
+            "roundness": 0.16
+          },
+          {
+            "z": 49,
+            "width": 29.7,
+            "height": 3.3000000000000007,
+            "y": 28.549999999999997,
+            "x": 0,
+            "top": 4,
+            "bottom": 0.3,
+            "roundness": 0.16
+          },
+          {
+            "z": 51,
+            "width": 29.1,
+            "height": 2.200000000000003,
+            "y": 28.2,
+            "x": 0,
+            "top": 3,
+            "bottom": 0.3,
+            "roundness": 0.16
+          },
+          {
+            "z": 52,
+            "width": 27.400000000000002,
+            "height": 0.9000000000000021,
+            "y": 27.85,
+            "x": 0,
+            "top": 1.6,
+            "bottom": 0.3,
+            "roundness": 0.16
+          }
+        ]
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "camera-bay-wall-1",
+      "name": "Camera bay wall",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 22.6,
+        "height": 26.4,
+        "length": 1.2
+      },
+      "position": [
+        0,
+        14,
+        46.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#24272a",
+      "role": "camera"
+    },
+    {
+      "id": "camera-bay-floor-1",
+      "name": "Camera bay floor",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 22.8,
+        "height": 2,
+        "length": 15
+      },
+      "position": [
+        0,
+        1.4,
+        53
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#24272a",
+      "role": "camera"
+    },
+    {
+      "id": "nose-lip-1",
+      "name": "Nose lip",
+      "parent": null,
+      "shape": "beveledBox",
+      "params": {
+        "width": 23.4,
+        "height": 3,
+        "length": 2.4,
+        "bevel": 0.8,
+        "segments": 1
+      },
+      "position": [
+        0,
+        1.7,
+        60.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "camera-bay-liner-1",
+      "name": "Camera bay liner",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 0.7,
+        "height": 22,
+        "length": 11
+      },
+      "position": [
+        -11,
+        12.8,
+        51.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#24272a",
+      "role": "camera"
+    },
+    {
+      "id": "camera-bay-liner-2",
+      "name": "Camera bay liner",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 0.7,
+        "height": 22,
+        "length": 11
+      },
+      "position": [
+        11,
+        12.8,
+        51.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#24272a",
+      "role": "camera",
+      "mirrorOf": "camera-bay-liner-1",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "control-panel-1",
+      "name": "Control panel",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 1,
+        "sections": [
+          {
+            "z": -0.4,
+            "width": 18.5,
+            "height": 23,
+            "y": 0,
+            "x": 0,
+            "top": 2.6,
+            "bottom": 2.6,
+            "roundness": 0
+          },
+          {
+            "z": 0.4,
+            "width": 18.5,
+            "height": 23,
+            "y": 0,
+            "x": 0,
+            "top": 2.6,
+            "bottom": 2.6,
+            "roundness": 0
+          }
+        ]
+      },
+      "position": [
+        0,
+        32.870000000000005,
+        28
+      ],
+      "rotation": [
+        -85.33969124726175,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "mode-button-1",
+      "name": "Mode button",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 1,
+        "sections": [
+          {
+            "z": -0.4,
+            "width": 9,
+            "height": 4.2,
+            "y": 0,
+            "x": 0,
+            "top": 1.3,
+            "bottom": 1.3,
+            "roundness": 0
+          },
+          {
+            "z": 0.4,
+            "width": 9,
+            "height": 4.2,
+            "y": 0,
+            "x": 0,
+            "top": 1.3,
+            "bottom": 1.3,
+            "roundness": 0
+          }
+        ]
+      },
+      "position": [
+        0,
+        32.45590260631002,
+        35.4
+      ],
+      "rotation": [
+        -82.13023787702178,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#e2e4e4",
+      "role": "main"
+    },
+    {
+      "id": "rear-latch-1",
+      "name": "Rear latch",
+      "parent": null,
+      "shape": "profileHull",
+      "params": {
+        "segments": 1,
+        "sections": [
+          {
+            "z": -0.4,
+            "width": 9.5,
+            "height": 5.6,
+            "y": 0,
+            "x": 0,
+            "top": 1.4,
+            "bottom": 1.4,
+            "roundness": 0
+          },
+          {
+            "z": 0.4,
+            "width": 9.5,
+            "height": 5.6,
+            "y": 0,
+            "x": 0,
+            "top": 1.4,
+            "bottom": 1.4,
+            "roundness": 0
+          }
+        ]
+      },
+      "position": [
+        0,
+        24.392397802197802,
+        -45
+      ],
+      "rotation": [
+        -107.42764583379241,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "charge-dot-1",
+      "name": "Charge dot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.1,
+        "height": 0.5,
+        "length": 1.1
+      },
+      "position": [
+        -4.050000000000001,
+        33.831262860082305,
+        18.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#7d8285",
+      "role": "secondary"
+    },
+    {
+      "id": "charge-dot-2",
+      "name": "Charge dot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.1,
+        "height": 0.5,
+        "length": 1.1
+      },
+      "position": [
+        -1.35,
+        33.831262860082305,
+        18.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#7d8285",
+      "role": "secondary"
+    },
+    {
+      "id": "charge-dot-3",
+      "name": "Charge dot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.1,
+        "height": 0.5,
+        "length": 1.1
+      },
+      "position": [
+        1.35,
+        33.831262860082305,
+        18.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#7d8285",
+      "role": "secondary",
+      "mirrorOf": "charge-dot-2",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "charge-dot-4",
+      "name": "Charge dot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 1.1,
+        "height": 0.5,
+        "length": 1.1
+      },
+      "position": [
+        4.050000000000001,
+        33.831262860082305,
+        18.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#7d8285",
+      "role": "secondary",
+      "mirrorOf": "charge-dot-1",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "integrated-battery-1",
+      "name": "Integrated battery",
+      "parent": null,
+      "shape": "beveledBox",
+      "params": {
+        "width": 12,
+        "height": 8,
+        "length": 2.4,
+        "bevel": 0.8,
+        "segments": 1
+      },
+      "position": [
+        0,
+        9,
+        -59.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#9ea2a4",
+      "role": "secondary"
+    },
+    {
+      "id": "body-foot-1",
+      "name": "Body foot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 2.6,
+        "height": 3.4,
+        "length": 5
+      },
+      "position": [
+        -13,
+        -0.9,
+        55
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#9ea2a4",
+      "role": "secondary"
+    },
+    {
+      "id": "body-foot-2",
+      "name": "Body foot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 2.6,
+        "height": 3.4,
+        "length": 5
+      },
+      "position": [
+        13,
+        -0.9,
+        55
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#9ea2a4",
+      "role": "secondary",
+      "mirrorOf": "body-foot-1",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "body-foot-3",
+      "name": "Body foot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 2.6,
+        "height": 3.4,
+        "length": 5
+      },
+      "position": [
+        -8,
+        -0.9,
+        -47
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#9ea2a4",
+      "role": "secondary"
+    },
+    {
+      "id": "body-foot-4",
+      "name": "Body foot",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 2.6,
+        "height": 3.4,
+        "length": 5
+      },
+      "position": [
+        8,
+        -0.9,
+        -47
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#9ea2a4",
+      "role": "secondary",
+      "mirrorOf": "body-foot-3",
+      "mirrorAxis": "x"
     },
     {
       "id": "motor-assembly-1-1",
@@ -192,9 +1572,9 @@
       "shape": "group",
       "params": {},
       "position": [
-        -39,
-        8,
-        33
+        -44.3,
+        6,
+        31.3
       ],
       "rotation": [
         0,
@@ -207,36 +1587,23 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "tapered-arm-1",
-      "name": "Tapered arm",
-      "parent": null,
-      "shape": "taperedArm",
+      "id": "motor-assembly-1-1:motor-base-1",
+      "name": "Motor base",
+      "parent": "motor-assembly-1-1",
+      "shape": "cylinder",
       "params": {
-        "start": [
-          -16.809206925164098,
-          2,
-          25.249922926591886
-        ],
-        "end": [
-          -39,
-          2,
-          33
-        ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
+        "radiusBottom": 6.4,
+        "radiusTop": 6.4,
+        "height": 2.4,
+        "segments": 14
       },
       "position": [
         0,
-        0,
+        -1.2000000000000002,
         0
       ],
       "rotation": [
@@ -249,52 +1616,9 @@
         1,
         1
       ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main"
-    },
-    {
-      "id": "tapered-arm-riser-1",
-      "name": "Tapered arm riser",
-      "parent": null,
-      "shape": "taperedArm",
-      "params": {
-        "start": [
-          -10.653333333333332,
-          18.65833333333333,
-          23.1
-        ],
-        "end": [
-          -16.809206925164098,
-          2,
-          25.249922926591886
-        ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
-      },
-      "position": [
-        0,
-        0,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main"
+      "material": "darkMetal",
+      "color": "#2c2f32",
+      "role": "motor"
     },
     {
       "id": "motor-assembly-1-1:motor-bell-1",
@@ -304,12 +1628,12 @@
       "params": {
         "radiusBottom": 5.5,
         "radiusTop": 5.5,
-        "height": 6,
-        "segments": 6
+        "height": 4.6,
+        "segments": 14
       },
       "position": [
         0,
-        0,
+        2.1999999999999993,
         0
       ],
       "rotation": [
@@ -323,37 +1647,7 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
-      "role": "motor"
-    },
-    {
-      "id": "motor-assembly-1-1:motor-cap-1",
-      "name": "Motor cap",
-      "parent": "motor-assembly-1-1",
-      "shape": "cylinder",
-      "params": {
-        "radiusBottom": 4.235,
-        "radiusTop": 4.235,
-        "height": 2,
-        "segments": 6
-      },
-      "position": [
-        0,
-        4,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "darkMetal",
-      "color": "#3a3f44",
+      "color": "#2c2f32",
       "role": "motor"
     },
     {
@@ -362,14 +1656,14 @@
       "parent": "motor-assembly-1-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 3.0250000000000004,
-        "radiusTop": 3.0250000000000004,
-        "height": 4.1000000000000005,
-        "segments": 6
+        "radiusBottom": 2.4,
+        "radiusTop": 2.4,
+        "height": 4,
+        "segments": 10
       },
       "position": [
         0,
-        4.550000000000001,
+        6.300000000000001,
         0
       ],
       "rotation": [
@@ -383,8 +1677,8 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
-      "role": "motor"
+      "color": "#26292c",
+      "role": "propeller"
     },
     {
       "id": "motor-assembly-1-1:propeller-1",
@@ -392,20 +1686,20 @@
       "parent": "motor-assembly-1-1",
       "shape": "propeller",
       "params": {
-        "radius": 19.505212016358225,
-        "blades": 2,
-        "chord": 0.11,
+        "radius": 25.2,
+        "blades": 3,
+        "chord": 0.36,
         "thickness": 0.8,
         "tip": 0.08
       },
       "position": [
         0,
-        5.4,
+        6.6,
         0
       ],
       "rotation": [
         0,
-        0,
+        -90,
         0
       ],
       "scale": [
@@ -414,7 +1708,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#15191d",
+      "color": "#26292c",
       "role": "propeller",
       "animation": {
         "kind": "rotor",
@@ -422,56 +1716,25 @@
       }
     },
     {
-      "id": "motor-assembly-1-1:integrated-duct-1",
-      "name": "Integrated duct",
-      "parent": "motor-assembly-1-1",
-      "shape": "ring",
-      "params": {
-        "innerRadius": 22.815072828018867,
-        "outerRadius": 25.115072828018867,
-        "height": 4,
-        "segments": 32,
-        "bevel": 0
-      },
-      "position": [
-        0,
-        5.4,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main"
-    },
-    {
-      "id": "motor-assembly-1-1:duct-strut-1",
-      "name": "Duct strut",
+      "id": "motor-assembly-1-1:motor-strut-1",
+      "name": "Motor strut",
       "parent": "motor-assembly-1-1",
       "shape": "taperedArm",
       "params": {
         "start": [
           0,
-          1.9000000000000004,
+          -1.2000000000000002,
           0
         ],
         "end": [
-          17.94355648798118,
-          1.9000000000000004,
-          -15.183009335984076
+          -29.999999999999996,
+          -1.2000000000000002,
+          0
         ],
-        "startWidth": 3,
-        "endWidth": 2.0999999999999996,
-        "startHeight": 3,
-        "endHeight": 2.4000000000000004,
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
         "roll": 0,
         "bevel": 0,
         "segments": 1
@@ -492,22 +1755,36 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "motor-assembly-1-1:upper-guard-rib-1",
-      "name": "Upper guard rib",
+      "id": "motor-assembly-1-1:motor-strut-2",
+      "name": "Motor strut",
       "parent": "motor-assembly-1-1",
-      "shape": "box",
+      "shape": "taperedArm",
       "params": {
-        "width": 1.5,
-        "height": 1,
-        "length": 47.01042403271645
+        "start": [
+          0,
+          -1.2000000000000002,
+          0
+        ],
+        "end": [
+          14.999999999999998,
+          -1.2000000000000002,
+          25.979999999999997
+        ],
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
       },
       "position": [
         0,
-        7.9,
+        0,
         0
       ],
       "rotation": [
@@ -521,7 +1798,400 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:motor-strut-3",
+      "name": "Motor strut",
+      "parent": "motor-assembly-1-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          0,
+          -1.2000000000000002,
+          0
+        ],
+        "end": [
+          14.999999999999998,
+          -1.2000000000000002,
+          -25.979999999999997
+        ],
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:guard-cage-1",
+      "name": "Guard cage",
+      "parent": "motor-assembly-1-1",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 27.733544597586192,
+        "outerRadius": 33.93354459758619,
+        "height": 11,
+        "segments": 32,
+        "bevel": 2.8
+      },
+      "position": [
+        0,
+        3.0999999999999996,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:guard-ring-1",
+      "name": "Guard ring",
+      "parent": "motor-assembly-1-1",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 18.352,
+        "outerRadius": 19.952,
+        "height": 1.7,
+        "segments": 24,
+        "bevel": 0
+      },
+      "position": [
+        0,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:guard-hub-plate-1",
+      "name": "Guard hub plate",
+      "parent": "motor-assembly-1-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 3.4,
+        "radiusTop": 3.4,
+        "height": 1.7,
+        "segments": 10
+      },
+      "position": [
+        0,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:guard-spoke-1",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-1-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -1.2347633600330548,
+          12,
+          1.5733275071388924
+        ],
+        "end": [
+          -12.317999279689756,
+          12,
+          15.695515211217591
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:guard-spoke-end-1",
+      "name": "Guard spoke end",
+      "parent": "motor-assembly-1-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -12.317999279689756,
+          12,
+          15.695515211217591
+        ],
+        "end": [
+          -19.138832080512348,
+          8.1,
+          24.38657636065283
+        ],
+        "startWidth": 2.1,
+        "endWidth": 1.47,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:guard-spoke-2",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-1-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          1.1415421235036751,
+          12,
+          1.6422184934614275
+        ],
+        "end": [
+          11.388024224072664,
+          12,
+          16.3827716907712
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:guard-spoke-end-2",
+      "name": "Guard spoke end",
+      "parent": "motor-assembly-1-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          11.388024224072664,
+          12,
+          16.3827716907712
+        ],
+        "end": [
+          17.693902914306964,
+          8.1,
+          25.45438664865212
+        ],
+        "startWidth": 2.1,
+        "endWidth": 1.47,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:guard-spoke-3",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-1-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -1.2,
+          12,
+          -1.6
+        ],
+        "end": [
+          -18,
+          10,
+          -31.3
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-1-1:guard-spoke-4",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-1-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          1.6,
+          12,
+          -1.6
+        ],
+        "end": [
+          4,
+          10,
+          -31.3
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
@@ -531,9 +2201,9 @@
       "shape": "group",
       "params": {},
       "position": [
-        39,
-        8,
-        33
+        44.3,
+        6,
+        31.3
       ],
       "rotation": [
         0,
@@ -546,36 +2216,23 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "tapered-arm-2",
-      "name": "Tapered arm",
-      "parent": null,
-      "shape": "taperedArm",
+      "id": "motor-assembly-2-1:motor-base-1",
+      "name": "Motor base",
+      "parent": "motor-assembly-2-1",
+      "shape": "cylinder",
       "params": {
-        "start": [
-          16.809206925164098,
-          2,
-          25.249922926591886
-        ],
-        "end": [
-          39,
-          2,
-          33
-        ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
+        "radiusBottom": 6.4,
+        "radiusTop": 6.4,
+        "height": 2.4,
+        "segments": 14
       },
       "position": [
         0,
-        0,
+        -1.2000000000000002,
         0
       ],
       "rotation": [
@@ -588,56 +2245,9 @@
         1,
         1
       ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main",
-      "mirrorOf": "tapered-arm-1",
-      "mirrorAxis": "x"
-    },
-    {
-      "id": "tapered-arm-riser-2",
-      "name": "Tapered arm riser",
-      "parent": null,
-      "shape": "taperedArm",
-      "params": {
-        "start": [
-          10.653333333333332,
-          18.65833333333333,
-          23.1
-        ],
-        "end": [
-          16.809206925164098,
-          2,
-          25.249922926591886
-        ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
-      },
-      "position": [
-        0,
-        0,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main",
-      "mirrorOf": "tapered-arm-riser-1",
-      "mirrorAxis": "x"
+      "material": "darkMetal",
+      "color": "#2c2f32",
+      "role": "motor"
     },
     {
       "id": "motor-assembly-2-1:motor-bell-1",
@@ -647,12 +2257,12 @@
       "params": {
         "radiusBottom": 5.5,
         "radiusTop": 5.5,
-        "height": 6,
-        "segments": 6
+        "height": 4.6,
+        "segments": 14
       },
       "position": [
         0,
-        0,
+        2.1999999999999993,
         0
       ],
       "rotation": [
@@ -666,37 +2276,7 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
-      "role": "motor"
-    },
-    {
-      "id": "motor-assembly-2-1:motor-cap-1",
-      "name": "Motor cap",
-      "parent": "motor-assembly-2-1",
-      "shape": "cylinder",
-      "params": {
-        "radiusBottom": 4.235,
-        "radiusTop": 4.235,
-        "height": 2,
-        "segments": 6
-      },
-      "position": [
-        0,
-        4,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "darkMetal",
-      "color": "#3a3f44",
+      "color": "#2c2f32",
       "role": "motor"
     },
     {
@@ -705,14 +2285,14 @@
       "parent": "motor-assembly-2-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 3.0250000000000004,
-        "radiusTop": 3.0250000000000004,
-        "height": 4.1000000000000005,
-        "segments": 6
+        "radiusBottom": 2.4,
+        "radiusTop": 2.4,
+        "height": 4,
+        "segments": 10
       },
       "position": [
         0,
-        4.550000000000001,
+        6.300000000000001,
         0
       ],
       "rotation": [
@@ -726,8 +2306,8 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
-      "role": "motor"
+      "color": "#26292c",
+      "role": "propeller"
     },
     {
       "id": "motor-assembly-2-1:propeller-1",
@@ -735,20 +2315,20 @@
       "parent": "motor-assembly-2-1",
       "shape": "propeller",
       "params": {
-        "radius": 19.505212016358225,
-        "blades": 2,
-        "chord": 0.11,
+        "radius": 25.2,
+        "blades": 3,
+        "chord": 0.36,
         "thickness": 0.8,
         "tip": 0.08
       },
       "position": [
         0,
-        5.4,
+        6.6,
         0
       ],
       "rotation": [
         0,
-        0,
+        -90,
         0
       ],
       "scale": [
@@ -757,7 +2337,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#15191d",
+      "color": "#26292c",
       "role": "propeller",
       "animation": {
         "kind": "rotor",
@@ -765,56 +2345,25 @@
       }
     },
     {
-      "id": "motor-assembly-2-1:integrated-duct-1",
-      "name": "Integrated duct",
-      "parent": "motor-assembly-2-1",
-      "shape": "ring",
-      "params": {
-        "innerRadius": 22.815072828018867,
-        "outerRadius": 25.115072828018867,
-        "height": 4,
-        "segments": 32,
-        "bevel": 0
-      },
-      "position": [
-        0,
-        5.4,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main"
-    },
-    {
-      "id": "motor-assembly-2-1:duct-strut-1",
-      "name": "Duct strut",
+      "id": "motor-assembly-2-1:motor-strut-1",
+      "name": "Motor strut",
       "parent": "motor-assembly-2-1",
       "shape": "taperedArm",
       "params": {
         "start": [
           0,
-          1.9000000000000004,
+          -1.2000000000000002,
           0
         ],
         "end": [
-          -17.94355648798118,
-          1.9000000000000004,
-          -15.183009335984076
+          29.999999999999996,
+          -1.2000000000000002,
+          0
         ],
-        "startWidth": 3,
-        "endWidth": 2.0999999999999996,
-        "startHeight": 3,
-        "endHeight": 2.4000000000000004,
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
         "roll": 0,
         "bevel": 0,
         "segments": 1
@@ -835,22 +2384,36 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "motor-assembly-2-1:upper-guard-rib-1",
-      "name": "Upper guard rib",
+      "id": "motor-assembly-2-1:motor-strut-2",
+      "name": "Motor strut",
       "parent": "motor-assembly-2-1",
-      "shape": "box",
+      "shape": "taperedArm",
       "params": {
-        "width": 1.5,
-        "height": 1,
-        "length": 47.01042403271645
+        "start": [
+          0,
+          -1.2000000000000002,
+          0
+        ],
+        "end": [
+          -14.999999999999998,
+          -1.2000000000000002,
+          25.979999999999997
+        ],
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
       },
       "position": [
         0,
-        7.9,
+        0,
         0
       ],
       "rotation": [
@@ -864,7 +2427,400 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:motor-strut-3",
+      "name": "Motor strut",
+      "parent": "motor-assembly-2-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          0,
+          -1.2000000000000002,
+          0
+        ],
+        "end": [
+          -14.999999999999998,
+          -1.2000000000000002,
+          -25.979999999999997
+        ],
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:guard-cage-1",
+      "name": "Guard cage",
+      "parent": "motor-assembly-2-1",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 27.733544597586192,
+        "outerRadius": 33.93354459758619,
+        "height": 11,
+        "segments": 32,
+        "bevel": 2.8
+      },
+      "position": [
+        0,
+        3.0999999999999996,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:guard-ring-1",
+      "name": "Guard ring",
+      "parent": "motor-assembly-2-1",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 18.352,
+        "outerRadius": 19.952,
+        "height": 1.7,
+        "segments": 24,
+        "bevel": 0
+      },
+      "position": [
+        0,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:guard-hub-plate-1",
+      "name": "Guard hub plate",
+      "parent": "motor-assembly-2-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 3.4,
+        "radiusTop": 3.4,
+        "height": 1.7,
+        "segments": 10
+      },
+      "position": [
+        0,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:guard-spoke-1",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-2-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          1.2347633600330548,
+          12,
+          1.5733275071388924
+        ],
+        "end": [
+          12.317999279689756,
+          12,
+          15.695515211217591
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:guard-spoke-end-1",
+      "name": "Guard spoke end",
+      "parent": "motor-assembly-2-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          12.317999279689756,
+          12,
+          15.695515211217591
+        ],
+        "end": [
+          19.138832080512348,
+          8.1,
+          24.38657636065283
+        ],
+        "startWidth": 2.1,
+        "endWidth": 1.47,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:guard-spoke-2",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-2-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -1.1415421235036751,
+          12,
+          1.6422184934614275
+        ],
+        "end": [
+          -11.388024224072664,
+          12,
+          16.3827716907712
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:guard-spoke-end-2",
+      "name": "Guard spoke end",
+      "parent": "motor-assembly-2-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -11.388024224072664,
+          12,
+          16.3827716907712
+        ],
+        "end": [
+          -17.693902914306964,
+          8.1,
+          25.45438664865212
+        ],
+        "startWidth": 2.1,
+        "endWidth": 1.47,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:guard-spoke-3",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-2-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          1.2,
+          12,
+          -1.6
+        ],
+        "end": [
+          18,
+          10,
+          -31.3
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-2-1:guard-spoke-4",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-2-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -1.6,
+          12,
+          -1.6
+        ],
+        "end": [
+          -4,
+          10,
+          -31.3
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
@@ -874,9 +2830,9 @@
       "shape": "group",
       "params": {},
       "position": [
-        -39,
-        8,
-        -33
+        -44.3,
+        6,
+        -31.3
       ],
       "rotation": [
         0,
@@ -889,36 +2845,23 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "tapered-arm-3",
-      "name": "Tapered arm",
-      "parent": null,
-      "shape": "taperedArm",
+      "id": "motor-assembly-3-1:motor-base-1",
+      "name": "Motor base",
+      "parent": "motor-assembly-3-1",
+      "shape": "cylinder",
       "params": {
-        "start": [
-          -16.893140819760603,
-          2,
-          -25.01365107705554
-        ],
-        "end": [
-          -39,
-          2,
-          -33
-        ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
+        "radiusBottom": 6.4,
+        "radiusTop": 6.4,
+        "height": 2.4,
+        "segments": 14
       },
       "position": [
         0,
-        0,
+        -1.2000000000000002,
         0
       ],
       "rotation": [
@@ -931,52 +2874,9 @@
         1,
         1
       ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main"
-    },
-    {
-      "id": "tapered-arm-riser-3",
-      "name": "Tapered arm riser",
-      "parent": null,
-      "shape": "taperedArm",
-      "params": {
-        "start": [
-          -11.596,
-          19.059375,
-          -23.1
-        ],
-        "end": [
-          -16.893140819760603,
-          2,
-          -25.01365107705554
-        ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
-      },
-      "position": [
-        0,
-        0,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main"
+      "material": "darkMetal",
+      "color": "#2c2f32",
+      "role": "motor"
     },
     {
       "id": "motor-assembly-3-1:motor-bell-1",
@@ -986,12 +2886,12 @@
       "params": {
         "radiusBottom": 5.5,
         "radiusTop": 5.5,
-        "height": 6,
-        "segments": 6
+        "height": 4.6,
+        "segments": 14
       },
       "position": [
         0,
-        0,
+        2.1999999999999993,
         0
       ],
       "rotation": [
@@ -1005,37 +2905,7 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
-      "role": "motor"
-    },
-    {
-      "id": "motor-assembly-3-1:motor-cap-1",
-      "name": "Motor cap",
-      "parent": "motor-assembly-3-1",
-      "shape": "cylinder",
-      "params": {
-        "radiusBottom": 4.235,
-        "radiusTop": 4.235,
-        "height": 2,
-        "segments": 6
-      },
-      "position": [
-        0,
-        4,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "darkMetal",
-      "color": "#3a3f44",
+      "color": "#2c2f32",
       "role": "motor"
     },
     {
@@ -1044,14 +2914,14 @@
       "parent": "motor-assembly-3-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 3.0250000000000004,
-        "radiusTop": 3.0250000000000004,
-        "height": 4.1000000000000005,
-        "segments": 6
+        "radiusBottom": 2.4,
+        "radiusTop": 2.4,
+        "height": 4,
+        "segments": 10
       },
       "position": [
         0,
-        4.550000000000001,
+        6.300000000000001,
         0
       ],
       "rotation": [
@@ -1065,8 +2935,8 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
-      "role": "motor"
+      "color": "#26292c",
+      "role": "propeller"
     },
     {
       "id": "motor-assembly-3-1:propeller-1",
@@ -1074,20 +2944,20 @@
       "parent": "motor-assembly-3-1",
       "shape": "propeller",
       "params": {
-        "radius": 19.505212016358225,
-        "blades": 2,
-        "chord": 0.11,
+        "radius": 25.2,
+        "blades": 3,
+        "chord": 0.36,
         "thickness": 0.8,
         "tip": 0.08
       },
       "position": [
         0,
-        5.4,
+        6.6,
         0
       ],
       "rotation": [
         0,
-        0,
+        90,
         0
       ],
       "scale": [
@@ -1096,7 +2966,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#15191d",
+      "color": "#26292c",
       "role": "propeller",
       "animation": {
         "kind": "rotor",
@@ -1104,56 +2974,25 @@
       }
     },
     {
-      "id": "motor-assembly-3-1:integrated-duct-1",
-      "name": "Integrated duct",
-      "parent": "motor-assembly-3-1",
-      "shape": "ring",
-      "params": {
-        "innerRadius": 22.815072828018867,
-        "outerRadius": 25.115072828018867,
-        "height": 4,
-        "segments": 32,
-        "bevel": 0
-      },
-      "position": [
-        0,
-        5.4,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main"
-    },
-    {
-      "id": "motor-assembly-3-1:duct-strut-1",
-      "name": "Duct strut",
+      "id": "motor-assembly-3-1:motor-strut-1",
+      "name": "Motor strut",
       "parent": "motor-assembly-3-1",
       "shape": "taperedArm",
       "params": {
         "start": [
           0,
-          1.9000000000000004,
+          -1.2000000000000002,
           0
         ],
         "end": [
-          17.94355648798118,
-          1.9000000000000004,
-          15.183009335984076
+          -29.999999999999996,
+          -1.2000000000000002,
+          0
         ],
-        "startWidth": 3,
-        "endWidth": 2.0999999999999996,
-        "startHeight": 3,
-        "endHeight": 2.4000000000000004,
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
         "roll": 0,
         "bevel": 0,
         "segments": 1
@@ -1174,22 +3013,36 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "motor-assembly-3-1:upper-guard-rib-1",
-      "name": "Upper guard rib",
+      "id": "motor-assembly-3-1:motor-strut-2",
+      "name": "Motor strut",
       "parent": "motor-assembly-3-1",
-      "shape": "box",
+      "shape": "taperedArm",
       "params": {
-        "width": 1.5,
-        "height": 1,
-        "length": 47.01042403271645
+        "start": [
+          0,
+          -1.2000000000000002,
+          0
+        ],
+        "end": [
+          14.999999999999998,
+          -1.2000000000000002,
+          -25.979999999999997
+        ],
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
       },
       "position": [
         0,
-        7.9,
+        0,
         0
       ],
       "rotation": [
@@ -1203,7 +3056,400 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-3-1:motor-strut-3",
+      "name": "Motor strut",
+      "parent": "motor-assembly-3-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          0,
+          -1.2000000000000002,
+          0
+        ],
+        "end": [
+          14.999999999999998,
+          -1.2000000000000002,
+          25.979999999999997
+        ],
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-3-1:guard-cage-1",
+      "name": "Guard cage",
+      "parent": "motor-assembly-3-1",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 27.733544597586192,
+        "outerRadius": 33.93354459758619,
+        "height": 11,
+        "segments": 32,
+        "bevel": 2.8
+      },
+      "position": [
+        0,
+        3.0999999999999996,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-3-1:guard-ring-1",
+      "name": "Guard ring",
+      "parent": "motor-assembly-3-1",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 18.352,
+        "outerRadius": 19.952,
+        "height": 1.7,
+        "segments": 24,
+        "bevel": 0
+      },
+      "position": [
+        0,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-3-1:guard-hub-plate-1",
+      "name": "Guard hub plate",
+      "parent": "motor-assembly-3-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 3.4,
+        "radiusTop": 3.4,
+        "height": 1.7,
+        "segments": 10
+      },
+      "position": [
+        0,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-3-1:guard-spoke-1",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-3-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -1.2347633600330548,
+          12,
+          -1.5733275071388924
+        ],
+        "end": [
+          -12.317999279689756,
+          12,
+          -15.695515211217591
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-3-1:guard-spoke-end-1",
+      "name": "Guard spoke end",
+      "parent": "motor-assembly-3-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -12.317999279689756,
+          12,
+          -15.695515211217591
+        ],
+        "end": [
+          -19.138832080512348,
+          8.1,
+          -24.38657636065283
+        ],
+        "startWidth": 2.1,
+        "endWidth": 1.47,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-3-1:guard-spoke-2",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-3-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          1.1415421235036751,
+          12,
+          -1.6422184934614275
+        ],
+        "end": [
+          11.388024224072664,
+          12,
+          -16.3827716907712
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-3-1:guard-spoke-end-2",
+      "name": "Guard spoke end",
+      "parent": "motor-assembly-3-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          11.388024224072664,
+          12,
+          -16.3827716907712
+        ],
+        "end": [
+          17.693902914306964,
+          8.1,
+          -25.45438664865212
+        ],
+        "startWidth": 2.1,
+        "endWidth": 1.47,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-3-1:guard-spoke-3",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-3-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -1.2,
+          12,
+          1.6
+        ],
+        "end": [
+          -18,
+          10,
+          31.3
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-3-1:guard-spoke-4",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-3-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          1.6,
+          12,
+          1.6
+        ],
+        "end": [
+          4,
+          10,
+          31.3
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
@@ -1213,9 +3459,9 @@
       "shape": "group",
       "params": {},
       "position": [
-        39,
-        8,
-        -33
+        44.3,
+        6,
+        -31.3
       ],
       "rotation": [
         0,
@@ -1228,36 +3474,23 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "tapered-arm-4",
-      "name": "Tapered arm",
-      "parent": null,
-      "shape": "taperedArm",
+      "id": "motor-assembly-4-1:motor-base-1",
+      "name": "Motor base",
+      "parent": "motor-assembly-4-1",
+      "shape": "cylinder",
       "params": {
-        "start": [
-          16.893140819760603,
-          2,
-          -25.01365107705554
-        ],
-        "end": [
-          39,
-          2,
-          -33
-        ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
+        "radiusBottom": 6.4,
+        "radiusTop": 6.4,
+        "height": 2.4,
+        "segments": 14
       },
       "position": [
         0,
-        0,
+        -1.2000000000000002,
         0
       ],
       "rotation": [
@@ -1270,56 +3503,9 @@
         1,
         1
       ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main",
-      "mirrorOf": "tapered-arm-3",
-      "mirrorAxis": "x"
-    },
-    {
-      "id": "tapered-arm-riser-4",
-      "name": "Tapered arm riser",
-      "parent": null,
-      "shape": "taperedArm",
-      "params": {
-        "start": [
-          11.596,
-          19.059375,
-          -23.1
-        ],
-        "end": [
-          16.893140819760603,
-          2,
-          -25.01365107705554
-        ],
-        "startWidth": 13,
-        "endWidth": 9.1,
-        "startHeight": 7,
-        "endHeight": 5.6000000000000005,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
-      },
-      "position": [
-        0,
-        0,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main",
-      "mirrorOf": "tapered-arm-riser-3",
-      "mirrorAxis": "x"
+      "material": "darkMetal",
+      "color": "#2c2f32",
+      "role": "motor"
     },
     {
       "id": "motor-assembly-4-1:motor-bell-1",
@@ -1329,12 +3515,12 @@
       "params": {
         "radiusBottom": 5.5,
         "radiusTop": 5.5,
-        "height": 6,
-        "segments": 6
+        "height": 4.6,
+        "segments": 14
       },
       "position": [
         0,
-        0,
+        2.1999999999999993,
         0
       ],
       "rotation": [
@@ -1348,37 +3534,7 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
-      "role": "motor"
-    },
-    {
-      "id": "motor-assembly-4-1:motor-cap-1",
-      "name": "Motor cap",
-      "parent": "motor-assembly-4-1",
-      "shape": "cylinder",
-      "params": {
-        "radiusBottom": 4.235,
-        "radiusTop": 4.235,
-        "height": 2,
-        "segments": 6
-      },
-      "position": [
-        0,
-        4,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "darkMetal",
-      "color": "#3a3f44",
+      "color": "#2c2f32",
       "role": "motor"
     },
     {
@@ -1387,14 +3543,14 @@
       "parent": "motor-assembly-4-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 3.0250000000000004,
-        "radiusTop": 3.0250000000000004,
-        "height": 4.1000000000000005,
-        "segments": 6
+        "radiusBottom": 2.4,
+        "radiusTop": 2.4,
+        "height": 4,
+        "segments": 10
       },
       "position": [
         0,
-        4.550000000000001,
+        6.300000000000001,
         0
       ],
       "rotation": [
@@ -1408,8 +3564,8 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
-      "role": "motor"
+      "color": "#26292c",
+      "role": "propeller"
     },
     {
       "id": "motor-assembly-4-1:propeller-1",
@@ -1417,20 +3573,20 @@
       "parent": "motor-assembly-4-1",
       "shape": "propeller",
       "params": {
-        "radius": 19.505212016358225,
-        "blades": 2,
-        "chord": 0.11,
+        "radius": 25.2,
+        "blades": 3,
+        "chord": 0.36,
         "thickness": 0.8,
         "tip": 0.08
       },
       "position": [
         0,
-        5.4,
+        6.6,
         0
       ],
       "rotation": [
         0,
-        0,
+        90,
         0
       ],
       "scale": [
@@ -1439,7 +3595,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#15191d",
+      "color": "#26292c",
       "role": "propeller",
       "animation": {
         "kind": "rotor",
@@ -1447,56 +3603,25 @@
       }
     },
     {
-      "id": "motor-assembly-4-1:integrated-duct-1",
-      "name": "Integrated duct",
-      "parent": "motor-assembly-4-1",
-      "shape": "ring",
-      "params": {
-        "innerRadius": 22.815072828018867,
-        "outerRadius": 25.115072828018867,
-        "height": 4,
-        "segments": 32,
-        "bevel": 0
-      },
-      "position": [
-        0,
-        5.4,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main"
-    },
-    {
-      "id": "motor-assembly-4-1:duct-strut-1",
-      "name": "Duct strut",
+      "id": "motor-assembly-4-1:motor-strut-1",
+      "name": "Motor strut",
       "parent": "motor-assembly-4-1",
       "shape": "taperedArm",
       "params": {
         "start": [
           0,
-          1.9000000000000004,
+          -1.2000000000000002,
           0
         ],
         "end": [
-          -17.94355648798118,
-          1.9000000000000004,
-          15.183009335984076
+          29.999999999999996,
+          -1.2000000000000002,
+          0
         ],
-        "startWidth": 3,
-        "endWidth": 2.0999999999999996,
-        "startHeight": 3,
-        "endHeight": 2.4000000000000004,
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
         "roll": 0,
         "bevel": 0,
         "segments": 1
@@ -1517,22 +3642,36 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "motor-assembly-4-1:upper-guard-rib-1",
-      "name": "Upper guard rib",
+      "id": "motor-assembly-4-1:motor-strut-2",
+      "name": "Motor strut",
       "parent": "motor-assembly-4-1",
-      "shape": "box",
+      "shape": "taperedArm",
       "params": {
-        "width": 1.5,
-        "height": 1,
-        "length": 47.01042403271645
+        "start": [
+          0,
+          -1.2000000000000002,
+          0
+        ],
+        "end": [
+          -14.999999999999998,
+          -1.2000000000000002,
+          -25.979999999999997
+        ],
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
       },
       "position": [
         0,
-        7.9,
+        0,
         0
       ],
       "rotation": [
@@ -1546,29 +3685,29 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "joined-duct-chassis-1",
-      "name": "Joined duct chassis",
-      "parent": null,
+      "id": "motor-assembly-4-1:motor-strut-3",
+      "name": "Motor strut",
+      "parent": "motor-assembly-4-1",
       "shape": "taperedArm",
       "params": {
         "start": [
-          -15.494787983641775,
-          13.4,
-          33
+          0,
+          -1.2000000000000002,
+          0
         ],
         "end": [
-          -15.494787983641775,
-          13.4,
-          -33
+          -14.999999999999998,
+          -1.2000000000000002,
+          25.979999999999997
         ],
-        "startWidth": 3,
-        "endWidth": 2.0999999999999996,
-        "startHeight": 4,
-        "endHeight": 3.2,
+        "startWidth": 3.4,
+        "endWidth": 2.38,
+        "startHeight": 2.6,
+        "endHeight": 2.08,
         "roll": 0,
         "bevel": 0,
         "segments": 1
@@ -1589,29 +3728,121 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#8f938f",
-      "role": "secondary"
+      "color": "#cfd2d3",
+      "role": "main"
     },
     {
-      "id": "joined-duct-chassis-2",
-      "name": "Joined duct chassis",
-      "parent": null,
+      "id": "motor-assembly-4-1:guard-cage-1",
+      "name": "Guard cage",
+      "parent": "motor-assembly-4-1",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 27.733544597586192,
+        "outerRadius": 33.93354459758619,
+        "height": 11,
+        "segments": 32,
+        "bevel": 2.8
+      },
+      "position": [
+        0,
+        3.0999999999999996,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-4-1:guard-ring-1",
+      "name": "Guard ring",
+      "parent": "motor-assembly-4-1",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 18.352,
+        "outerRadius": 19.952,
+        "height": 1.7,
+        "segments": 24,
+        "bevel": 0
+      },
+      "position": [
+        0,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-4-1:guard-hub-plate-1",
+      "name": "Guard hub plate",
+      "parent": "motor-assembly-4-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 3.4,
+        "radiusTop": 3.4,
+        "height": 1.7,
+        "segments": 10
+      },
+      "position": [
+        0,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-4-1:guard-spoke-1",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-4-1",
       "shape": "taperedArm",
       "params": {
         "start": [
-          15.494787983641775,
-          13.4,
-          33
+          1.2347633600330548,
+          12,
+          -1.5733275071388924
         ],
         "end": [
-          15.494787983641775,
-          13.4,
-          -33
+          12.317999279689756,
+          12,
+          -15.695515211217591
         ],
-        "startWidth": 3,
-        "endWidth": 2.0999999999999996,
-        "startHeight": 4,
-        "endHeight": 3.2,
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
         "roll": 0,
         "bevel": 0,
         "segments": 1
@@ -1632,25 +3863,238 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#8f938f",
-      "role": "secondary",
-      "mirrorOf": "joined-duct-chassis-1",
-      "mirrorAxis": "x"
+      "color": "#cfd2d3",
+      "role": "main"
     },
     {
-      "id": "mode-button-1",
-      "name": "Mode button",
+      "id": "motor-assembly-4-1:guard-spoke-end-1",
+      "name": "Guard spoke end",
+      "parent": "motor-assembly-4-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          12.317999279689756,
+          12,
+          -15.695515211217591
+        ],
+        "end": [
+          19.138832080512348,
+          8.1,
+          -24.38657636065283
+        ],
+        "startWidth": 2.1,
+        "endWidth": 1.47,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-4-1:guard-spoke-2",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-4-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -1.1415421235036751,
+          12,
+          -1.6422184934614275
+        ],
+        "end": [
+          -11.388024224072664,
+          12,
+          -16.3827716907712
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-4-1:guard-spoke-end-2",
+      "name": "Guard spoke end",
+      "parent": "motor-assembly-4-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -11.388024224072664,
+          12,
+          -16.3827716907712
+        ],
+        "end": [
+          -17.693902914306964,
+          8.1,
+          -25.45438664865212
+        ],
+        "startWidth": 2.1,
+        "endWidth": 1.47,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-4-1:guard-spoke-3",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-4-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          1.2,
+          12,
+          1.6
+        ],
+        "end": [
+          18,
+          10,
+          31.3
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "motor-assembly-4-1:guard-spoke-4",
+      "name": "Guard spoke",
+      "parent": "motor-assembly-4-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -1.6,
+          12,
+          1.6
+        ],
+        "end": [
+          -4,
+          10,
+          31.3
+        ],
+        "startWidth": 2.3,
+        "endWidth": 1.6099999999999999,
+        "startHeight": 1.8,
+        "endHeight": 1.4400000000000002,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "guard-bridge-1",
+      "name": "Guard bridge",
       "parent": null,
       "shape": "box",
       "params": {
-        "width": 10,
-        "height": 1,
-        "length": 7
+        "width": 26,
+        "height": 1.9,
+        "length": 2.6
       },
       "position": [
-        0,
-        30.8125,
-        8
+        -51.3,
+        15.6,
+        0
       ],
       "rotation": [
         0,
@@ -1663,8 +4107,39 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#8f938f",
-      "role": "secondary"
+      "color": "#cfd2d3",
+      "role": "main"
+    },
+    {
+      "id": "guard-bridge-2",
+      "name": "Guard bridge",
+      "parent": null,
+      "shape": "box",
+      "params": {
+        "width": 26,
+        "height": 1.9,
+        "length": 2.6
+      },
+      "position": [
+        51.3,
+        15.6,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#cfd2d3",
+      "role": "main",
+      "mirrorOf": "guard-bridge-1",
+      "mirrorAxis": "x"
     },
     {
       "id": "camera-cradle-1",
@@ -1674,8 +4149,8 @@
       "params": {},
       "position": [
         0,
-        16,
-        44.525
+        12.4,
+        53.5
       ],
       "rotation": [
         0,
@@ -1688,29 +4163,29 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main"
     },
     {
-      "id": "camera-cradle-1:camera-mount-nose-cheek-1",
-      "name": "Camera mount nose cheek",
+      "id": "camera-cradle-1:camera-mount-arm-1",
+      "name": "Camera mount arm",
       "parent": "camera-cradle-1",
       "shape": "taperedArm",
       "params": {
         "start": [
-          -10.5,
+          -10,
           0,
-          0
+          1.5
         ],
         "end": [
-          -10.254545454545456,
-          0.9090909090909101,
-          -7.524999999999999
+          -10,
+          0,
+          -9.5
         ],
-        "startWidth": 4,
-        "endWidth": 2.8,
-        "startHeight": 4,
-        "endHeight": 3.2,
+        "startWidth": 1.6,
+        "endWidth": 1.1199999999999999,
+        "startHeight": 5,
+        "endHeight": 4,
         "roll": 0,
         "bevel": 0,
         "segments": 1
@@ -1731,51 +4206,8 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main"
-    },
-    {
-      "id": "camera-cradle-1:camera-mount-nose-cheek-2",
-      "name": "Camera mount nose cheek",
-      "parent": "camera-cradle-1",
-      "shape": "taperedArm",
-      "params": {
-        "start": [
-          10.5,
-          0,
-          0
-        ],
-        "end": [
-          10.254545454545456,
-          0.9090909090909101,
-          -7.524999999999999
-        ],
-        "startWidth": 4,
-        "endWidth": 2.8,
-        "startHeight": 4,
-        "endHeight": 3.2,
-        "roll": 0,
-        "bevel": 0,
-        "segments": 1
-      },
-      "position": [
-        0,
-        0,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#d8d8d0",
-      "role": "main"
+      "color": "#34383b",
+      "role": "camera"
     },
     {
       "id": "camera-cradle-1:camera-mount-pitch-bearing-1",
@@ -1783,13 +4215,13 @@
       "parent": "camera-cradle-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 1.4,
-        "radiusTop": 1.4,
-        "height": 4,
-        "segments": 6
+        "radiusBottom": 2,
+        "radiusTop": 2,
+        "height": 3,
+        "segments": 8
       },
       "position": [
-        -9.5,
+        -9.2,
         0,
         0
       ],
@@ -1804,8 +4236,51 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
+      "color": "#2c2f32",
       "role": "motor"
+    },
+    {
+      "id": "camera-cradle-1:camera-mount-arm-2",
+      "name": "Camera mount arm",
+      "parent": "camera-cradle-1",
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          10,
+          0,
+          1.5
+        ],
+        "end": [
+          10,
+          0,
+          -9.5
+        ],
+        "startWidth": 1.6,
+        "endWidth": 1.1199999999999999,
+        "startHeight": 5,
+        "endHeight": 4,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#34383b",
+      "role": "camera"
     },
     {
       "id": "camera-cradle-1:camera-mount-pitch-bearing-2",
@@ -1813,13 +4288,13 @@
       "parent": "camera-cradle-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 1.4,
-        "radiusTop": 1.4,
-        "height": 4,
-        "segments": 6
+        "radiusBottom": 2,
+        "radiusTop": 2,
+        "height": 3,
+        "segments": 8
       },
       "position": [
-        9.5,
+        9.2,
         0,
         0
       ],
@@ -1834,7 +4309,7 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
+      "color": "#2c2f32",
       "role": "motor"
     },
     {
@@ -1845,8 +4320,8 @@
       "params": {},
       "position": [
         0,
-        16,
-        44.525
+        12.4,
+        53.5
       ],
       "rotation": [
         0,
@@ -1859,7 +4334,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#d8d8d0",
+      "color": "#cfd2d3",
       "role": "main",
       "animation": {
         "kind": "gimbal",
@@ -1872,18 +4347,18 @@
       "id": "camera-pivot-1:camera-housing-1",
       "name": "Camera housing",
       "parent": "camera-pivot-1",
-      "shape": "beveledBox",
+      "shape": "roundedBox",
       "params": {
-        "width": 17,
-        "height": 12.75,
-        "length": 11.05,
-        "bevel": 1.2750000000000001,
-        "segments": 1
+        "width": 18.6,
+        "height": 18.4,
+        "length": 12,
+        "bevel": 4,
+        "segments": 3
       },
       "position": [
         0,
-        0,
-        0
+        1.9,
+        -0.5
       ],
       "rotation": [
         0,
@@ -1896,7 +4371,7 @@
         1
       ],
       "material": "mattePlastic",
-      "color": "#20272d",
+      "color": "#34383b",
       "role": "camera"
     },
     {
@@ -1905,15 +4380,45 @@
       "parent": "camera-pivot-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 6.27,
-        "radiusTop": 6.27,
-        "height": 3,
-        "segments": 8
+        "radiusBottom": 8.1,
+        "radiusTop": 8.1,
+        "height": 3.4,
+        "segments": 24
       },
       "position": [
         0,
+        -0.6,
+        6.6
+      ],
+      "rotation": [
+        90,
         0,
-        6.2250000000000005
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#1c1f21",
+      "role": "camera"
+    },
+    {
+      "id": "camera-pivot-1:lens-ring-1",
+      "name": "Lens ring",
+      "parent": "camera-pivot-1",
+      "shape": "cylinder",
+      "params": {
+        "radiusBottom": 6.9,
+        "radiusTop": 6.9,
+        "height": 0.8,
+        "segments": 24
+      },
+      "position": [
+        0,
+        -0.6,
+        8.3
       ],
       "rotation": [
         90,
@@ -1926,24 +4431,56 @@
         1
       ],
       "material": "darkMetal",
-      "color": "#3a3f44",
-      "role": "motor"
+      "color": "#4a5054",
+      "role": "camera"
     },
     {
       "id": "camera-pivot-1:camera-optic-1",
       "name": "Camera optic",
       "parent": "camera-pivot-1",
-      "shape": "cylinder",
+      "shape": "ellipsoid",
       "params": {
-        "radiusBottom": 5.27,
-        "radiusTop": 5.27,
-        "height": 1.5,
-        "segments": 8
+        "width": 11.6,
+        "height": 11.6,
+        "length": 3.6,
+        "segments": 16,
+        "rings": 8
       },
       "position": [
         0,
+        -0.6,
+        8.5
+      ],
+      "rotation": [
         0,
-        8.125
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "cameraGlass",
+      "color": "#1b3f40",
+      "role": "camera"
+    },
+    {
+      "id": "camera-pivot-1:lens-iris-1",
+      "name": "Lens iris",
+      "parent": "camera-pivot-1",
+      "shape": "ring",
+      "params": {
+        "innerRadius": 2.9,
+        "outerRadius": 3.4,
+        "height": 0.5,
+        "segments": 16,
+        "bevel": 0
+      },
+      "position": [
+        0,
+        -0.6,
+        9.75
       ],
       "rotation": [
         90,
@@ -1955,8 +4492,8 @@
         1,
         1
       ],
-      "material": "cameraGlass",
-      "color": "#1b3441",
+      "material": "darkMetal",
+      "color": "#5b6e70",
       "role": "camera"
     },
     {
@@ -1965,14 +4502,14 @@
       "parent": null,
       "shape": "box",
       "params": {
-        "width": 6,
+        "width": 4.2,
         "height": 2,
         "length": 2
       },
       "position": [
-        -39,
-        15.4,
-        -56.96507282801886
+        -5.2,
+        15.447999999999999,
+        -59.6
       ],
       "rotation": [
         0,
@@ -1994,14 +4531,14 @@
       "parent": null,
       "shape": "box",
       "params": {
-        "width": 6,
+        "width": 4.2,
         "height": 2,
         "length": 2
       },
       "position": [
-        39,
-        15.4,
-        -56.96507282801886
+        5.2,
+        15.447999999999999,
+        -59.6
       ],
       "rotation": [
         0,
@@ -2024,11 +4561,11 @@
     {
       "node": "motor-assembly-1-1",
       "position": [
-        -39,
-        8,
-        33
+        -44.3,
+        6,
+        31.3
       ],
-      "radius": 19.505212016358225,
+      "radius": 25.2,
       "rotor": "motor-assembly-1-1:propeller-1",
       "direction": 1,
       "pusher": false
@@ -2036,11 +4573,11 @@
     {
       "node": "motor-assembly-2-1",
       "position": [
-        39,
-        8,
-        33
+        44.3,
+        6,
+        31.3
       ],
-      "radius": 19.505212016358225,
+      "radius": 25.2,
       "rotor": "motor-assembly-2-1:propeller-1",
       "direction": -1,
       "pusher": false
@@ -2048,11 +4585,11 @@
     {
       "node": "motor-assembly-3-1",
       "position": [
-        -39,
-        8,
-        -33
+        -44.3,
+        6,
+        -31.3
       ],
-      "radius": 19.505212016358225,
+      "radius": 25.2,
       "rotor": "motor-assembly-3-1:propeller-1",
       "direction": -1,
       "pusher": false
@@ -2060,11 +4597,11 @@
     {
       "node": "motor-assembly-4-1",
       "position": [
-        39,
-        8,
-        -33
+        44.3,
+        6,
+        -31.3
       ],
-      "radius": 19.505212016358225,
+      "radius": 25.2,
       "rotor": "motor-assembly-4-1:propeller-1",
       "direction": 1,
       "pusher": false
@@ -2075,8 +4612,8 @@
     "requires": "parametric primitives after Alpha 7.1"
   },
   "dimensions": [
-    66,
-    78,
-    8
+    62.6,
+    88.6,
+    6
   ]
 }

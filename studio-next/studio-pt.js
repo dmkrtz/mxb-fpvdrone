@@ -13,7 +13,7 @@ let lib=null;
 export function createPathTraced({renderer,camera,orbit,samples=160,scale=1}){
  let pt=null,ptScene=null,tracked=null,sig='',failed=false,loading=null,floorY=0,compiled=false,envTex=null;
  const geoCache=new WeakMap();
- function smooth(geometry,shape){if(!round.has(shape))return geometry;if(geoCache.has(geometry))return geoCache.get(geometry);
+ function smooth(geometry,shape){if(!round.has(shape)||geometry.userData.smooth)return geometry;if(geoCache.has(geometry))return geoCache.get(geometry);
   const g=toCreased(geometry.clone());geoCache.set(geometry,g);return g}
  let toCreased=g=>g;
  function pbr(node,mat){const base=PBR[node.material]||PBR.mattePlastic,color=new T.Color(node.color);
