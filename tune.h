@@ -106,7 +106,7 @@ static P ps[]={
  {"show_x","Menu drone: left / right","hidden",0,-150,150,5,"%+.0f cm",{0,0,0},true},   // alpha.7.2-led.15: shift of the menu drone in the menu scene (showroom.h): world X, height, world Z
  {"show_y","Menu drone: height","hidden",0,-100,150,5,"%+.0f cm",{0,0,0},true},
  {"show_z","Menu drone: forward / back","hidden",0,-150,150,5,"%+.0f cm",{0,0,0},true},
- {"show_size","Menu drone: size","hidden",70,30,250,5,"%.0f %%",{70,70,70},true},
+ {"show_size","Menu drone: size","hidden",60,30,250,5,"%.0f %%",{60,60,60},true},
  {"show_ride","Show the drone beside my rider","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // alpha.7.2-led.2: hovering next to the own bike while riding with the game camera (showroom.h)
  {"osd_telem","HUD: telemetry","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the value cells of the bottom panel
  {"osd_rider","HUD: rider information","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the rider plate
