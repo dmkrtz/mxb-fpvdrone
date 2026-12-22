@@ -87,6 +87,6 @@ const variants=[{},
  {armLength:1.4,bodyWidth:.8,bodyHeight:1.25,bodyLength:.8,guards:false,accessories:false}];
 if(process.argv[1].endsWith('check_studio_connectivity.mjs')){
  let bad=0,total=0;const verbose=process.argv.includes('--verbose');
- for(const def of catalog){if(def.legacy!==undefined)continue;for(const [vi,v] of variants.entries()){total++;let doc;try{doc=createDocument(def,v)}catch(e){console.log('ERR',def.id,vi,e.message);bad++;continue}
+ for(const def of catalog){if(def.legacy!==undefined)continue;if(process.env.ONLY&&!process.env.ONLY.split(',').includes(def.id))continue;for(const [vi,v] of variants.entries()){total++;let doc;try{doc=createDocument(def,v)}catch(e){console.log('ERR',def.id,vi,e.message);bad++;continue}
   const f=check(doc).concat(propellerIntrusions(doc).map(x=>'IN-DISC '+x)).concat(hiddenLeds(doc).map(x=>'HIDDEN '+x));if(f.length){bad++;console.log(def.id,'variant',vi,'floating:',f.length);if(verbose||vi===0)console.log('   '+f.join('\n   '))}}}
  console.log(bad?`FAIL ${bad}/${total} model variants have floating parts`:`PASS ${total} model variants fully connected`);process.exit(bad?1:0)}

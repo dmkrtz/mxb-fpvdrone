@@ -481,10 +481,10 @@
       "parent": "motor-assembly-1-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 48.58351868862637,
-        "outerRadius": 50.88351868862637,
+        "innerRadius": 47.880557973731236,
+        "outerRadius": 50.18055797373123,
         "height": 4,
-        "segments": 16,
+        "segments": 32,
         "bevel": 0
       },
       "position": [
@@ -750,10 +750,10 @@
       "parent": "motor-assembly-2-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 48.58351868862637,
-        "outerRadius": 50.88351868862637,
+        "innerRadius": 47.880557973731236,
+        "outerRadius": 50.18055797373123,
         "height": 4,
-        "segments": 16,
+        "segments": 32,
         "bevel": 0
       },
       "position": [
@@ -1017,10 +1017,10 @@
       "parent": "motor-assembly-3-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 48.58351868862637,
-        "outerRadius": 50.88351868862637,
+        "innerRadius": 47.880557973731236,
+        "outerRadius": 50.18055797373123,
         "height": 4,
-        "segments": 16,
+        "segments": 32,
         "bevel": 0
       },
       "position": [
@@ -1286,10 +1286,10 @@
       "parent": "motor-assembly-4-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 48.58351868862637,
-        "outerRadius": 50.88351868862637,
+        "innerRadius": 47.880557973731236,
+        "outerRadius": 50.18055797373123,
         "height": 4,
-        "segments": 16,
+        "segments": 32,
         "bevel": 0
       },
       "position": [
@@ -1720,7 +1720,7 @@
       "position": [
         -58,
         -5,
-        -105.73351868862636
+        -105.03055797373123
       ],
       "rotation": [
         0,
@@ -1749,7 +1749,7 @@
       "position": [
         58,
         -5,
-        -105.73351868862636
+        -105.03055797373123
       ],
       "rotation": [
         0,

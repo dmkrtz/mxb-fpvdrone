@@ -81,7 +81,7 @@
       "parent": null,
       "shape": "profileHull",
       "params": {
-        "segments": 1,
+        "segments": 3,
         "sections": [
           {
             "z": -65,
@@ -91,7 +91,7 @@
             "x": 0,
             "top": 4,
             "bottom": 3.5999999999999996,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": -39,
@@ -101,7 +101,7 @@
             "x": 0,
             "top": 5.4,
             "bottom": 4.859999999999999,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 0,
@@ -111,7 +111,7 @@
             "x": 0,
             "top": 6.4,
             "bottom": 5.76,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 39,
@@ -121,7 +121,7 @@
             "x": 0,
             "top": 5.800000000000001,
             "bottom": 5.22,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 65,
@@ -131,7 +131,7 @@
             "x": 0,
             "top": 4.2,
             "bottom": 3.78,
-            "roundness": 0
+            "roundness": 0.55
           }
         ]
       },
@@ -163,7 +163,7 @@
         "width": 29,
         "height": 5,
         "length": 48,
-        "bevel": 2,
+        "bevel": 3,
         "segments": 1
       },
       "position": [
@@ -1421,11 +1421,11 @@
         "radiusBottom": 3.4,
         "radiusTop": 3.4,
         "height": 1.2,
-        "segments": 8
+        "segments": 16
       },
       "position": [
-        -16.153076923076924,
-        84.87692307692306,
+        -8.81076923076923,
+        84.47692307692307,
         40
       ],
       "rotation": [
@@ -1451,11 +1451,11 @@
         "radiusBottom": 3.4,
         "radiusTop": 3.4,
         "height": 1.2,
-        "segments": 8
+        "segments": 16
       },
       "position": [
-        16.153076923076924,
-        84.87692307692306,
+        8.81076923076923,
+        84.47692307692307,
         40
       ],
       "rotation": [

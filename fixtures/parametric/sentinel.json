@@ -81,7 +81,7 @@
       "parent": null,
       "shape": "profileHull",
       "params": {
-        "segments": 1,
+        "segments": 3,
         "sections": [
           {
             "z": -130,
@@ -91,7 +91,7 @@
             "x": 0,
             "top": 6,
             "bottom": 5.3999999999999995,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": -95,
@@ -101,7 +101,7 @@
             "x": 0,
             "top": 9.200000000000001,
             "bottom": 8.28,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": -12,
@@ -111,7 +111,7 @@
             "x": 0,
             "top": 10.600000000000001,
             "bottom": 9.54,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 74,
@@ -121,7 +121,7 @@
             "x": 0,
             "top": 9.4,
             "bottom": 8.459999999999999,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 117,
@@ -131,7 +131,7 @@
             "x": 0,
             "top": 6.800000000000001,
             "bottom": 6.12,
-            "roundness": 0
+            "roundness": 0.55
           }
         ]
       },
@@ -163,7 +163,7 @@
         "width": 29,
         "height": 5,
         "length": 48,
-        "bevel": 2,
+        "bevel": 3,
         "segments": 1
       },
       "position": [
@@ -1709,11 +1709,11 @@
         "radiusBottom": 3.4,
         "radiusTop": 3.4,
         "height": 1.2,
-        "segments": 8
+        "segments": 16
       },
       "position": [
-        -22,
-        150.83488372093024,
+        -12.466046511627907,
+        150.43488372093023,
         40
       ],
       "rotation": [
@@ -1739,11 +1739,11 @@
         "radiusBottom": 3.4,
         "radiusTop": 3.4,
         "height": 1.2,
-        "segments": 8
+        "segments": 16
       },
       "position": [
-        22,
-        150.83488372093024,
+        12.466046511627907,
+        150.43488372093023,
         40
       ],
       "rotation": [

@@ -81,7 +81,7 @@
       "parent": null,
       "shape": "profileHull",
       "params": {
-        "segments": 1,
+        "segments": 3,
         "sections": [
           {
             "z": -76,
@@ -91,7 +91,7 @@
             "x": 0,
             "top": 3.4000000000000004,
             "bottom": 3.06,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": -58,
@@ -101,7 +101,7 @@
             "x": 0,
             "top": 5.6000000000000005,
             "bottom": 5.04,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": -15,
@@ -111,7 +111,7 @@
             "x": 0,
             "top": 7.2,
             "bottom": 6.4799999999999995,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 30,
@@ -121,7 +121,7 @@
             "x": 0,
             "top": 6.800000000000001,
             "bottom": 6.12,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 61,
@@ -131,7 +131,7 @@
             "x": 0,
             "top": 5.2,
             "bottom": 4.68,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 72,
@@ -141,7 +141,7 @@
             "x": 0,
             "top": 3.6,
             "bottom": 3.2399999999999998,
-            "roundness": 0
+            "roundness": 0.55
           }
         ]
       },
@@ -173,7 +173,7 @@
         "width": 29,
         "height": 5,
         "length": 48,
-        "bevel": 2,
+        "bevel": 3,
         "segments": 1
       },
       "position": [
@@ -1925,11 +1925,11 @@
         "radiusBottom": 3.4,
         "radiusTop": 3.4,
         "height": 1.2,
-        "segments": 8
+        "segments": 16
       },
       "position": [
-        -13.46258064516129,
-        46.541935483870965,
+        -7.3432258064516125,
+        46.14193548387097,
         40
       ],
       "rotation": [
@@ -1955,11 +1955,11 @@
         "radiusBottom": 3.4,
         "radiusTop": 3.4,
         "height": 1.2,
-        "segments": 8
+        "segments": 16
       },
       "position": [
-        13.46258064516129,
-        46.541935483870965,
+        7.3432258064516125,
+        46.14193548387097,
         40
       ],
       "rotation": [

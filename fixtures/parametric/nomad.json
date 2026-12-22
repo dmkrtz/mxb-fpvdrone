@@ -1375,7 +1375,7 @@
         "radiusBottom": 3.5,
         "radiusTop": 3.5,
         "height": 7,
-        "segments": 8
+        "segments": 16
       },
       "position": [
         -27.6,
@@ -1450,7 +1450,7 @@
         "radiusBottom": 3.5,
         "radiusTop": 3.5,
         "height": 7,
-        "segments": 8
+        "segments": 16
       },
       "position": [
         27.6,

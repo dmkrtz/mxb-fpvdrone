@@ -556,7 +556,7 @@
         "radiusBottom": 10,
         "radiusTop": 10,
         "height": 13,
-        "segments": 8
+        "segments": 16
       },
       "position": [
         0,
@@ -948,7 +948,7 @@
         "radiusBottom": 10,
         "radiusTop": 10,
         "height": 13,
-        "segments": 8
+        "segments": 16
       },
       "position": [
         0,
@@ -1338,7 +1338,7 @@
         "radiusBottom": 10,
         "radiusTop": 10,
         "height": 13,
-        "segments": 8
+        "segments": 16
       },
       "position": [
         0,
@@ -1730,7 +1730,7 @@
         "radiusBottom": 10,
         "radiusTop": 10,
         "height": 13,
-        "segments": 8
+        "segments": 16
       },
       "position": [
         0,

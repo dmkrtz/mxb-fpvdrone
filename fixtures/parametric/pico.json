@@ -79,11 +79,13 @@
       "id": "bottom-carbon-plate-1",
       "name": "Bottom carbon plate",
       "parent": null,
-      "shape": "box",
+      "shape": "beveledBox",
       "params": {
         "width": 18,
         "height": 3,
-        "length": 33
+        "length": 33,
+        "bevel": 1.4,
+        "segments": 1
       },
       "position": [
         0,
@@ -108,11 +110,13 @@
       "id": "upper-carbon-plate-1",
       "name": "Upper carbon plate",
       "parent": null,
-      "shape": "box",
+      "shape": "beveledBox",
       "params": {
         "width": 15,
         "height": 3,
-        "length": 27
+        "length": 27,
+        "bevel": 1.4,
+        "segments": 1
       },
       "position": [
         0,
@@ -197,18 +201,18 @@
       "id": "lipo-battery-1",
       "name": "LiPo battery",
       "parent": null,
-      "shape": "beveledBox",
+      "shape": "roundedBox",
       "params": {
-        "width": 14.76,
-        "height": 10.66,
-        "length": 18.150000000000002,
-        "bevel": 2,
-        "segments": 1
+        "width": 12.959999999999999,
+        "height": 8.06,
+        "length": 13.86,
+        "bevel": 3,
+        "segments": 2
       },
       "position": [
         0,
-        19.5,
-        -8
+        15.6,
+        -11
       ],
       "rotation": [
         0,
@@ -225,78 +229,21 @@
       "role": "secondary"
     },
     {
-      "id": "battery-strap-1",
-      "name": "Battery strap",
-      "parent": null,
-      "shape": "box",
-      "params": {
-        "width": 21,
-        "height": 12.35,
-        "length": 5
-      },
-      "position": [
-        0,
-        18.849999999999998,
-        -6.6000000000000005
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#cfd2d5",
-      "role": "frame"
-    },
-    {
-      "id": "battery-strap-2",
-      "name": "Battery strap",
-      "parent": null,
-      "shape": "box",
-      "params": {
-        "width": 21,
-        "height": 12.35,
-        "length": 5
-      },
-      "position": [
-        0,
-        18.849999999999998,
-        3.96
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": "mattePlastic",
-      "color": "#cfd2d5",
-      "role": "frame"
-    },
-    {
       "id": "micro-canopy-1",
       "name": "Micro canopy",
       "parent": null,
-      "shape": "wedge",
+      "shape": "ellipsoid",
       "params": {
-        "width": 20,
-        "height": 15,
-        "length": 25,
-        "frontHeight": 7
+        "width": 17,
+        "height": 11,
+        "length": 32,
+        "segments": 24,
+        "rings": 10
       },
       "position": [
         0,
-        21.7,
-        2
+        19.7,
+        5
       ],
       "rotation": [
         0,
@@ -511,10 +458,10 @@
       "parent": "motor-assembly-1-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 10.724914687230326,
-        "outerRadius": 13.024914687230325,
+        "innerRadius": 10.249353438238375,
+        "outerRadius": 12.549353438238374,
         "height": 4,
-        "segments": 10,
+        "segments": 32,
         "bevel": 0
       },
       "position": [
@@ -780,10 +727,10 @@
       "parent": "motor-assembly-2-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 10.724914687230326,
-        "outerRadius": 13.024914687230325,
+        "innerRadius": 10.249353438238375,
+        "outerRadius": 12.549353438238374,
         "height": 4,
-        "segments": 10,
+        "segments": 32,
         "bevel": 0
       },
       "position": [
@@ -1047,10 +994,10 @@
       "parent": "motor-assembly-3-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 10.724914687230326,
-        "outerRadius": 13.024914687230325,
+        "innerRadius": 10.249353438238375,
+        "outerRadius": 12.549353438238374,
         "height": 4,
-        "segments": 10,
+        "segments": 32,
         "bevel": 0
       },
       "position": [
@@ -1316,10 +1263,10 @@
       "parent": "motor-assembly-4-1",
       "shape": "ring",
       "params": {
-        "innerRadius": 10.724914687230326,
-        "outerRadius": 13.024914687230325,
+        "innerRadius": 10.249353438238375,
+        "outerRadius": 12.549353438238374,
         "height": 4,
-        "segments": 10,
+        "segments": 32,
         "bevel": 0
       },
       "position": [
@@ -1506,7 +1453,7 @@
         "start": [
           -6,
           0,
-          -3.5
+          0
         ],
         "end": [
           -5,
@@ -1549,7 +1496,7 @@
         "start": [
           6,
           0,
-          -3.5
+          0
         ],
         "end": [
           5,
@@ -1678,11 +1625,13 @@
       "id": "camera-pivot-1:camera-housing-1",
       "name": "Camera housing",
       "parent": "camera-pivot-1",
-      "shape": "box",
+      "shape": "beveledBox",
       "params": {
         "width": 10,
         "height": 8,
-        "length": 7
+        "length": 7,
+        "bevel": 1.8,
+        "segments": 1
       },
       "position": [
         0,
@@ -1776,7 +1725,7 @@
       "position": [
         -20,
         11.4,
-        -31.874914687230326
+        -31.399353438238375
       ],
       "rotation": [
         0,
@@ -1805,7 +1754,7 @@
       "position": [
         20,
         11.4,
-        -31.874914687230326
+        -31.399353438238375
       ],
       "rotation": [
         0,
