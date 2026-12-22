@@ -14,6 +14,7 @@ static bool rideOn(){return tune::g("show_ride")>.5f&&*H->stage==2&&!drone::enab
 // above and beside the middle of the picture, turned toward the viewer. Otherwise osd.h draws the turntable panel.
 // menufocus.h: while MXB-UI circles the drone with the menu camera, it holds still: fixed heading, no drift
 static bool hold;static float holdYaw;
+static float now[4];static ULONGLONG nowAt;   // where the menu drone was drawn last (x y z, heading), and when: menufocus.h keeps the camera on it
 // (main menu only: MXB-UI, when there, says which menu shows - in the bike selection the drone would hang in front of the rider)
 static bool menuOn(){return tune::g("show_menu")>.5f&&*H->stage==0&&tune::barPage!=0&&!drone::enabled&&chase::frame.count==0&&H->frame3d->haveProj;}
 static bool anchorOk(){return menuOn()&&online::sceneSeen;}
@@ -81,6 +82,7 @@ static void drawMenu(){
         for(int i=0;i<4;i++)c[i]=P[i]*v[0]+P[4+i]*v[1]+P[8+i]*v[2]+P[12+i]*v[3];
         fx::note("showroom: drone at %.2f %.2f %.2f, view z %.2f, ndc %.2f %.2f w %.2f\n",p[0],p[1],p[2],v[2],c[3]!=0?c[0]/c[3]:0.f,c[3]!=0?c[1]/c[3]:0.f,c[3]);}}
     if(hold)model::lensSkip=.12f;   // (up close on purpose)
+    memcpy(now,p,4*sizeof(float));nowAt=GetTickCount64();
     model::drawRemote(p,rtmodel::active?&rtmodel::cur:nullptr,view,eye,cam);
     model::lensSkip=.5f;
 }
