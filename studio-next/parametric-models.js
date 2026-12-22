@@ -112,7 +112,11 @@ export function createDocument(def,options={}){
  }
  if(o.antennas)for(const s of [-1,1]){const hz=zIn(-42),hh=hp&&hullAt(hz),bx=Math.min(13,hp?hh.width*.3:pl[0]*.3),by=hp?hh.top-2:pl[2]*.6,bz=hp?hz:-Math.min(42,pl[1]*.4),e=[s*(bx+15),by+46,bz-23];beam('Antenna',[s*bx,by,bz],e,2,2,'frame');cyl('Antenna cap',3.5,7,e,'accent')}
  if(o.accessories&&profiles[def.id]&&!['scout','orbit'].includes(def.id))for(const s of [-1,1]){{const sz=zIn(40),h=hullAt(sz);cyl('Recessed obstacle sensor',3.4,1.2,[s*Math.min(22,h.width*.22),h.top-.2,sz],'camera')}}
- for(const s of [-1,1]){const z=hp?zIn(-30):-Math.min(30,pl[1]*.4),h=hp&&hullAt(z),n=box('Navigation LED',[6,2,3],[s*Math.min(22,hp?h.width*.26:pl[0]*.3),hp?h.top+.3:pl[2]+1.4,z],'led');doc.nodes.at(-1).material='emissiveLED'}
+ if(o.guards){ // ducted: the rear duct rings hide the hull, so the lights sit on top of the rear rings
+  const ry=['orbit','halo'].includes(def.id)?-7:(def.prop<3?5.4:8.6),orb=def.id==='orbit',ringH=orb?6:4,rm=(radius+(orb?5.5:2.5))*(orb?.98:1);
+  for(const s of [-1,1]){const m=motorCoords[s<0?2:3];box('Navigation LED',[6,2,3],[m[0],m[1]+ry+ringH/2,m[2]-rm],'led');doc.nodes.at(-1).material='emissiveLED'}
+ }else
+ for(const s of [-1,1]){const z=hp?hp[0][0]*o.bodyLength+5:-(pl[1]/2-4),h=hp&&hullAt(z),n=box('Navigation LED',[6,2,3],[s*Math.min(22,hp?h.width*.26:pl[0]*.3),hp?h.top+.3:pl[2]+1.4,z],'led');doc.nodes.at(-1).material='emissiveLED'}
  const roots=doc.nodes.filter(n=>!n.parent),point=n=>n.shape==='taperedArm'?n.params.end:n.position;
  for(const left of roots.filter(n=>point(n)[0]<-0.01)){const a=point(left),right=roots.find(n=>n.name===left.name&&n.shape===left.shape&&Math.abs(point(n)[0]+a[0])<.001&&Math.abs(point(n)[1]-a[1])<.001&&Math.abs(point(n)[2]-a[2])<.001);if(right){right.mirrorOf=left.id;right.mirrorAxis='x'}}
  doc.dimensions=[Math.max(...motorCoords.map(p=>Math.abs(p[2])))*2,Math.max(...motorCoords.map(p=>Math.abs(p[0])))*2,Math.max(...motorCoords.map(p=>p[1]))];return JSON.parse(JSON.stringify(doc));

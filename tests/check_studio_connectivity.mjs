@@ -54,6 +54,10 @@ export function check(doc){
  const main=[...sizes.entries()].sort((a,b)=>b[1]-a[1])[0][0];
  return parts.filter((p,i)=>find(i)!==main).map(p=>p.node.name+' ['+p.node.id+']');
 }
+// LEDs must be visible from outside: some point of the LED has a clear ray upward (+Y) or backward (-Z) to the open air.
+function rayHits(o,d,tris){for(const [a,b,c] of tris){const e1=b.map((v,i)=>v-a[i]),e2=c.map((v,i)=>v-a[i]),h=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]],det=e1[0]*h[0]+e1[1]*h[1]+e1[2]*h[2];if(Math.abs(det)<1e-9)continue;const f=1/det,sv=o.map((v,i)=>v-a[i]),u=f*(sv[0]*h[0]+sv[1]*h[1]+sv[2]*h[2]);if(u<0||u>1)continue;const q=[sv[1]*e1[2]-sv[2]*e1[1],sv[2]*e1[0]-sv[0]*e1[2],sv[0]*e1[1]-sv[1]*e1[0]],v=f*(d[0]*q[0]+d[1]*q[1]+d[2]*q[2]);if(v<0||u+v>1)continue;if(f*(e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2])>0.05)return true}return false}
+export function hiddenLeds(doc){const parts=worldParts(doc),others=parts.filter(p=>p.node.material!=='emissiveLED'&&!p.node.animation&&p.node.shape!=='propeller').flatMap(p=>p.tris),bad=[];
+ for(const p of parts.filter(p=>p.node.material==='emissiveLED')){const pts=samples(p.tris,1.5);const vis=pts.filter(q=>!rayHits(q,[0,1,0],others)||!rayHits(q,[0,0,-1],others)).length/pts.length;if(vis<.15)bad.push(p.node.id+' ('+Math.round(vis*100)+'% visible)')}return bad}
 const variants=[{},{armLength:.6,armThickness:.6,bodyWidth:.6,bodyHeight:.6,bodyLength:.6,motorSize:.6,propellerSize:.6},{armLength:1.6,armThickness:1.6,bodyWidth:1.6,bodyHeight:1.6,bodyLength:1.6,motorSize:1.6,propellerSize:1.3},{armLength:1.5,bodyWidth:.7,bodyLength:1.4},{armLength:.7,bodyWidth:1.5,bodyHeight:1.4},{cameraPosition:6,cameraTilt:-30},
  // real Studio slider extremes, with every optional part switched on
  {armLength:.85,armThickness:.65,bodyWidth:.8,bodyHeight:.8,bodyLength:.8,motorSize:.75,propellerSize:.75,cameraPosition:-10,cameraTilt:-65,guards:true,antennas:true,actionCamera:true,blades:5},
@@ -63,5 +67,5 @@ const variants=[{},{armLength:.6,armThickness:.6,bodyWidth:.6,bodyHeight:.6,body
 if(process.argv[1].endsWith('check_studio_connectivity.mjs')){
  let bad=0,total=0;const verbose=process.argv.includes('--verbose');
  for(const def of catalog){if(def.legacy!==undefined)continue;for(const [vi,v] of variants.entries()){total++;let doc;try{doc=createDocument(def,v)}catch(e){console.log('ERR',def.id,vi,e.message);bad++;continue}
-  const f=check(doc);if(f.length){bad++;console.log(def.id,'variant',vi,'floating:',f.length);if(verbose||vi===0)console.log('   '+f.join('\n   '))}}}
+  const f=check(doc).concat(hiddenLeds(doc).map(x=>'HIDDEN '+x));if(f.length){bad++;console.log(def.id,'variant',vi,'floating:',f.length);if(verbose||vi===0)console.log('   '+f.join('\n   '))}}}
  console.log(bad?`FAIL ${bad}/${total} model variants have floating parts`:`PASS ${total} model variants fully connected`);process.exit(bad?1:0)}
