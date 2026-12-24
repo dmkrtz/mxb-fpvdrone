@@ -17,18 +17,19 @@ static CreateShader createShader;static ShaderSource shaderSource;static Compile
 static CreateProgram createProgram;static AttachShader attachShader;static LinkProgram linkProgram;static GetProgramiv getProgramiv;static GetUniformLocation getLoc;
 static Uniform1f u1f;static Uniform1i u1i;static Uniform2f u2f;static Uniform3f u3f;
 static GLuint prog,tex;static int texW,texH;static bool failed;static unsigned gen=~0u;
-static GLint lTex,lPr,lTh,lTr,lUp,lH;
+static GLint lTex,lPr,lTh,lTr,lUp,lH,lSub;
 static float prevView[16];static bool havePrev;
 static double lastT;
 static const char* VS="void main(){gl_Position=gl_Vertex;gl_TexCoord[0]=gl_MultiTexCoord0;}";
 static const char* FS=
-"uniform sampler2D tex;uniform vec2 pr;uniform vec3 th;uniform vec3 tr;uniform vec3 up;uniform float h;\n"
+"uniform sampler2D tex;uniform vec2 pr;uniform vec3 th;uniform vec3 tr;uniform vec3 up;uniform float h;uniform vec3 sub;\n"
 "void main(){\n"
 " vec2 uv=gl_TexCoord[0].xy;vec2 nd=uv*2.0-1.0;\n"
 " vec3 p=vec3(nd.x/pr.x,nd.y/pr.y,-1.0);\n"
 " float c=-dot(normalize(p),up);\n"
 " float d=25.0;if(c>0.03)d=min(h/c,25.0);d=max(d,1.0);\n"
 " vec3 dp=cross(th,p)-tr/d;\n"
+" if(sub.z>0.0){float m=length(p.xy-sub.xy)*sub.z;dp*=smoothstep(1.5,4.0,m);}\n"
 " vec3 sum=vec3(0.0);\n"
 " for(int i=0;i<16;i++){\n"
 "  float s=(float(i)+0.5)/16.0-0.5;\n"
@@ -48,7 +49,7 @@ static bool build(){
     shaderSource(f,1,&FS,nullptr);compileShader(f);getShaderiv(f,0x8B81,&ok);
     if(!ok){char b[512]="";if(getLog)getLog(f,512,nullptr,b);fx::note("blur: fragment shader failed: %s\n",b);return false;}
     prog=createProgram();attachShader(prog,v);attachShader(prog,f);linkProgram(prog);getProgramiv(prog,0x8B82,&ok);if(!ok){fx::note("blur: link failed\n");return false;}
-    lTex=getLoc(prog,"tex");lPr=getLoc(prog,"pr");lTh=getLoc(prog,"th");lTr=getLoc(prog,"tr");lUp=getLoc(prog,"up");lH=getLoc(prog,"h");
+    lTex=getLoc(prog,"tex");lPr=getLoc(prog,"pr");lTh=getLoc(prog,"th");lTr=getLoc(prog,"tr");lUp=getLoc(prog,"up");lH=getLoc(prog,"h");lSub=getLoc(prog,"sub");
     fx::note("blur: shader ready\n");return true;
 }
 // Call from overlay(), after the GL state is saved and set up (texture unit 0 active, no depth test, no blend change needed). w,h: client size.
@@ -90,8 +91,15 @@ static void draw(int w,int h){
     // world "up" in view space = the Y column of the rotation; the camera's height above the ground
     float up[3]={cur[4],cur[5],cur[6]};float ul=sqrtf(up[0]*up[0]+up[1]*up[1]+up[2]*up[2]);if(ul>1e-3f){for(float& x:up)x/=ul;}
     float fl=ground::floorAt(drone::eye[0],drone::eye[2]);float hh=fl>-1e8f?drone::eye[1]-fl:2.f;hh=std::clamp(hh,.3f,60.f);
+    // The rider the drone follows / watches / locks on stays sharp: its surroundings (1.5 m round it, fading out to 4 m) are not smeared, everything else is.
+    float sub[3]={0,0,0};
+    if(chase::mode)for(int i=0;i<chase::frame.count;i++)if(chase::frame.riders[i].id==chase::id){
+        auto pt=chase::point(chase::frame.riders[i]);float wp[3]={pt.x,pt.y,pt.z},v[3];
+        for(int r=0;r<3;r++)v[r]=cur[0*4+r]*wp[0]+cur[1*4+r]*wp[1]+cur[2*4+r]*wp[2]+cur[12+r];
+        if(v[2]<-.5f&&std::isfinite(v[0])&&std::isfinite(v[1])){sub[0]=v[0]/-v[2];sub[1]=v[1]/-v[2];sub[2]=sqrtf(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);}
+        break;}
     typedef void(APIENTRY*UseProgram_)(GLuint);static UseProgram_ useP=(UseProgram_)wglGetProcAddress("glUseProgram");
-    useP(prog);u1i(lTex,0);u2f(lPr,P[0],P[5]);u3f(lTh,th[0],th[1],th[2]);u3f(lTr,tr[0],tr[1],tr[2]);u3f(lUp,up[0],up[1],up[2]);u1f(lH,hh);
+    useP(prog);u1i(lTex,0);u2f(lPr,P[0],P[5]);u3f(lTh,th[0],th[1],th[2]);u3f(lTr,tr[0],tr[1],tr[2]);u3f(lUp,up[0],up[1],up[2]);u1f(lH,hh);u3f(lSub,sub[0],sub[1],sub[2]);
     glDisable(GL_BLEND);glEnable(GL_TEXTURE_2D);
     glBegin(GL_QUADS);glTexCoord2f(0,0);glVertex2f(-1,-1);glTexCoord2f(1,0);glVertex2f(1,-1);glTexCoord2f(1,1);glVertex2f(1,1);glTexCoord2f(0,1);glVertex2f(-1,1);glEnd();
     glDisable(GL_TEXTURE_2D);useP(0);glEnable(GL_BLEND);
