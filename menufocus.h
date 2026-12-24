@@ -36,7 +36,7 @@ static void begin(){
     const float* W=H->camera->game;
     for(float x:{W[3],W[7],W[11]})if(!std::isfinite(x))return;
     showroom::anchorPose(p,sz);
-    showroom::holdYaw=atan2f(W[3]-p[0],W[11]-p[2]);   // the drone faces the player's view when pressed, then holds still
+    showroom::holdYaw=atan2f(-p[0],-p[2]);   // the drone looks at the bike (world origin), then holds still
     showroom::hold=true;active=true;since=GetTickCount64();seenAny=false;
     const bool open=tune::uiWindow();editor=tune::uiOpen("design")&&!open;   // beside it: the drone's own page, changes show on it at once (a window the player had open stays theirs)
     fx::note("menufocus: on, drone %.2f %.2f %.2f, editor %s\n",p[0],p[1],p[2],editor?"opened":open?"was open":"not available");

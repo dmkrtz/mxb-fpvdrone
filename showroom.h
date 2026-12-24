@@ -32,11 +32,10 @@ static void drawMenu(){
     if(!menuScene())return;
     const float* W=H->camera->game;
     float eye[3]={W[3],W[7],W[11]};for(float x:eye)if(!std::isfinite(x))return;
-    float f[3]={W[2],W[6],W[10]},r[3]={W[0],W[4],W[8]},u[3]={W[1],W[5],W[9]};
     // World-fixed: the menu bike stands at the world origin and the menu camera orbits it (show mode, home camera, zoom). The point is above and behind the
     // rear wheel on the side the standard menu view shows at the left (taken from that view: camera -1.30 1.03 -1.93, 2.6 m ahead, 0.7 left, 0.45 up).
     float p[6]={0,0,0,0,0,0},sz=.6f;anchorPose(p,sz);
-    p[3]=atan2f(eye[0]-p[0],eye[2]-p[2]);p[4]=0;p[5]=.2f;
+    p[3]=atan2f(-p[0],-p[2]);p[4]=0;p[5]=.2f;   // nose toward the bike (world origin), whatever the camera does
     // Motion (setting show_motion): 0 hover (default), 1 still, 2 tricks. Own clock tm: it stops while the menu focus holds the drone, but a trick that has
     // started is finished first, so a flip never freezes upside down.
     static float tm=0;static ULONGLONG last=0;
@@ -49,13 +48,13 @@ static void drawMenu(){
      if(motion==2&&!hold&&!inTrick){float c=std::fmod(tm,cyc);inTrick=c>=trickStart&&c<trickStart+trickLen;}}
     {static bool was=false;if(inTrick!=was){was=inTrick;static const char* const nm[3]={"roll","backflip","loop"};fx::note("showroom: trick %s %s%s\n",nm[int((inTrick?tm:std::max(0.f,tm-trickLen))/cyc)%3],inTrick?"starts":"ends",hold?" (menu focus)":"");}}
     float t=tm;
-    if(motion==1){p[4]=0;p[5]=.14f;}   // still: a fixed pose, turned toward the viewer
+    if(motion==1){p[4]=0;p[5]=.14f;}   // still: a fixed pose, nose toward the bike
     else{
         // hovering like a real quad on a gentle breeze: slow, uneven drift (two sines each, unrelated periods), small bank / tilt changes, a small yaw wander
         float dx=.05f*sinf(t*.61f)+.03f*sinf(t*1.37f+1.f),dz=.05f*sinf(t*.47f+2.f)+.03f*sinf(t*1.13f),dy=.035f*sinf(t*1.21f)+.02f*sinf(t*2.3f+.5f);
-        for(int i=0;i<3;i++)p[i]+=r[i]*dx+f[i]*dz;
+        p[0]+=dx;p[2]+=dz;   // (world axes: the drift does not turn with the camera)
         p[1]+=dy;p[3]+=.18f*sinf(t*.31f)+.07f*sinf(t*.83f);p[4]=.07f*sinf(t*.71f+.3f)+.03f*sinf(t*1.7f);p[5]=.14f+.05f*sinf(t*.9f)+.02f*sinf(t*2.1f);
-        if(motion==2){   // tricks: roll, backflip, loop in turn, each a smooth 360 degrees in ~2 s, around its own spot (loop radius 0.22 m, nose toward the viewer)
+        if(motion==2){   // tricks: roll, backflip, loop in turn, each a smooth 360 degrees in ~2 s, around its own spot (loop radius 0.22 m, nose toward the bike)
             const float c=std::fmod(t,cyc),u=std::clamp((c-trickStart)/trickLen,0.f,1.f),e=u*u*(3.f-2.f*u),TAU=6.2831853f;
             const int k=int(t/cyc)%3;
             if(inTrick||(c>=trickStart&&u<1.f)){
