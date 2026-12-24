@@ -39,6 +39,7 @@ static void note(const char* format,...){
 #include "model.h"
 #include "osd.h"
 #include "online.h"
+#include "blur.h"
 #include "showroom.h"
 #include "menufocus.h"
 #include "buzz.h"
@@ -95,7 +96,8 @@ static void overlay(HDC dc){
         glDisable(GL_TEXTURE_GEN_S);glDisable(GL_TEXTURE_GEN_T);glDisable(GL_TEXTURE_GEN_R);glDisable(GL_TEXTURE_GEN_Q);}
     glMatrixMode(GL_TEXTURE);glPushMatrix();glLoadIdentity();glMatrixMode(GL_MODELVIEW);
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
-    if(drone::enabled){try{shadow::draw();}catch(...){}
+    if(drone::enabled){try{blur::draw(rc.right,rc.bottom);}catch(...){}   // motion blur of the finished picture (mb_on), before the drone and the OSD
+    try{shadow::draw();}catch(...){}
     try{model::draw();}catch(...){}
     try{model::aimCross();}catch(...){}}
     try{showroom::drawRide();}catch(...){}   // alpha.7.2-led.2: own drone beside the own rider (show_ride)

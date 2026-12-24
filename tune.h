@@ -110,6 +110,9 @@ static P ps[]={
  {"show_motion","Menu drone: motion","showroom",0,0,2,1,"%.0f",{0,0,0},true},   // 0 Hover, 1 Still, 2 Tricks (showroom.h); the drone is always shown at its true 1:1 size
  {"glow_size","LED glow: size","showroom",100,0,300,10,"%.0f %%",{100,100,100},true},   // alpha.7.2-led.21: halo around lit emissive LEDs (parametric_draw.h), 0 = off
  {"glow_str","LED glow: strength","showroom",100,0,200,10,"%.0f %%",{100,100,100},true},
+ {"mb_on","Motion blur","showroom",0,0,1,1,"%.0f",{0,0,0},true},   // camera motion blur (blur.h), off by default
+ {"mb_strength","Motion blur: strength","showroom",1,0,5,.1f,"%.1fx",{1,1,1},true},
+ {"mb_shutter","Motion blur: shutter angle","showroom",180,0,720,10,"%.0f deg",{180,180,180},true},
  {"show_ride","Show the drone beside my rider","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // alpha.7.2-led.2: hovering next to the own bike while riding with the game camera (showroom.h)
  {"osd_telem","HUD: telemetry","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the value cells of the bottom panel
  {"osd_rider","HUD: rider information","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // alpha.6.1: the rider plate
@@ -468,7 +471,8 @@ static std::string json(){
                     p.id,p.label,p.v,p.mn,p.mx,p.st,tx,fabsf(p.v-p.def[1])>1e-4f?"true":"false");return std::string(b);}return std::string();};
              s+=sl("show_x")+sl("show_z")+sl("show_y");
              s+=std::string(",{\"type\":\"choice\",\"id\":\"show_motion\",\"label\":\"Menu drone: motion\",\"style\":\"dropdown\",\"value\":")+std::to_string(int(g("show_motion")+.5f))+",\"options\":[\"Hover\",\"Still\",\"Tricks\"]}";
-             s+=std::string(",{\"type\":\"heading\",\"label\":\"LED glow\"}")+sl("glow_size")+sl("glow_str");}
+             s+=std::string(",{\"type\":\"heading\",\"label\":\"LED glow\"}")+sl("glow_size")+sl("glow_str");
+             s+=std::string(",{\"type\":\"heading\",\"label\":\"Motion blur\"},{\"type\":\"toggle\",\"id\":\"mb_on\",\"label\":\"Camera motion blur (shutter)\",\"value\":")+(g("mb_on")>.5f?"true":"false")+"}"+sl("mb_strength")+sl("mb_shutter");}
             first=false;}
         if(i==4){
             auto B=[](bool b){return std::string(b?"true":"false");};
@@ -635,7 +639,7 @@ static void tick(){
             if(!strcmp(id,"cc_manual"))setP("cinema",g("cc_manual")>.5f?1.f:0.f);
             if(!strcmp(id,"ctl_preset")){const int k=std::clamp(int(num(e,"\"value\":")+.5f),0,ctlp::COUNT-1);if(k<ctlp::CUSTOM)applyCtl(k);else setP("ctl_preset",3);changed=true;}
             else if(ctlp::inPreset(id))setP("ctl_preset",3);   // a hand change of a preset value = Custom
-            if(!strcmp(id,"step_zoom")||!strcmp(id,"swap_sticks")||!strcmp(id,"menu_tap")||!strcmp(id,"in_diag")||!strcmp(id,"show_menu")||!strcmp(id,"show_ride")||!strcmp(id,"osd_telem")||!strcmp(id,"osd_rider")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
+            if(!strcmp(id,"step_zoom")||!strcmp(id,"swap_sticks")||!strcmp(id,"menu_tap")||!strcmp(id,"in_diag")||!strcmp(id,"show_menu")||!strcmp(id,"show_ride")||!strcmp(id,"mb_on")||!strcmp(id,"osd_telem")||!strcmp(id,"osd_rider")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"man_indep")||!strcmp(id,"man_toggle")){setP(id,strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"action_gimbal")){setP("action_gimbal",strstr(e,"\"value\":true")?1.f:0.f);changed=true;}
             if(!strcmp(id,"cinema")){setP("cc_manual",strstr(e,"\"value\":true")?1.f:0.f);setP("cinema",g("cc_manual"));changed=true;}}
