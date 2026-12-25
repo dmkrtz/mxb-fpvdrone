@@ -81,7 +81,7 @@
       "parent": null,
       "shape": "profileHull",
       "params": {
-        "segments": 1,
+        "segments": 3,
         "sections": [
           {
             "z": -58,
@@ -91,7 +91,7 @@
             "x": 0,
             "top": 2.6,
             "bottom": 2.34,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": -35,
@@ -101,7 +101,7 @@
             "x": 0,
             "top": 4.6000000000000005,
             "bottom": 4.14,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 0,
@@ -111,7 +111,7 @@
             "x": 0,
             "top": 6,
             "bottom": 5.3999999999999995,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 36,
@@ -121,7 +121,7 @@
             "x": 0,
             "top": 5.2,
             "bottom": 4.68,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 53,
@@ -131,7 +131,7 @@
             "x": 0,
             "top": 3.6,
             "bottom": 3.2399999999999998,
-            "roundness": 0
+            "roundness": 0.55
           }
         ]
       },
@@ -163,7 +163,7 @@
         "width": 29,
         "height": 5,
         "length": 48,
-        "bevel": 2,
+        "bevel": 3,
         "segments": 1
       },
       "position": [
@@ -321,12 +321,12 @@
       "params": {
         "radiusBottom": 7.619999999999999,
         "radiusTop": 7.619999999999999,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -646,12 +646,12 @@
       "params": {
         "radiusBottom": 7.619999999999999,
         "radiusTop": 7.619999999999999,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -865,14 +865,57 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          -13.014857142857142,
-          23.66857142857143,
-          -29.150000000000002
+          -27.61702500469137,
+          4,
+          -38.097628577955255
         ],
         "end": [
           -96,
           4,
           -80
+        ],
+        "startWidth": 13,
+        "endWidth": 9.1,
+        "startHeight": 7,
+        "endHeight": 5.6000000000000005,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#e0e0da",
+      "role": "main"
+    },
+    {
+      "id": "tapered-arm-riser-1",
+      "name": "Tapered arm riser",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          -13.014857142857142,
+          23.66857142857143,
+          -29.150000000000002
+        ],
+        "end": [
+          -27.61702500469137,
+          4,
+          -38.097628577955255
         ],
         "startWidth": 13,
         "endWidth": 9.1,
@@ -969,12 +1012,12 @@
       "params": {
         "radiusBottom": 7.619999999999999,
         "radiusTop": 7.619999999999999,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -1116,9 +1159,9 @@
       "shape": "taperedArm",
       "params": {
         "start": [
-          13.014857142857142,
-          23.66857142857143,
-          -29.150000000000002
+          27.61702500469137,
+          4,
+          -38.097628577955255
         ],
         "end": [
           96,
@@ -1152,6 +1195,51 @@
       "color": "#e0e0da",
       "role": "main",
       "mirrorOf": "tapered-arm-3",
+      "mirrorAxis": "x"
+    },
+    {
+      "id": "tapered-arm-riser-2",
+      "name": "Tapered arm riser",
+      "parent": null,
+      "shape": "taperedArm",
+      "params": {
+        "start": [
+          13.014857142857142,
+          23.66857142857143,
+          -29.150000000000002
+        ],
+        "end": [
+          27.61702500469137,
+          4,
+          -38.097628577955255
+        ],
+        "startWidth": 13,
+        "endWidth": 9.1,
+        "startHeight": 7,
+        "endHeight": 5.6000000000000005,
+        "roll": 0,
+        "bevel": 0,
+        "segments": 1
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": "mattePlastic",
+      "color": "#e0e0da",
+      "role": "main",
+      "mirrorOf": "tapered-arm-riser-1",
       "mirrorAxis": "x"
     },
     {
@@ -1222,12 +1310,12 @@
       "params": {
         "radiusBottom": 7.619999999999999,
         "radiusTop": 7.619999999999999,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -1797,11 +1885,11 @@
         "radiusBottom": 3.4,
         "radiusTop": 3.4,
         "height": 1.2,
-        "segments": 8
+        "segments": 16
       },
       "position": [
-        -8.191764705882353,
-        34.68235294117647,
+        -4.468235294117647,
+        34.28235294117647,
         40
       ],
       "rotation": [
@@ -1827,11 +1915,11 @@
         "radiusBottom": 3.4,
         "radiusTop": 3.4,
         "height": 1.2,
-        "segments": 8
+        "segments": 16
       },
       "position": [
-        8.191764705882353,
-        34.68235294117647,
+        4.468235294117647,
+        34.28235294117647,
         40
       ],
       "rotation": [

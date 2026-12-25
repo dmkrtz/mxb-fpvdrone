@@ -418,12 +418,12 @@
       "params": {
         "radiusBottom": 6.3500000000000005,
         "radiusTop": 6.3500000000000005,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -613,12 +613,12 @@
       "params": {
         "radiusBottom": 6.3500000000000005,
         "radiusTop": 6.3500000000000005,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -806,12 +806,12 @@
       "params": {
         "radiusBottom": 6.3500000000000005,
         "radiusTop": 6.3500000000000005,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -1001,12 +1001,12 @@
       "params": {
         "radiusBottom": 6.3500000000000005,
         "radiusTop": 6.3500000000000005,
-        "height": 2.4,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -1331,12 +1331,12 @@
       "params": {
         "start": [
           -13,
-          15,
+          25,
           -42
         ],
         "end": [
           -28,
-          61,
+          71,
           -65
         ],
         "startWidth": 2,
@@ -1375,11 +1375,11 @@
         "radiusBottom": 3.5,
         "radiusTop": 3.5,
         "height": 7,
-        "segments": 8
+        "segments": 16
       },
       "position": [
         -28,
-        61,
+        71,
         -65
       ],
       "rotation": [
@@ -1404,12 +1404,12 @@
       "params": {
         "start": [
           13,
-          15,
+          25,
           -42
         ],
         "end": [
           28,
-          61,
+          71,
           -65
         ],
         "startWidth": 2,
@@ -1450,11 +1450,11 @@
         "radiusBottom": 3.5,
         "radiusTop": 3.5,
         "height": 7,
-        "segments": 8
+        "segments": 16
       },
       "position": [
         28,
-        61,
+        71,
         -65
       ],
       "rotation": [

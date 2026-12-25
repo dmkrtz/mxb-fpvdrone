@@ -23,7 +23,7 @@ export function worldParts(doc){
  for(const n of doc.nodes){if(n.shape==='group'||hidden(n))continue;
   const g=generate(n.shape,n.params),m=world(n),tris=[];
   for(let i=0;i<g.positions.length;i+=9)tris.push([0,3,6].map(o=>apply(m,[g.positions[i+o],g.positions[i+o+1],g.positions[i+o+2]])));
-  parts.push({node:n,tris});}
+  parts.push({node:n,tris,origin:m.t,R:m.R});}
  return parts;
 }
 // sample points on triangles (<= step mm apart) so two meshes that touch or overlap share close samples
@@ -39,8 +39,9 @@ function inMesh(p,tris){let c=0;for(const [a,b,d] of tris){const e1=[b[0]-a[0],b
 function touch(A,B){ // true if surfaces within TOL, or one part's centroid-sample lies inside the other's (convex-ish) volume
  const ba=A.bb,bb=B.bb;if([0,1,2].some(d=>ba.lo[d]>bb.hi[d]+TOL||bb.lo[d]>ba.hi[d]+TOL))return false;
  const grid=new Map(),key=p=>p.map(v=>Math.floor(v/TOL)).join();
- for(const p of B.pts){const k=p.map(v=>Math.floor(v/TOL));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){}grid.set(key(p),(grid.get(key(p))||[]).concat([p]))}
- for(const p of A.pts){const k=p.map(v=>Math.floor(v/TOL));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const l=grid.get((k[0]+x)+','+(k[1]+y)+','+(k[2]+z));if(l)for(const q of l)if(dist(p,q)<=TOL)return true}}
+ const near=(p,b)=>inside(p,b,TOL);
+ for(const p of B.pts){if(!near(p,ba))continue;const k=key(p),l=grid.get(k);if(l)l.push(p);else grid.set(k,[p])}
+ if(grid.size)for(const p of A.pts){if(!near(p,bb))continue;const k=p.map(v=>Math.floor(v/TOL));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const l=grid.get((k[0]+x)+','+(k[1]+y)+','+(k[2]+z));if(l)for(const q of l)if(dist(p,q)<=TOL)return true}}
  // volume overlap without surface proximity (one part buried inside the other)
  for(const [X,Y] of [[A,B],[B,A]])for(let i=0;i<X.pts.length;i++)if(inside(X.pts[i],Y.bb)&&inMesh(X.pts[i],Y.tris))return true;
  return false}
@@ -58,14 +59,37 @@ export function check(doc){
 function rayHits(o,d,tris){for(const [a,b,c] of tris){const e1=b.map((v,i)=>v-a[i]),e2=c.map((v,i)=>v-a[i]),h=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]],det=e1[0]*h[0]+e1[1]*h[1]+e1[2]*h[2];if(Math.abs(det)<1e-9)continue;const f=1/det,sv=o.map((v,i)=>v-a[i]),u=f*(sv[0]*h[0]+sv[1]*h[1]+sv[2]*h[2]);if(u<0||u>1)continue;const q=[sv[1]*e1[2]-sv[2]*e1[1],sv[2]*e1[0]-sv[0]*e1[2],sv[0]*e1[1]-sv[1]*e1[0]],v=f*(d[0]*q[0]+d[1]*q[1]+d[2]*q[2]);if(v<0||u+v>1)continue;if(f*(e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2])>0.05)return true}return false}
 export function hiddenLeds(doc){const parts=worldParts(doc),others=parts.filter(p=>p.node.material!=='emissiveLED'&&!p.node.animation&&p.node.shape!=='propeller').flatMap(p=>p.tris),bad=[];
  for(const p of parts.filter(p=>p.node.material==='emissiveLED')){const pts=samples(p.tris,1.5);const vis=pts.filter(q=>!rayHits(q,[0,1,0],others)||!rayHits(q,[0,0,-1],others)).length/pts.length;if(vis<.15)bad.push(p.node.id+' ('+Math.round(vis*100)+'% visible)')}return bad}
-const variants=[{},{armLength:.6,armThickness:.6,bodyWidth:.6,bodyHeight:.6,bodyLength:.6,motorSize:.6,propellerSize:.6},{armLength:1.6,armThickness:1.6,bodyWidth:1.6,bodyHeight:1.6,bodyLength:1.6,motorSize:1.6,propellerSize:1.3},{armLength:1.5,bodyWidth:.7,bodyLength:1.4},{armLength:.7,bodyWidth:1.5,bodyHeight:1.4},{cameraPosition:6,cameraTilt:-30},
- // real Studio slider extremes, with every optional part switched on
- {armLength:.85,armThickness:.65,bodyWidth:.8,bodyHeight:.8,bodyLength:.8,motorSize:.75,propellerSize:.75,cameraPosition:-10,cameraTilt:-65,guards:true,antennas:true,actionCamera:true,blades:5},
+// Propeller clearance: nothing may reach into a rotor's swept disc (radius + CLEAR, thickness +-CLEAR in height), except its own hub.
+const CLEAR=1.5;
+export function propellerIntrusions(doc){
+ const parts=worldParts(doc),out=[],byId=new Map(parts.map(p=>[p.node.id,p]));
+ const props=parts.filter(p=>p.node.animation?.kind==='rotor');
+ for(const pr of props){
+  // everything is measured in the rotor's own frame, so tilted motors are checked against their tilted disc
+  const loc=q=>{const d=[q[0]-pr.origin[0],q[1]-pr.origin[1],q[2]-pr.origin[2]];return [0,1,2].map(j=>pr.R[0][j]*d[0]+pr.R[1][j]*d[1]+pr.R[2][j]*d[2])};
+  const pts=pr.tris.flat().map(loc),cx=0,cy=0,cz=0;
+  const R=Math.max(...pts.map(q=>Math.hypot(q[0]-cx,q[2]-cz))),hub=Math.max(R*.25,14);
+  for(const other of parts){if(other===pr||/prop tip/i.test(other.node.name))continue; // coloured tips blend into a translucent ring while spinning (studio-fx.js)
+
+   // hub parts of the same motor are allowed inside the hub radius only
+   const hits=samples(other.tris,1.5).filter(p=>{const q=loc(p),d=Math.hypot(q[0]-cx,q[2]-cz);if(Math.abs(q[1]-cy)>CLEAR)return false;if(other.node.animation?.kind==='rotor')return d<R+CLEAR;return d<R+CLEAR&&!(d<hub&&/hub|cap|bell|lower|prop tip/i.test(other.node.name))});
+   if(hits.length)out.push(other.node.name+' ['+other.node.id+'] in disc of '+pr.node.id)}}
+ return [...new Set(out)];
+}
+// All variants stay inside the real Studio slider ranges (arm length .85-1.4, arm thickness .65-1.6, body .8-1.25, motor .75-1.3, propeller .75-1.15,
+// camera position -10..15, camera tilt -65..35); optional parts are switched on in most of them.
+const variants=[{},
+ {armLength:.85,armThickness:.65,bodyWidth:.8,bodyHeight:.8,bodyLength:.8,motorSize:.75,propellerSize:.75},
+ {armLength:1.4,armThickness:1.6,bodyWidth:1.25,bodyHeight:1.25,bodyLength:1.25,motorSize:1.3,propellerSize:1.15},
+ {armLength:1.4,bodyWidth:.8,bodyLength:1.25},
+ {armLength:.85,bodyWidth:1.25,bodyHeight:1.25},
+ {cameraPosition:15,cameraTilt:-65},{cameraPosition:-10,cameraTilt:35},
+ {armLength:.85,armThickness:.65,bodyWidth:.8,bodyHeight:.8,bodyLength:.8,motorSize:.75,propellerSize:.75,guards:true,antennas:true,actionCamera:true,blades:5},
  {armLength:1.4,armThickness:1.6,bodyWidth:1.25,bodyHeight:1.25,bodyLength:1.25,motorSize:1.3,propellerSize:1.15,cameraPosition:15,cameraTilt:35,guards:true,antennas:true,actionCamera:true,blades:4},
  {armLength:.85,bodyWidth:1.25,bodyHeight:.8,bodyLength:1.25,guards:true,antennas:true,actionCamera:true,landingGear:false,battery:false},
  {armLength:1.4,bodyWidth:.8,bodyHeight:1.25,bodyLength:.8,guards:false,accessories:false}];
 if(process.argv[1].endsWith('check_studio_connectivity.mjs')){
  let bad=0,total=0;const verbose=process.argv.includes('--verbose');
- for(const def of catalog){if(def.legacy!==undefined)continue;for(const [vi,v] of variants.entries()){total++;let doc;try{doc=createDocument(def,v)}catch(e){console.log('ERR',def.id,vi,e.message);bad++;continue}
-  const f=check(doc).concat(hiddenLeds(doc).map(x=>'HIDDEN '+x));if(f.length){bad++;console.log(def.id,'variant',vi,'floating:',f.length);if(verbose||vi===0)console.log('   '+f.join('\n   '))}}}
+ for(const def of catalog){if(def.legacy!==undefined)continue;if(process.env.ONLY&&!process.env.ONLY.split(',').includes(def.id))continue;for(const [vi,v] of variants.entries()){if(process.env.VARIANTS&&!process.env.VARIANTS.split(',').includes(String(vi)))continue;total++;let doc;try{doc=createDocument(def,v)}catch(e){console.log('ERR',def.id,vi,e.message);bad++;continue}
+  const f=check(doc).concat(propellerIntrusions(doc).map(x=>'IN-DISC '+x)).concat(hiddenLeds(doc).map(x=>'HIDDEN '+x));if(f.length){bad++;console.log(def.id,'variant',vi,'floating:',f.length);if(verbose||vi===0)console.log('   '+f.join('\n   '))}}}
  console.log(bad?`FAIL ${bad}/${total} model variants have floating parts`:`PASS ${total} model variants fully connected`);process.exit(bad?1:0)}

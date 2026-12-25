@@ -3,19 +3,21 @@
 <script type="module">
 import * as T from 'three';
 import {generate} from '/studio-next/geometry.js';
-import {MATERIALS} from '/studio-next/parametric.js';
-const W=640,H=420;
-const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setPixelRatio(1);document.body.append(r.domElement);
+import {smoothNormals,studioMaterial,studioEnvironment} from '/studio-next/studio-look.js';
+const q=new URLSearchParams(location.search),W=+(q.get('w')||640),H=+(q.get('h')||420);
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.toneMapping=T.NeutralToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.setPixelRatio(1);document.body.append(r.domElement);
 function build(doc){const root=new T.Group(),obj=new Map();
- for(const n of doc.nodes){let o;if(n.shape==='group')o=new T.Group();else{const d=generate(n.shape,n.params),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(d.positions,3));g.setAttribute('normal',new T.Float32BufferAttribute(d.normals,3));
-  const m=MATERIALS[n.material]||{};o=new T.Mesh(g,new T.MeshStandardMaterial({color:n.color,roughness:Math.max(.25,1-(m.spec||.2)),metalness:n.material==='aluminium'||n.material==='darkMetal'?.5:.05,emissive:n.material==='emissiveLED'?n.color:0,transparent:m.alpha!==undefined,opacity:m.alpha??1,side:T.DoubleSide}))}
+ for(const n of doc.nodes){let o;if(n.shape==='group')o=new T.Group();else{const d=generate(n.shape,n.params),g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(d.positions,3));g.setAttribute('normal',new T.BufferAttribute(smoothNormals(d),3));
+  o=new T.Mesh(g,studioMaterial(n));o.castShadow=o.receiveShadow=true}
   o.position.fromArray(n.position);o.rotation.set(...n.rotation.map(v=>v*Math.PI/180));o.scale.fromArray(n.scale);o.visible=n.visible!==false;obj.set(n.id,o);}
  for(const n of doc.nodes)(n.parent?obj.get(n.parent):root).add(obj.get(n.id));return root}
 const scene=new T.Scene();scene.background=new T.Color('#2a2e33');
-scene.add(new T.HemisphereLight('#dfe8f5','#6a6d72',1.1));const sun=new T.DirectionalLight('#fff3e0',2.2);sun.position.set(.35,.85,.4).multiplyScalar(600);scene.add(sun);
+scene.background=new T.Color(q.get('bg')||'#d9dce0');scene.environment=studioEnvironment(r);scene.environmentIntensity=.5;
+const sun=new T.DirectionalLight('#fffaf3',1.15);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=6;scene.add(sun,sun.target);
 const cam=new T.PerspectiveCamera(32,W/H,1,5000);
 window.renderDoc=(doc,view)=>{const m=build(doc);scene.add(m);const box=new T.Box3().setFromObject(m),c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3()),R=s.length()*.5;
- const dirs={three:[.8,.55,1.1],front:[0,.12,1],side:[1,.12,0],top:[0,1,.001],back:[-.7,.45,-1]};const d=new T.Vector3(...dirs[view]).normalize();
- cam.position.copy(c).addScaledVector(d,R*2.5);cam.lookAt(c);if(view==='top')cam.up.set(0,0,-1);else cam.up.set(0,1,0);cam.lookAt(c);r.render(scene,cam);scene.remove(m);return r.domElement.toDataURL('image/png')};
+ const dirs={three:[.8,.55,1.1],front:[0,.12,1],side:[1,.12,0],top:[0,1,.001],back:[-.7,.45,-1],photo1:[0,.4,.92],photo3:[.56,.33,.76],low:[.9,.18,.7],hi:[.62,.72,.72],qlow:[.6,.2,.8],below:[-.6,-.38,-.8],sidef:[1,.08,.55],of:[0,.36,.93],orear:[-.62,.1,-.78],mf:[0,.42,.9],ms:[-.75,.1,.66],as:[.42,.2,.88],vf:[0,.3,.95],vs:[1,.02,.05],tf:[0,.52,.85],ts:[-1,.05,.08],air:[.1,.62,.78]};const d=new T.Vector3(...dirs[view]).normalize();
+ sun.target.position.copy(c);sun.position.copy(c).add(new T.Vector3(.45,1,.5).multiplyScalar(R*2.5));Object.assign(sun.shadow.camera,{left:-R*1.1,right:R*1.1,top:R*1.1,bottom:-R*1.1,near:R*.5,far:R*5});sun.shadow.normalBias=R*.006;sun.shadow.bias=-.0004;sun.shadow.camera.updateProjectionMatrix();
+ cam.position.copy(c).addScaledVector(d,R*6.7);cam.fov=13;cam.updateProjectionMatrix();cam.lookAt(c);if(view==='top')cam.up.set(0,0,-1);else cam.up.set(0,1,0);cam.lookAt(c);r.render(scene,cam);scene.remove(m);return r.domElement.toDataURL('image/png')};
 window.ready=true;
 </script>

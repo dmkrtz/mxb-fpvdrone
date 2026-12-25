@@ -81,7 +81,7 @@
       "parent": null,
       "shape": "profileHull",
       "params": {
-        "segments": 1,
+        "segments": 3,
         "sections": [
           {
             "z": -65,
@@ -91,7 +91,7 @@
             "x": 0,
             "top": 4,
             "bottom": 3.5999999999999996,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": -39,
@@ -101,7 +101,7 @@
             "x": 0,
             "top": 5.4,
             "bottom": 4.859999999999999,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 0,
@@ -111,7 +111,7 @@
             "x": 0,
             "top": 6.4,
             "bottom": 5.76,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 39,
@@ -121,7 +121,7 @@
             "x": 0,
             "top": 5.800000000000001,
             "bottom": 5.22,
-            "roundness": 0
+            "roundness": 0.55
           },
           {
             "z": 65,
@@ -131,7 +131,7 @@
             "x": 0,
             "top": 4.2,
             "bottom": 3.78,
-            "roundness": 0
+            "roundness": 0.55
           }
         ]
       },
@@ -163,7 +163,7 @@
         "width": 29,
         "height": 5,
         "length": 48,
-        "bevel": 2,
+        "bevel": 3,
         "segments": 1
       },
       "position": [
@@ -319,14 +319,14 @@
       "parent": "motor-assembly-1-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 11.4,
-        "radiusTop": 11.4,
-        "height": 2.4,
+        "radiusBottom": 10.496823896405832,
+        "radiusTop": 10.496823896405832,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -349,7 +349,7 @@
       "parent": "motor-assembly-1-1",
       "shape": "propeller",
       "params": {
-        "radius": 114,
+        "radius": 104.96823896405832,
         "blades": 2,
         "chord": 0.11,
         "thickness": 0.8,
@@ -514,14 +514,14 @@
       "parent": "motor-assembly-2-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 11.4,
-        "radiusTop": 11.4,
-        "height": 2.4,
+        "radiusBottom": 10.496823896405832,
+        "radiusTop": 10.496823896405832,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -544,7 +544,7 @@
       "parent": "motor-assembly-2-1",
       "shape": "propeller",
       "params": {
-        "radius": 114,
+        "radius": 104.96823896405832,
         "blades": 2,
         "chord": 0.11,
         "thickness": 0.8,
@@ -707,14 +707,14 @@
       "parent": "motor-assembly-3-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 11.4,
-        "radiusTop": 11.4,
-        "height": 2.4,
+        "radiusBottom": 10.496823896405832,
+        "radiusTop": 10.496823896405832,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -737,7 +737,7 @@
       "parent": "motor-assembly-3-1",
       "shape": "propeller",
       "params": {
-        "radius": 114,
+        "radius": 104.96823896405832,
         "blades": 2,
         "chord": 0.11,
         "thickness": 0.8,
@@ -902,14 +902,14 @@
       "parent": "motor-assembly-4-1",
       "shape": "cylinder",
       "params": {
-        "radiusBottom": 11.4,
-        "radiusTop": 11.4,
-        "height": 2.4,
+        "radiusBottom": 10.496823896405832,
+        "radiusTop": 10.496823896405832,
+        "height": 3.799999999999999,
         "segments": 8
       },
       "position": [
         0,
-        8.6,
+        7.8999999999999995,
         0
       ],
       "rotation": [
@@ -932,7 +932,7 @@
       "parent": "motor-assembly-4-1",
       "shape": "propeller",
       "params": {
-        "radius": 114,
+        "radius": 104.96823896405832,
         "blades": 2,
         "chord": 0.11,
         "thickness": 0.8,
@@ -1421,11 +1421,11 @@
         "radiusBottom": 3.4,
         "radiusTop": 3.4,
         "height": 1.2,
-        "segments": 8
+        "segments": 16
       },
       "position": [
-        -16.153076923076924,
-        84.87692307692306,
+        -8.81076923076923,
+        84.47692307692307,
         40
       ],
       "rotation": [
@@ -1451,11 +1451,11 @@
         "radiusBottom": 3.4,
         "radiusTop": 3.4,
         "height": 1.2,
-        "segments": 8
+        "segments": 16
       },
       "position": [
-        16.153076923076924,
-        84.87692307692306,
+        8.81076923076923,
+        84.47692307692307,
         40
       ],
       "rotation": [
@@ -1543,7 +1543,7 @@
         76,
         115
       ],
-      "radius": 114,
+      "radius": 104.96823896405832,
       "rotor": "motor-assembly-1-1:propeller-1",
       "direction": 1,
       "pusher": false
@@ -1555,7 +1555,7 @@
         76,
         115
       ],
-      "radius": 114,
+      "radius": 104.96823896405832,
       "rotor": "motor-assembly-2-1:propeller-1",
       "direction": -1,
       "pusher": false
@@ -1567,7 +1567,7 @@
         76,
         -115
       ],
-      "radius": 114,
+      "radius": 104.96823896405832,
       "rotor": "motor-assembly-3-1:propeller-1",
       "direction": -1,
       "pusher": false
@@ -1579,7 +1579,7 @@
         76,
         -115
       ],
-      "radius": 114,
+      "radius": 104.96823896405832,
       "rotor": "motor-assembly-4-1:propeller-1",
       "direction": 1,
       "pusher": false

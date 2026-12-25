@@ -1,4 +1,4 @@
-// Render contact sheets of Studio models. usage: node render.mjs <outdir> [label] [views=three,side,top]
+// Render contact sheets of Studio models. usage: node render.mjs <outdir> [label] [views=three,side,top]   env: ONLY=scout,pico  Q='w=1200&h=800&bg=white'
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 const here=path.dirname(fileURLToPath(import.meta.url)),repo=path.join(here,'..','..'),out=process.argv[2]||'/tmp/render';fs.mkdirSync(out,{recursive:true});
@@ -9,6 +9,6 @@ const srv=http.createServer((q,s)=>{let u=q.url.split('?')[0],f=u==='/'?path.joi
 const port=srv.address().port;
 const {chromium}=createRequire('/opt/node-tools/node_modules/')('playwright');
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});const pg=await b.newPage({viewport:{width:640,height:420}});
-pg.on('pageerror',e=>console.log('pageerror',e.message));await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction('window.ready');
-for(const def of catalog){if(def.legacy!==undefined)continue;const doc=createDocument(def);for(const v of views){const url=await pg.evaluate(([d,v])=>window.renderDoc(d,v),[doc,v]);fs.writeFileSync(path.join(out,`${def.id}-${v}.png`),Buffer.from(url.split(',')[1],'base64'))}}
+pg.on('pageerror',e=>console.log('pageerror',e.message));await pg.goto('http://localhost:'+port+'/?'+(process.env.Q||''));await pg.waitForFunction('window.ready');
+for(const def of catalog){if(def.legacy!==undefined||process.env.ONLY&&!process.env.ONLY.split(',').includes(def.id))continue;const doc=createDocument(def);for(const v of views){const url=await pg.evaluate(([d,v])=>window.renderDoc(d,v),[doc,v]);fs.writeFileSync(path.join(out,`${def.id}-${v}.png`),Buffer.from(url.split(',')[1],'base64'))}}
 await b.close();srv.close();
