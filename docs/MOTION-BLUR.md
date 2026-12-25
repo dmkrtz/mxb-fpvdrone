@@ -1,6 +1,6 @@
 # Camera motion blur (blur.h)
 
-Setting: F8 > Drone design > Motion blur (`mb_on`, off by default), strength `mb_strength` (0 to 5x), shutter angle `mb_shutter` (0 to 720 deg, 180 like film).
+Setting: F8 > Camera > Image > Motion blur (`mb_on`, off by default), strength `mb_strength` (0 to 5x), shutter angle `mb_shutter` (0 to 720 deg, 180 like film).
 
 - Hooked in `overlay()` (core.cpp) before shadow, drone model and OSD, which stay sharp. The game's own 2D UI is hidden while the drone flies (hideUi).
 - The picture on screen is copied (`glCopyTexSubImage2D`) and drawn back through a 16-tap shader. The camera motion of the last frame (`drone::drawnView` against the frame before) times the shutter fraction gives the smear, symmetric around the frame.

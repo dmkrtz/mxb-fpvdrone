@@ -453,8 +453,11 @@ static std::string shareItems(const char* page,bool lead){
 static std::string statusText(const std::string& st){auto k=st.find('\x1f');return k==std::string::npos?i18n::tr(st):i18n::tr(st.substr(0,k),{st.substr(k+1)});}
 static std::string json(){
     std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"}};
-    auto page=[&](int i){
-        s+=std::string(i?",":"")+"{\"id\":\""+pg[i][0]+"\",\"label\":\""+pg[i][1]+"\",\"items\":[";bool first=true;
+    bool first=true;   // 1.4 menu order: the old pages are sections of the new pages (sec(i)); page ids follow / cam / acro / ctl / hud / design / online / share
+    auto openPg=[&](const char* id,const char* label,bool comma){s+=std::string(comma?",":"")+"{\"id\":\""+id+"\",\"label\":\""+label+"\",\"items\":[";first=true;};
+    auto closePg=[&]{s+="]}";};
+    auto head=[&](const char* l){s+=std::string(first?"":",")+"{\"type\":\"heading\",\"label\":\""+l+"\"}";first=false;};
+    auto sec=[&](int i){
         if(i==5){
             auto ch=[](const char* id,const char* label,int v,const char* opts){return std::string("{\"type\":\"choice\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"style\":\"dropdown\",\"value\":"+std::to_string(v)+",\"options\":"+opts+"},";};
             s+="{\"type\":\"note\",\"text\":\"Your quad as it shows in the third-person view (V / Select). The FPV camera tilts with the camera uptilt.\"},";
@@ -472,12 +475,12 @@ static std::string json(){
              s+=sl("show_x")+sl("show_z")+sl("show_y");
              s+=std::string(",{\"type\":\"choice\",\"id\":\"show_motion\",\"label\":\"Menu drone: motion\",\"style\":\"dropdown\",\"value\":")+std::to_string(int(g("show_motion")+.5f))+",\"options\":[\"Hover\",\"Still\",\"Tricks\"]}";
              s+=std::string(",{\"type\":\"heading\",\"label\":\"LED glow\"}")+sl("glow_size")+sl("glow_str");
-             s+=std::string(",{\"type\":\"heading\",\"label\":\"Motion blur\"},{\"type\":\"toggle\",\"id\":\"mb_on\",\"label\":\"Camera motion blur (shutter)\",\"value\":")+(g("mb_on")>.5f?"true":"false")+"}"+sl("mb_strength")+sl("mb_shutter");}
+            }
             first=false;}
         if(i==4){
             auto B=[](bool b){return std::string(b?"true":"false");};
             auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"},";};
-            s+="{\"type\":\"choice\",\"id\":\"pilot\",\"label\":\"Pilot level\",\"style\":\"dropdown\",\"value\":"+std::to_string(pilot)+",\"options\":[\"1 Beginner\",\"2 Learner\",\"3 Intermediate\",\"4 Advanced\",\"5 Freestyle pro\",\"Custom\"]},";
+            s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"pilot\",\"label\":\"Pilot level\",\"style\":\"dropdown\",\"value\":"+std::to_string(pilot)+",\"options\":[\"1 Beginner\",\"2 Learner\",\"3 Intermediate\",\"4 Advanced\",\"5 Freestyle pro\",\"Custom\"]},";
             s+=note(pilotNotes[pilot]);
             s+="{\"type\":\"choice\",\"id\":\"fmode\",\"label\":\"Flight mode\",\"value\":"+std::to_string(fmode)+",\"options\":[\"Stabilized\",\"Acro\",\"Angle\",\"Horizon\",\"Acro Trainer\"]},";
             s+=note(modeNotes[fmode]);
@@ -486,10 +489,6 @@ static std::string json(){
             if(layout==1)s+="{\"type\":\"choice\",\"id\":\"thr_in\",\"label\":\"Mode 2 throttle\",\"value\":"+std::to_string(thrIn)+",\"options\":[\"Right trigger\",\"Left stick (centre 50 %)\",\"Left stick (centre = hover)\"]},";
             s+="{\"type\":\"toggle\",\"id\":\"inv_pitch\",\"label\":\"Invert pitch (stick up = nose up)\",\"value\":"+B(invPitch)+"},";
             s+=note("LB + RB: hover. Modern: Select + D-pad left/right changes flight mode, Select + A lands. Classic: tap LB / RB to change flight mode, hold Select to land.");
-            s+="{\"type\":\"toggle\",\"id\":\"osd\",\"label\":\"Drone HUD (master switch)\",\"value\":"+B(osdOn)+"},";
-            s+="{\"type\":\"toggle\",\"id\":\"osd_telem\",\"label\":\"HUD: telemetry (height, speed ...)\",\"value\":"+B(g("osd_telem")>.5f)+"},";
-            s+="{\"type\":\"toggle\",\"id\":\"osd_rider\",\"label\":\"HUD: rider information\",\"value\":"+B(g("osd_rider")>.5f)+"},";
-            s+="{\"type\":\"choice\",\"id\":\"hint_mode\",\"label\":\"Control hints on the OSD\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("hint_mode")+.5f))+",\"options\":[\"Compact (3)\",\"Full (up to 6, default)\",\"Full + list (all, extra column)\",\"Off\"]},";
             s+="{\"type\":\"toggle\",\"id\":\"alt_hold\",\"label\":\"Altitude Hold (throttle = climb / sink)\",\"value\":"+B(altHold)+"},";
             s+="{\"type\":\"toggle\",\"id\":\"air_mode\",\"label\":\"Air Mode (control at zero throttle)\",\"value\":"+B(airMode)+"},";
             s+="{\"type\":\"toggle\",\"id\":\"turtle\",\"label\":\"Turtle mode (flip yourself when upside down)\",\"value\":"+B(turtle)+"},";
@@ -517,19 +516,11 @@ static std::string json(){
                     p.id,p.label,p.v,p.mn,p.mx,p.st,t,fabsf(p.v-p.def[1])>1e-4f?"true":"false");s+=b;}
             first=false;}
         if(!strcmp(pg[i][0],"free")){   // Cinema drone mode (not in acro): a toggle + a note; the pan angle itself is read only (shown on the OSD)
-            {   // alpha.5a: Modern or Classic controls (independent of the flight layout); a note lists the temporary Select chords until the Quick Menu (alpha.6)
-             s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"ctrl_scheme\",\"label\":\"Control scheme\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("ctrl_scheme")+.5f))+",\"options\":[\"Modern\",\"Classic\"]},";
-             s+="{\"type\":\"note\",\"text\":\"Modern: A Follow, Y Watch, X camera control, B cancel / release, R3 recentre camera, LB / RB zoom out / in (in acro: 0.12 s delay, both = hover), D-pad left / right rider, up / down camera tilt. Select tap = view; while Select is held: A land here, X centerline, B reset offset, Y next viewpoint, D-pad left / right flight mode, up = OSD, down = sound, RB = Action gimbal. Classic: the controls of 1.3.2 / alpha 4 (R3 combinations, LB / RB flight mode, Select hold = land). Keyboard: N = Action gimbal, Backspace = cancel.\"}";
-             first=false;}
-            s+=std::string(first?"":",")+"{\"type\":\"choice\",\"id\":\"cc_manual\",\"label\":\"Camera control, free flight\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("cc_manual")))+",\"options\":[\"Fixed\",\"Free Look\",\"Target Lock\"]},";
-            s+=std::string("{\"type\":\"note\",\"text\":\"")+("Free Look: pan with the right stick (Classic: R3 + right stick) or J / K. Target Lock: aim at a rider or select with the D-pad. See Camera control for limits and stabilization.")+"\"}";
             s+=",{\"type\":\"choice\",\"id\":\"body_heading\",\"label\":\"Body heading (Free Look / Target Lock)\",\"value\":"+std::to_string(int(g("body_heading")))+",\"options\":[\"Movement direction\",\"Heading lock\"]},";
             s+=std::string("{\"type\":\"note\",\"text\":\"")+("Movement direction: the drone turns its body towards where it flies, the camera keeps looking where you pointed it, and the left stick moves relative to the camera direction it had when you pushed the stick. Heading lock: the body only turns when you turn it (as before). With the camera fixed the body always points where you steer.")+"\"}";
             first=false;}
-        s+=shareItems(pg[i][0],!first);
-        s+="]}";
     };
-    page(0);
+    openPg("follow",TRK("Follow & Watch"),false);sec(0);head(TRK("Jumps"));sec(1);head(TRK("Camera turn"));sec(2);closePg();
     {   // 1.4 alpha.4: camera control (limits, return behaviour, horizon stabilization, Action gimbal)
         auto ch=[](const char* id,const char* label,const char* opts){return std::string("{\"type\":\"choice\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g(id)))+",\"options\":"+opts+"}";};
         auto num=[](const char* id){for(auto&p:ps)if(!strcmp(p.id,id)){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
@@ -537,7 +528,7 @@ static std::string json(){
                 p.id,p.label,p.v,p.mn,p.mx,p.st,t,fabsf(p.v-p.def[1])>1e-4f?"true":"false");return std::string(b);}return std::string();};
         auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"}";};
         const char* R="[\"Hold\",\"Spring\",\"Smooth return\"]",*RL="[\"Hold framing\",\"Spring\",\"Smooth return\"]";
-        s+=",{\"id\":\"cam\",\"label\":\"Camera control\",\"items\":[";
+        s+=",{\"id\":\"cam\",\"label\":\"Camera\",\"items\":[";
         s+=ch("cc_manual","Free flight (X / G, Classic: R3 + Y)","[\"Fixed\",\"Free Look\",\"Target Lock\"]")+",";
         s+=ch("cc_auto","Follow / Watch","[\"Fixed\",\"Free Look\",\"Target Lock\"]")+",";
         s+=note("Fixed: camera fixed to the drone. Free Look: you pan and tilt the camera. Target Lock: the camera aims at the rider by itself and the right stick only shifts the framing. In Follow / Watch the drone body may turn by the part of the angle that is over the Target Lock limit (so the rider stays in the picture); everything else the camera does on its gimbal. Free flight never turns the body for the target. G / X (Classic: R3 + Y).")+",";
@@ -557,8 +548,10 @@ static std::string json(){
         s+=num("return_delay")+","+num("return_speed")+","+num("pan_speed")+","+num("tilt_speed")+",";
         s+="{\"type\":\"heading\",\"label\":\"Horizon stabilization\"},";
         s+=note("0 % keeps the camera roll as it is, 100 % keeps the horizon level. Only the picture is stabilized, never the flight or the drone.")+",";
-        s+=num("hz_stab")+","+num("hz_follow")+","+num("hz_watch")+","+num("hz_action")+","+num("hz_acro");
+        s+=num("hz_stab")+","+num("hz_follow")+","+num("hz_watch")+","+num("hz_action")+","+num("hz_acro")+",";
+        s+="{\"type\":\"heading\",\"label\":\"Image\"},{\"type\":\"toggle\",\"id\":\"mb_on\",\"label\":\"Camera motion blur (shutter)\",\"value\":"+std::string(g("mb_on")>.5f?"true":"false")+"},"+num("mb_strength")+","+num("mb_shutter");
         s+="]}";}
+    openPg("acro",TRK("Flight"),true);head(TRK("Free flight"));sec(3);head(TRK("Acro / FPV"));sec(4);closePg();
     {   // alpha.5f: controller calibration and accessibility (also in the drone's own Quick Menu: no MXB-UI needed)
         auto tg=[](const char* id,const char* label){return std::string("{\"type\":\"toggle\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"value\":"+(g(id)>.5f?"true":"false")+"}";};
         auto ch=[](const char* id,const char* label,const char* opts){return std::string("{\"type\":\"choice\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g(id)+.5f))+",\"options\":"+opts+"}";};
@@ -568,6 +561,7 @@ static std::string json(){
         auto note=[](const char* t){return std::string("{\"type\":\"note\",\"text\":\"")+t+"\"}";};
         s+=",{\"id\":\"ctl\",\"label\":\"Controller\",\"items\":[";
         s+=note("Everything here also works without MXB-UI (drone Quick Menu: Controller). Dead zones are applied once. Nothing is measured or changed automatically: the preview shows your sticks, you decide.")+",";
+        s+=ch("ctrl_scheme","Control scheme","[\"Modern\",\"Classic\"]")+","+note("Modern: A Follow, Y Watch, X camera control, B cancel / release, R3 recentre camera, LB / RB zoom out / in (in acro: 0.12 s delay, both = hover), D-pad left / right rider, up / down camera tilt. Select tap = view; while Select is held: A land here, X centerline, B reset offset, Y next viewpoint, D-pad left / right flight mode, up = OSD, down = sound, RB = Action gimbal. Classic: the controls of 1.3.2 / alpha 4 (R3 combinations, LB / RB flight mode, Select hold = land). Keyboard: N = Action gimbal, Backspace = cancel.")+",";
         s+=ch("ctl_preset","Controller response (Acro family and camera)","[\"Precise\",\"Standard\",\"Aggressive\",\"Custom\"]")+",";
         s+=note("Precise: Acro dead zone 12 %, expo 0.40, Angle limit 20 deg, yaw 55 %, camera 60 %. Standard: as always (5 %, 0.35, 55 deg, 100 %, 100 %). Aggressive: 5 %, expo 0.10, 55 deg, yaw 130 %, camera 120 %. Change any value afterwards: the preset shows Custom and keeps the rest. The flight stick dead zones below are not part of a preset.")+",";
         s+="{\"type\":\"heading\",\"label\":\"Sticks and triggers\"},";
@@ -584,12 +578,20 @@ static std::string json(){
         s+=note("Shows where each stick really is (raw), where it counts after dead zone, curve and sensitivity, the triggers, and the rest position it measured while you let go for a moment. A suggested dead zone appears when it sees drift. It only shows; it never changes your neutral position or settings.");
         s+="]}";
     }
-    page(3);page(2);page(1);page(4);page(5);
-    {char b[1024];snprintf(b,1024,",{\"id\":\"sound\",\"label\":\"Sound\",\"items\":["
-        "{\"type\":\"toggle\",\"id\":\"sound_on\",\"label\":\"Drone sound\",\"value\":%s},"
-        "{\"type\":\"number\",\"id\":\"sound_vol\",\"label\":\"Volume\",\"value\":%g,\"min\":0,\"max\":100,\"step\":5,\"text\":\"%.0f %%\",\"slider\":true},"
-        "{\"type\":\"note\",\"text\":\"Four motors with tri-blade 5-inch props, synthesised live. Follows the game's sound volume.\"}",
-        soundOn?"true":"false",double(roundf(soundVol*100)),double(soundVol*100));s+=b;s+=shareItems("sound",true);s+="]}";}
+    {   // HUD and sound: the HUD switches used to sit on the Acro page, the sound on its own page
+        auto B=[](bool b){return std::string(b?"true":"false");};
+        openPg("hud",TRK("HUD & Sound"),true);head(TRK("HUD"));
+        s+=",{\"type\":\"toggle\",\"id\":\"osd\",\"label\":\"Drone HUD (master switch)\",\"value\":"+B(osdOn)+"}";
+        s+=",{\"type\":\"toggle\",\"id\":\"osd_telem\",\"label\":\"HUD: telemetry (height, speed ...)\",\"value\":"+B(g("osd_telem")>.5f)+"}";
+        s+=",{\"type\":\"toggle\",\"id\":\"osd_rider\",\"label\":\"HUD: rider information\",\"value\":"+B(g("osd_rider")>.5f)+"}";
+        s+=",{\"type\":\"choice\",\"id\":\"hint_mode\",\"label\":\"Control hints on the OSD\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g("hint_mode")+.5f))+",\"options\":[\"Compact (3)\",\"Full (up to 6, default)\",\"Full + list (all, extra column)\",\"Off\"]}";
+        head(TRK("Sound"));
+        char b[1024];snprintf(b,1024,",{\"type\":\"toggle\",\"id\":\"sound_on\",\"label\":\"Drone sound\",\"value\":%s},"
+            "{\"type\":\"number\",\"id\":\"sound_vol\",\"label\":\"Volume\",\"value\":%g,\"min\":0,\"max\":100,\"step\":5,\"text\":\"%.0f %%\",\"slider\":true},"
+            "{\"type\":\"note\",\"text\":\"Four motors with tri-blade 5-inch props, synthesised live. Follows the game's sound volume.\"}",
+            soundOn?"true":"false",double(roundf(soundVol*100)),double(soundVol*100));s+=b;
+        closePg();}
+    openPg("design",TRK("Drone & Menu"),true);sec(5);closePg();
     {std::string st=statusText(onlineMsg);for(auto& c:st)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';
      s+=",{\"id\":\"online\",\"label\":\"Online\",\"items\":["
         "{\"type\":\"note\",\"text\":\"See the drones of other players on the same server (also while you ride), and let them see yours. Off until you switch it on. When you change your Studio drone, the others get the new one right away.\"},"
@@ -597,6 +599,19 @@ static std::string json(){
         "{\"type\":\"note\",\"text\":\""+i18n::tr("Status: {0}",{st})+"\"},"
         "{\"type\":\"note\",\"text\":\"What is sent while it is on: to servers.mxb-mods.com your rider name, Steam ID, race number, server, its address and track (for a room ticket, like TrackTalk); to fpv.mxb-mods.com the ticket, your rider name, your drone's position about 20 times a second while it flies, and your Studio drone (if you loaded one). Only players on the same server get it. Nothing is stored except the drone files (deleted after 7 days without use); no IP addresses are passed on. Other players' drones are kept in the drone folder (cache) and only ever shown at that player - you cannot use them yourself.\"}"
         "]}";}
+    {   // one place for every export / import code (the codes keep the old section names, so codes already shared still load)
+        static const char* sh[][2]={{"follow",TRK("Follower")},{"jumps",TRK("Jumps")},{"look",TRK("Camera turn")},{"free",TRK("Free flight")},{"acro",TRK("Acro / FPV")},{"design",TRK("Drone design")},{"sound",TRK("Sound")}};
+        openPg("share",TRK("Share settings"),true);
+        s+="{\"type\":\"note\",\"text\":\"Copy the settings of one section as a short text code (it is also saved to a file) and send it to someone, or load such a code. Values are checked and limited to the allowed range.\"}";first=false;
+        for(auto& x:sh){head(x[1]);
+            if(ioPage==x[0]&&!ioMsg.empty())s+=",{\"type\":\"note\",\"text\":\""+ioMsg+"\"}";
+            s+=std::string(",{\"type\":\"button\",\"id\":\"exp_")+x[0]+"\",\"label\":\"Export page (copy code)\"}";
+            s+=std::string(",{\"type\":\"button\",\"id\":\"imp_")+x[0]+"\",\"label\":\"Import page (from clipboard)\"}";
+            s+=std::string(",{\"type\":\"button\",\"id\":\"impf_")+x[0]+"\",\"label\":\"Import page (choose file)\"}";
+            s+=std::string(",{\"type\":\"button\",\"id\":\"savf_")+x[0]+"\",\"label\":\"Export page (save as file)\"}";}
+        head(TRK("Files"));
+        s+=",{\"type\":\"button\",\"id\":\"opn_follow\",\"label\":\"Open folder (export / import file)\"}";
+        closePg();}
     s+="],\"profiles\":{\"label\":\"Preset\",\"list\":[\"Smooth\",\"Balanced\",\"Aggressive\",\"Custom\"],\"active\":"+std::to_string(preset)+"},";
     s+="\"actions\":[{\"id\":\"reset\",\"label\":\"Reset to preset\"}],\"status\":\""+i18n::tr("Preset: {0}",{i18n::tr(presetNames[preset])})+"\"";
     if(!i18n::code().empty()&&langSentGen!=i18n::generation()){langSentGen=i18n::generation();s+=",\"lang\":{\""+i18n::code()+"\":"+i18n::jsonFor()+"}";}   // our translations for MXB-UI, once (it keeps them)
