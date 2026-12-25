@@ -32,7 +32,7 @@ static void stop(){
 }
 static bool on(){return active;}
 static void begin(){
-    if(!showroom::anchorOk()||!H->camera->gameValid)return;
+    if(!showroom::menuScene()||!H->camera->gameValid)return;
     const float* W=H->camera->game;
     for(float x:{W[3],W[7],W[11]})if(!std::isfinite(x))return;
     showroom::anchorPose(p,sz);

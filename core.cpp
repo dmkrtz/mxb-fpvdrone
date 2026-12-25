@@ -105,7 +105,6 @@ static void overlay(HDC dc){
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
     if(!menufocus::on())try{osd::designPreview(vp);}catch(...){}   // (up close in the menu the drone itself is the preview)
-    if(!showroom::menuScene()&&tune::barPage!=0)try{osd::menuShowroom(vp);}catch(...){}
     try{osd::controllerPreview(vp);}catch(...){}
     try{osd::quickMenuDraw(vp);}catch(...){}   // (alpha.6: also with the OSD hidden or the Action view clean; never touches the OSD setting)
     if(!drone::hideHud&&drone::view!=2&&drone::enabled)try{hud::draw(vp);}catch(...){}
@@ -209,7 +208,7 @@ static void frameInner(HDC dc){
     drone::frame(dc);
     buzz::update();
     // (also for 0.7 s after the video signal was lost: the break-up fades out)
-    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage||online::wantsOverlay()||showroom::rideOn()||showroom::menuScene()||osd::menuShowroomOn())overlay(dc);
+    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage||online::wantsOverlay()||showroom::rideOn()||showroom::menuScene())overlay(dc);
 }
 static void shutdown(){menufocus::stop();online::stop();fovmem::restore();drone::shutdown();buzz::stop();}
 static bool enabled(){return drone::enabled;}

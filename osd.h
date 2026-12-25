@@ -528,21 +528,6 @@ static void designPreview(const GLint* vp){
     model::preview(int(x0+8*u),int(y0+44*u),int(bw-16*u),int(bh-52*u),int(Hh));
     glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
 }
-// alpha.7.2-led.2: the drone as a turntable in the main menu (no event loaded, drone off), bottom right. Display only; setting show_menu.
-static bool menuShowroomOn(){return tune::g("show_menu")>.5f&&*H->stage==0&&!drone::enabled&&chase::frame.count==0;}
-static void menuShowroom(const GLint* vp){
-    if(!menuShowroomOn())return;
-    if(!tex||atlasGen!=i18n::generation())build();if(!tex)return;
-    float W=float(vp[2]),Hh=float(vp[3]),u=Hh/1080.f,bw=520*u,bh=400*u,x0=W-bw-40*u,y0=Hh-bh-60*u;
-    glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
-    glDisable(GL_TEXTURE_2D);
-    col(.06f,.08f,.1f,.70f);roundRect(x0,y0,x0+bw,y0+bh,16*u,true);
-    col(1,1,1,.16f);roundRect(x0,y0,x0+bw,y0+bh,16*u,false,1.3f*u);
-    col(OR,OG,OB,1);thick(x0,y0+52*u,x0,y0+16*u,3.5f*u);thick(x0+16*u,y0,x0+52*u,y0,3.5f*u);
-    track=4*u;text(L"YOUR DRONE",x0+24*u,y0+14*u,20*u,1,1,1,.85f);track=0;
-    model::preview(int(x0+8*u),int(y0+44*u),int(bw-16*u),int(bh-52*u),int(Hh));
-    glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
-}
 // alpha.5f: controller preview - raw and processed sticks, triggers, dead zone circles and the measured rest position (input_core.h Diag).
 // On while the F8 page "Controller" is open, or with the setting "Show the controller preview on the OSD" while the drone flies.
 // Display only: nothing here changes the neutral position or any setting.

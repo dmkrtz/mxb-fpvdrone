@@ -18,7 +18,10 @@ static float now[4];static ULONGLONG nowAt;   // where the menu drone was drawn 
 // (main menu only: MXB-UI, when there, says which menu shows - in the bike selection the drone would hang in front of the rider)
 static bool menuOn(){return tune::g("show_menu")>.5f&&*H->stage==0&&tune::barPage!=0&&!drone::enabled&&chase::frame.count==0&&H->frame3d->haveProj;}
 static bool anchorOk(){return menuOn()&&online::sceneSeen;}
-static bool menuScene(){return anchorOk();}
+// The scene is only trusted once it has been there for a while: while the game loads / fades the menu in, the camera hook already sees a scene,
+// but the bike is not drawn yet - the drone would hang alone in the dark (and a button press would fight MXB-UI's opening camera move).
+static bool settled(){static ULONGLONG since=0;if(!anchorOk()){since=0;return false;}const ULONGLONG n=GetTickCount64();if(!since)since=n;return n-since>2500;}
+static bool menuScene(){return settled();}
 // The drone's fixed place in the menu scene (world metres) and its size: the sliders of F8 > Drone design > Showroom, or the dev pose file.
 static void anchorPose(float* p,float& sz){
     float dev[4];sz=1.f;   // always the model's true size (1:1, same metres as in drone mode)
