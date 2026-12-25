@@ -203,11 +203,11 @@ static ULONGLONG stamp;
 static bool springInit=true;   // camera spring starts from the drone's own view
 // Everything the follower remembers about the previous rider / state (alpha.5c): a new lock, a rider switch, a new track must start clean.
 static bool wasCrashed, freshTelemetry, freshLook;
-static float pan,lastSw;
+static float pan,lastSw,panHeld;
 static void resetFollowState(){
     // Target-local history. Preserve world pose and live velocity through a switch.
     wasCrashed=riderCrashed=false;crashDir={};
-    switchT=swPrevT=lastSw=pan=0;swS={};
+    switchT=swPrevT=lastSw=pan=panHeld=0;swS={};
     freshTelemetry=freshLook=true;
     idleHold=orbOn=false;idleSide=0;
     manActive=false;manLag=0;
@@ -668,7 +668,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // so the camera looks into the corner and the rider sits on the far side.
     if(mode==2&&speed.flat().len()>2.f){float of=std::clamp(fabsf(orbitA)/std::max(.2f,tune::g("orbit")*.01745f),0.f,1.f);
         look=look+speed.flat().unit()*((.25f+.4f*std::clamp(speed.flat().len()/25.f,0.f,1.f))*of);}                  // bike + 1.1 m (point() is 1 m up)
-    if(switchT>lastSw+1.f)pan=1.f;lastSw=switchT;              // rider switch: the camera spring below turns slowly
+    if(switchT>lastSw+1.f){pan=1.f;panHeld=0;}lastSw=switchT;              // rider switch: the camera spring below turns slowly
     {static V ls;static bool have;
      if(freshLook||!have||(look-ls).len()>8)ls=look;have=true;freshLook=false;          // a new rider: the spring does the turn
      float tau=tune::g("lookresp");
@@ -691,7 +691,8 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
     // drone's own view.
     {static rig::AimState AS;
      if(springInit){AS.hS=camYaw;AS.pS=lookPitch;AS.hV=AS.pV=0;springInit=false;}
-     if(pan>0)pan=std::max(0.f,pan-dt*.8f);
+     const float half=proj&&proj[5]>.1f?atanf(1/proj[5]):.6f;
+     pan=rig::panDecay(pan,rig::wrap(wantYaw-AS.hS),half,panHeld,dt);
      float base=mode==1?tune::g("locksmooth"):std::max(.04f,tune::g("lookresp"));
      float tau=base+(std::max(base,.9f)-base)*pan*pan*(3-2*pan);
      // the rider must never leave the picture: hard limits as before
@@ -699,8 +700,7 @@ static bool update(bool a,bool y,bool x,bool b,float side,float closer,float cli
      // rider in one frame - the "immediate switch" - instead of the spring turning).
      // rig::aimStep (A13 sub-steps inside) also bounds the yaw turned in ONE frame (360 deg/s): a flyover of the rider on the same line flips the
      // direction by 180 deg between two frames, and the limit above pulled the view ~149 deg in a single frame (alpha.6 review, tools/switch_test.cpp C)
-     const float half=proj&&proj[5]>.1f?atanf(1/proj[5]):.6f;
-     rig::aimStep(AS,wantYaw,wantPitch,tau,half,pan<.05f,rig::MAX_TURN,dt);
+     rig::aimStep(AS,wantYaw,wantPitch,tau,half,pan<.05f,rig::panTurnLimit(pan),dt);
      yawSpeed=AS.hV;
      lookYaw=AS.hS;lookPitch=AS.pS;}
     return mode==2;
