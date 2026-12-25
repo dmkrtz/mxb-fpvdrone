@@ -167,6 +167,17 @@ inline void aimStep(AimState& a,float wantYaw,float wantPitch,float tau,float ha
     if(maxTurn>0&&dt>0){const float dy=wrap(a.hS-h0),m=maxTurn*dt;if(std::fabs(dy)>m){a.hS=wrap(h0+std::copysign(m,dy));a.hV=std::clamp(a.hV,-maxTurn,maxTurn);}}
 }
 
+// Slow phase after a rider switch / follow start (fix: the view whipped round). `pan` (1 -> 0) shortens the spring time and used to run out after ~1.25 s no matter
+// where the view was: the drone is still braking / turning then, the new rider is often > 90 deg off, and the hard limit of aimStep snapped the view onto him
+// (the "swing out before the flight"). Now the phase only runs out once the new rider is inside the picture (err < 60 % of the half field of view), at most
+// PAN_HOLD_MAX seconds, and the turn rate is capped during it (PAN_TURN, easing up to MAX_TURN as `pan` falls).
+constexpr float PAN_TURN=2.1f,PAN_HOLD_MAX=6.f;   // rad/s (120 deg/s)
+inline float panDecay(float pan,float yawErr,float half,float& held,float dt){
+    if(pan<=0)return 0.f;
+    if(std::fabs(yawErr)>half*.6f&&held<PAN_HOLD_MAX){held+=dt;return pan;}
+    return std::max(0.f,pan-dt*.8f);}
+inline float panTurnLimit(float pan){const float k=std::clamp(pan,0.f,1.f);const float s=k*k*(3-2*k);return MAX_TURN+(PAN_TURN-MAX_TURN)*s;}
+
 // ---------------------------------------------------------------- camera basis
 // Horizon-level camera at yaw / pitch (pitch + = up): x right, y up, z forward (the game's camera rows).
 inline void basis(float yaw,float pitch,float* x,float* y,float* z){
