@@ -12,7 +12,6 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include <cmath>
 #include <functional>
 namespace oslay{
 struct R{float x0=0,y0=0,x1=0,y1=0;bool empty()const{return !(x1>x0&&y1>y0);}float w()const{return x1-x0;}float h()const{return y1-y0;}};

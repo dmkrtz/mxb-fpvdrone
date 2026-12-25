@@ -1,4 +1,5 @@
 // Offline check of the settings migration (cfg.h) and the state model (state.h): no game, no Windows.   sh tools/cfg_test.sh
+#include <cstring>
 #include <cstdio>
 #include <fstream>
 #include <sstream>

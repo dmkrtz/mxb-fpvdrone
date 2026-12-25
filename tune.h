@@ -731,7 +731,6 @@ static int modeSlot(){return customOn?5:fmode;}
 static void stepMode(int d){int n=haveCustom?6:5,s=(modeSlot()+d+n)%n;
     if(s==5){loadCustom();customOn=true;pilot=5;}else{customOn=false;fmode=s;}
     save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s (LB/RB)\n",s==5?"Custom":fmodeNames[fmode]);}
-static void nextMode(){fmode=(fmode+1)%NMODES;pilot=5;save();if(ui&&handle>0)ui->Publish(handle,json().c_str());fx::note("flight mode %s\n",fmodeNames[fmode]);}
 // Set a value from a key (camera uptilt on the d-pad): saved and shown when final.
 static void set(const char* id,float v,bool final){for(auto&p:ps)if(!strcmp(p.id,id))p.v=std::clamp(v,p.mn,p.mx);if(final){save();if(ui&&handle>0)ui->Publish(handle,json().c_str());}}
 // Camera control (alpha.4): G / R3 + Y steps through the three modes. Free flight: Fixed -> Free Look -> Target Lock -> Fixed;

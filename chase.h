@@ -132,7 +132,6 @@ static V course(const race::Rider& r,V fallback,float gap){
 }
 // Anticipation from the centerline: what is coming in the next metres -
 // signed turn (rad, + = right) and the highest rise of the track (m).
-static float lineHead(float s){V t=at(s+1)-at(s-1);return atan2f(t.x,t.z);}
 static float lineH(float s){
     s=closed?s-total*floorf(s/total):std::clamp(s,0.f,total);
     int i=std::max(0,int(std::upper_bound(distances.begin(),distances.end(),s)-distances.begin())-1);

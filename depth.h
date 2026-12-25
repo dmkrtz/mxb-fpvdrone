@@ -9,7 +9,6 @@
 #include <cmath>
 #include <algorithm>
 #include <unordered_map>
-#include <vector>
 namespace zbuf {
 static std::unordered_map<long long,float> surf,top;   // lowest / highest surface seen per 1 m cell
 static int samples,hits;

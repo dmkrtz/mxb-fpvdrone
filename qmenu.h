@@ -11,7 +11,6 @@
 #include <set>
 #include <cmath>
 #include <cstdio>
-#include <cstring>
 #include <algorithm>
 #include "input_core.h"
 namespace qm{
@@ -259,7 +258,7 @@ public:
     bool open=false;
     std::vector<std::string> stack{"main"};std::vector<int> cur{0},top{0};
     int visibleRows=10;                         // set by the renderer's layout (scrolling)
-    void openMenu(){open=true;stack={"main"};cur={0};top={0};hold={};rep={};prev=Held{};armed=false;}
+    void openMenu(){open=true;stack={"main"};cur={0};top={0};rep={};prev=Held{};armed=false;}
     void closeMenu(){open=false;}
     const std::string& pageId()const{return stack.back();}
     int cursor()const{return cur.back();}
@@ -297,15 +296,13 @@ public:
     // A click on row `row` of the visible rows (mouse / touch where the host provides a pointer): moves the cursor and confirms.
     void click(int row){if(!open)return;cur.back()=std::max(0,top.back()+row);}
 private:
-    struct Rep{bool on[4]={};float t[4]={};}rep;struct HoldS{}hold;Held prev;bool armed=false;
+    struct Rep{bool on[4]={};float t[4]={};}rep;Held prev;bool armed=false;
     void move(int d,int n){cur.back()=((cur.back()+d)%n+n)%n;}
     bool pop(std::vector<Cmd>& out){if(stack.size()>1){stack.pop_back();cur.pop_back();top.pop_back();return true;}close(out);return false;}
     void close(std::vector<Cmd>& out){open=false;out.push_back({Cmd::CLOSE,"close",0});}
 };
 
 // ---- the controls overview, from the real binding tables (input_core.h) ----
-inline const char* actName(int a){static const char* n[input::A_COUNT]={"Drone on / off (key)","Exit (key)","Exit (pad)","Select","Hide HUD","View (key)","Land here (key)","Flight mode - (shoulder)","Flight mode + (shoulder)",
-    "Sound","Debug","Camera control (key)","Camera control (pad)","Previous rider","Next rider","Follow","Watch","Centerline","Reset follow offset","Boost","Cancel / release","Recenter camera","Action gimbal (key)"};return n[a];}
 inline std::string padName(uint16_t c){using namespace input;switch(c){case P_A:return "A";case P_B:return "B";case P_X:return "X";case P_Y:return "Y";case P_LB:return "LB";case P_RB:return "RB";case P_L3:return "L3";case P_R3:return "R3";
     case P_BACK:return "Select";case P_START:return "Start";case P_UP:return "D-pad up";case P_DOWN:return "D-pad down";case P_LEFT:return "D-pad left";case P_RIGHT:return "D-pad right";}return "?";}
 inline std::string keyName(int k){static const char* n[input::K_COUNT]={"F6","Esc","H","Space","V","T","Z","X","M","Ctrl","D","G","J","K","L","F","C","R","W","A","S","E","Q","Shift","Left","Right","Up","Down","Home","End","PgUp","PgDn",",",".","0","1","2","3","4","N","Backspace","B","Y","Enter"};return k>=0&&k<input::K_COUNT?n[k]:"?";}

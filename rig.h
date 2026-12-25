@@ -247,7 +247,6 @@ inline void followBase(Body& b,float vx,float vz,float lookYaw,bool haveLook,flo
 // the body change its direction of turning.
 constexpr float ASSIST_W=8.f,ASSIST_HYS=60.f*DEG,MAX_ASSIST=120.f*DEG,PAN_SLEW=TAU,PAN_CAPTURE=PI;   // rad/s
 struct Assist{float a=0,v=0,tdot=0,lastT=0;int hk=0;bool have=false;float r=0;};   // r: the needed angle, counted continuously (log / tests)
-inline void resetAssist(Assist& s){s=Assist{};}
 // cam: where the camera is now relative to `base`, unwrapped (a + pan). Returns the target of `a`.
 inline float assistTarget(Assist& s,float req,float cam,float lim){
     const float r=cam+wrap(req-cam);s.r=r;
