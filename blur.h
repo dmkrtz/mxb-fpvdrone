@@ -29,7 +29,7 @@ static const char* FS=
 " float c=-dot(normalize(p),up);\n"
 " float d=25.0;if(c>0.03)d=min(h/c,25.0);d=max(d,1.0);\n"
 " vec3 dp=cross(th,p)-tr/d;\n"
-" if(sub.z>0.0){float m=length(p.xy-sub.xy)*sub.z;dp*=smoothstep(1.5,4.0,m);}\n"
+" if(sub.z>0.0){float m=length(p.xy-sub.xy)*sub.z;dp*=smoothstep(2.5,6.0,m);}\n"
 " vec3 sum=vec3(0.0);\n"
 " for(int i=0;i<16;i++){\n"
 "  float s=(float(i)+0.5)/16.0-0.5;\n"
@@ -59,7 +59,7 @@ static void draw(int w,int h){
     // motion of the picture on screen: its view (drone::drawnView) against the one of the frame before
     const float* V=drone::drawnView;float cur[16];memcpy(cur,V,sizeof cur);
     LARGE_INTEGER q,fq;QueryPerformanceCounter(&q);QueryPerformanceFrequency(&fq);double now=double(q.QuadPart)/fq.QuadPart;
-    bool ok=havePrev&&now-lastT<.1&&now>lastT;lastT=now;
+    double dtf=now-lastT;bool ok=havePrev&&dtf<.1&&dtf>0;lastT=now;
     float pv[16];memcpy(pv,prevView,sizeof pv);memcpy(prevView,cur,sizeof cur);havePrev=true;
     if(!ok||!H->frame3d->haveProj)return;
     auto R=[](const float* m,int r,int c){return m[c*4+r];};
@@ -72,6 +72,12 @@ static void draw(int w,int h){
     float dC[3]={Cc[0]-Cp[0],Cc[1]-Cp[1],Cc[2]-Cp[2]},tr[3];
     for(int r=0;r<3;r++)tr[r]=(R(cur,r,0)*dC[0]+R(cur,r,1)*dC[1]+R(cur,r,2)*dC[2])*f;
     for(int i=0;i<3;i++)if(!std::isfinite(th[i])||!std::isfinite(tr[i]))return;
+    // Smoothing: the motion of one frame is noisy (frame times and camera steps vary), which made the picture flicker. Per-second rates are
+    // smoothed over about 50 ms and turned back into a per-frame amount with the smoothed frame time.
+    {static float sTh[3],sTr[3],sDt;static bool had;float dt=float(dtf);
+     if(!had){had=true;sDt=dt;for(int i=0;i<3;i++){sTh[i]=th[i]/dt;sTr[i]=tr[i]/dt;}}
+     float a=1-expf(-dt/.05f),b=1-expf(-dt/.25f);sDt+=(dt-sDt)*b;
+     for(int i=0;i<3;i++){sTh[i]+=(th[i]/dt-sTh[i])*a;sTr[i]+=(tr[i]/dt-sTr[i])*a;th[i]=sTh[i]*sDt;tr[i]=sTr[i]*sDt;}}
     const float* P=H->frame3d->proj;
     float mag=fabsf(th[0])*P[5]+fabsf(th[1])*P[0]+fabsf(th[2])+(fabsf(tr[0])+fabsf(tr[1])+fabsf(tr[2]))/25.f;
     if(mag<.002f)return;   // practically still: no copy, no pass
@@ -91,7 +97,7 @@ static void draw(int w,int h){
     // world "up" in view space = the Y column of the rotation; the camera's height above the ground
     float up[3]={cur[4],cur[5],cur[6]};float ul=sqrtf(up[0]*up[0]+up[1]*up[1]+up[2]*up[2]);if(ul>1e-3f){for(float& x:up)x/=ul;}
     float fl=ground::floorAt(drone::eye[0],drone::eye[2]);float hh=fl>-1e8f?drone::eye[1]-fl:2.f;hh=std::clamp(hh,.3f,60.f);
-    // The rider the drone follows / watches / locks on stays sharp: its surroundings (1.5 m round it, fading out to 4 m) are not smeared, everything else is.
+    // The rider the drone follows / watches / locks on stays sharp: its surroundings (2.5 m round it, fading out to 6 m: the whole rider and bike) are not smeared, everything else is.
     float sub[3]={0,0,0};
     if(chase::mode)for(int i=0;i<chase::frame.count;i++)if(chase::frame.riders[i].id==chase::id){
         auto pt=chase::point(chase::frame.riders[i]);float wp[3]={pt.x,pt.y,pt.z},v[3];
