@@ -517,6 +517,7 @@ static void draw(const GLint* vp){
 // F8 "Drone design" open: a framed live preview left of the settings window.
 static void designPreview(const GLint* vp){
     if(!tune::designPage)return;
+    if(*H->stage==0&&online::sceneSeen&&!drone::enabled)return;   // main menu: the real drone is shown (menufocus.h), no preview window (also not when MXB-UI is idle)
     if(!tex||atlasGen!=i18n::generation())build();if(!tex)return;
     float W=float(vp[2]),Hh=float(vp[3]),u=Hh/1080.f,bw=560*u,bh=440*u,x0=W-580*u-bw,y0=Hh*.46f-bh/2;
     glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
