@@ -50,7 +50,8 @@ $ErrorActionPreference="Continue"; & $gh release view updates 2>&1 | Out-Null; $
    $tag="v$Version-preview"
    $ErrorActionPreference="Continue"; & $gh release view $tag 2>&1 | Out-Null; $exists=($LASTEXITCODE -eq 0); $ErrorActionPreference="Stop"
    if(!$exists){& $gh release create $tag $zip --prerelease --target master --title "MXB FPV Drone $Version (Preview)" --notes (($Notes -replace '\|',"`n- ").Insert(0,'- ') + "`n`nPreview: unpack the zip into MX Bikes\plugins (game closed), or choose the Preview channel for MXB FPV Drone in MXB-UI (Settings > Interface > Updates > Plugin Updates).")}
-   else{& $gh release upload $tag $zip --clobber; & $gh release edit $tag --notes (($Notes -replace '\|',"`n- ").Insert(0,'- ') + "`n`nPreview: unpack the zip into MX Bikes\plugins (game closed), or choose the Preview channel for MXB FPV Drone in MXB-UI (Settings > Interface > Updates > Plugin Updates).")}
+   else{& $gh release upload $tag $zip --clobber
+        if(!$LASTEXITCODE){$nf="$out/notes.md";[IO.File]::WriteAllText($nf,(($Notes -replace '\|',"`n- ").Insert(0,'- ') + "`n`nPreview: unpack the zip into MX Bikes\plugins (game closed), or choose the Preview channel for MXB FPV Drone in MXB-UI (Settings > Interface > Updates > Plugin Updates)."),(New-Object Text.UTF8Encoding $false)); & $gh release edit $tag --notes-file $nf}}
    if ($LASTEXITCODE) {throw 'preview release'}
  }
  if($Full){
