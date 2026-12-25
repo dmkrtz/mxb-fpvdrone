@@ -121,3 +121,13 @@ Visual Studio 2022 with C++ tools. `./build.ps1` builds; `./build.ps1 -Publish` 
 ## Alpha 7.2 parametric test build
 
 Native `mxbfpv2-parametric` rendering is available in the alpha test branch, alongside the unchanged mxbfpv1 path. See [installation, validation and relay requirements](docs/PARAMETRIC-ALPHA-7.2.md). The Build only artifact includes 18 Studio examples and runs controller, parser/geometry, mock-renderer and Studio-parity tests. This is not a stable updater release.
+
+## Credits
+
+MXB FPV Drone is made by **dmkrtz**, developed together with **Claude** (Anthropic) as an AI pair programmer.
+Third-party parts, their authors and licences: [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+
+## Licence
+
+Source-available, not open source: you may read, analyse, review and build this code to verify the releases – see
+[`LICENSE`](LICENSE). No rebuilds or re-uploads for others. Copyright (c) 2026 dmkrtz.
