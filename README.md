@@ -12,6 +12,10 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 
 Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin has its own **Quick Menu** (hold **F6** for 0.5 s while the drone flies, hold **Select** on the pad in Modern, **R3 + Select** in Classic): operating modes (Watch, Follow, Broadcast, Free Flight, Target Lock, Acro, Angle, Horizon), rider selection, camera, OSD and every setting. MXB-UI is never required for it (details in `docs/INPUT.md`, "Alpha 6"). Updates arrive through MXB-UI's plugin updater. Online visibility is optional via the [relay](relay/PROTOCOL.md). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
 
+## Main menu button (with MXB-UI plugin API 5)
+
+With a current MXB-UI (plugin API 5, MXB-UI 1.2.24 or newer - on `main`, see its documentation), the drone adds a button to the top bar of the main menu. A press swings the menu camera in on the menu drone, circles it slowly and blurs the rest; the drone holds still and the page *Drone design* opens beside it. A second press or leaving the menu brings the camera back. Without MXB-UI or with an older one there is no button and nothing else changes. The code is in `menufocus.h` (the camera is MXB-UI's, the drone only says where to look).
+
 ## Alpha 7 test build
 
 Keep the entire lang folder alongside the core. MXB-UI selects the language. The drone remembers it across launches. Untranslated text stays in English. See [language support](docs/I18N.md).
@@ -100,6 +104,11 @@ The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thr
 - [docs/ACRO.md](docs/ACRO.md) - Acro / Angle flight: controls, physics, settings
 - [docs/SOUND.md](docs/SOUND.md) - drone sound: synthesis, thrust model, fades, settings
 - [docs/I18N.md](docs/I18N.md) - languages: de, es, fi, fr, it, pt, ru; how texts and `lang/*.json` work, the check tool, adding a language
+- [docs/SETTINGS.md](docs/SETTINGS.md) - every numeric setting with id, default and range (extracted from `tune.h`)
+- [docs/INPUT.md](docs/INPUT.md), [docs/STATE-CONFIG.md](docs/STATE-CONFIG.md), [docs/RIG.md](docs/RIG.md) - 1.4 input layer, state axes and settings file, motion reference and camera rig (German)
+- [docs/PARAMETRIC-ALPHA-7.2.md](docs/PARAMETRIC-ALPHA-7.2.md), [docs/LED.md](docs/LED.md) - parametric drone models and LED
+- [docs/CONCEPT-1.4.md](docs/CONCEPT-1.4.md) - design of the 1.4 line (German, planning document; the later alpha docs above describe what was built)
+- [relay/PROTOCOL.md](relay/PROTOCOL.md) - the relay protocol for seeing other players' drones
 - [docs/FINDINGS.md](docs/FINDINGS.md) - what we learned about the game (addresses, render order, audio, pitfalls)
 - [docs/ROADMAP.md](docs/ROADMAP.md) - open work, known weaknesses, design for drones visible to other players (relay)
 - [UPDATES.md](UPDATES.md) - update channel, what MXB-UI checks, installing by hand

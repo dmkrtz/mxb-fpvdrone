@@ -1,6 +1,6 @@
 # Architecture
 
-State: version 1.1.1, December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-function style GL calls).
+State: released version 1.3.2 (`FPV_VERSION`); `master` is the 1.4.0 test line (`FPV_BUILD_LABEL`, currently alpha 7.2 merge builds, not released), December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-function style GL calls).
 
 ## Two modules
 
@@ -11,7 +11,7 @@ State: version 1.1.1, December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-funct
 
 The loader watches the core file. When it changes, it copies it to `core-<pid>-<n>.dll`, loads the copy and swaps it in; the old core gets `detach()` first and saves its state into `Persist`. So `./build.ps1 -Publish` updates a running game within a second. The loader can only be replaced with the game closed (`./build.ps1 -Install`).
 
-The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3D`, `Persist`). `CORE_ABI` is 5 (4: `Frame3D::fovScale`; 5: camera raw copy and game FOV write). The core also accepts loaders with ABI 3 / 4 and then runs with less (no FOV control on 3), so a core update never forces a game restart.
+The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3D`, `Persist`). `CORE_ABI` is 8 (4: `Frame3D::fovScale`; 5: camera raw copy and game FOV write; 6: `Host::spectate`; 7: `Host::event`; 8: `Host::net` / `netStart`). The core also accepts loaders with ABI 3 / 4 and then runs with less (no FOV control on 3), so a core update never forces a game restart.
 
 ## Rules (keep them)
 
@@ -21,7 +21,7 @@ The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3
 - **No callbacks into the core from other modules** (MXB-UI settings use `Poll()`): a callback would pin a stale module after a reload.
 - GL state the core changes must be put back, including pixel-store state and the texture matrix (not covered by `glPushAttrib`).
 - `__try` must not share a function with C++ objects that need unwinding (split it out, see `hud.h` `pingScan`).
-- The drone only changes the local camera, so it can be used online; others do not see it (see ROADMAP, relay).
+- The drone only changes the local camera, so it can be used online. Other players only see it if the player agrees (F8 > Online, off by default): `online.h` talks to our own relay, see `relay/PROTOCOL.md`.
 
 ## What the loader does
 
@@ -54,7 +54,15 @@ The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3
 | `i18n.h` | translations: `tr` / `tw`, language files `lang/<code>.json`, the OSD's extra characters - see I18N.md |
 | `share.h` | settings export / import: one page as a text code `FPVD1;<page>;key=value;...`, validated on import (used by `tune.h`) |
 | `hwwatch.h` | developer tool: hardware watchpoint on a game address (`hwwatch.flag`) |
-| `mxbui_plugin_api.h` | MXB-UI plugin API (copied from the mxb-ui repo, API 3) |
+| `mxbui_plugin_api.h` | MXB-UI plugin API (copied from the mxb-ui repo, API 5: menu button, scene focus) |
+| `menufocus.h` | the drone button in MXB-UI's main menu bar (`SetMenuButton`) and the camera / depth of field on the menu drone (`SetSceneFocus`); only the plugin says where to look, the camera is MXB-UI's. Needs MXB-UI with plugin API 5 |
+| `showroom.h` | the own drone hovering beside the own rider (setting `show_ride`) and holding still in the menu; display only |
+| `online.h` / `netwatch.h` | online room: token from servers.mxb-mods.com, WebSocket relay at fpv.mxb-mods.com, other players' drones (cached `rtmodel` files); the game server's address from the socket table - see `relay/PROTOCOL.md` |
+| `rtmodel.h` / `parametric_*.h` | runtime drone models: `mxbfpv1` parts lists and the native `mxbfpv2-parametric` format (geometry, LED glow `parametric_draw.h`, lighting) - see `PARAMETRIC-ALPHA-7.2.md`, `LED.md` |
+| `qmenu.h` | Quick Menu (hold F6 / Select): model, navigation, operating-mode plans; pure logic, works without MXB-UI |
+| `input_core.h` / `input.h` / `state.h` / `cfg.h` / `rig.h` | 1.4 input layer, state axes, tolerant settings file, motion reference and camera rig - see `INPUT.md`, `STATE-CONFIG.md`, `RIG.md` |
+| `stable_target.h` / `switch_plan.h` / `tele_filter.h` / `handover.h` / `shots.h` | follower pieces of the 1.4 line: stable target, smooth rider switching, telemetry buffer, hand-over when leaving Watch / Follow, Broadcast / Hybrid presets (pure C++, natively tested in `tools/`) |
+| `fovmem.h` / `replaycam.h` / `resume.h` | field of view through the game's own camera, replay camera on Free Roam, keeping the event identity across a core reload |
 
 ## Frame order in the core
 

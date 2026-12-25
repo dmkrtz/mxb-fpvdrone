@@ -15,6 +15,10 @@ These were built and loaded, but only partly confirmed by recordings:
 - Overhang fix (0.6.2): flying under trees / the start gate after having been high above them.
 - Ping display on servers where the game reports 0 ms.
 
+## 1.4 line: still to test in the game
+
+Flight and follow tests happen on the player's PC, not on the build machine. Open before a release: the checklist from the last test round (Follow free / at walls / under roofs, propeller tips and ring, `show_ride` off), mouse over the editor next to the menu drone, a real 21:9 screen, Follow in halls and at walls, an online test with two players. FPV_VERSION must be raised for the release.
+
 ## Known weaknesses
 
 - Other riders ride straight through the camera when the drone sits on the racing line. It keeps 2.2 m distance but does not give way.
@@ -28,7 +32,7 @@ These were built and loaded, but only partly confirmed by recordings:
 
 ## Drones visible to other players
 
-Status: relay server and protocol exist, see [relay/PROTOCOL.md](../relay/PROTOCOL.md); the plugin client is still open.
+Status (1.4.0 test line on `master`, not in the released 1.3.2): relay server (`relay/relay.js`), protocol ([relay/PROTOCOL.md](../relay/PROTOCOL.md)) and the plugin client (`online.h`, F8 > Online, off by default) exist and the game server address is read from memory (`netwatch.h`). Still open: a test with two players on the same server and the relay validator on production before parametric models go online. The design notes below are the original proposal.
 
 MX Bikes gives plugins no network channel of their own. Proposed design: a small relay server.
 
@@ -40,7 +44,7 @@ MX Bikes gives plugins no network channel of their own. Proposed design: a small
 
 **Room key**
 
-- Best: address and port of the game server the client is connected to. **Not found in memory yet** - the client table (`exe+0x599044`) is nearby and a good starting point; the master-server protocol is documented in the launcher project.
+- Best: address and port of the game server the client is connected to. Done in the 1.4 line (`netwatch.h`); the room token comes from servers.mxb-mods.com (`scope: fpv`).
 - Fallback without memory work: a hash of the track id and server name.
 
 **Client side**
