@@ -10,6 +10,12 @@ on:
         description: 'Release notes, points separated by |'
         required: true
         type: string
+      channel:
+        description: 'stable or preview (preview: own manifest, Stable users do not get it; always with loader)'
+        required: true
+        type: choice
+        options: [preview, stable]
+        default: preview
       loader:
         description: 'Loader (.dlo) changed too: needs a game restart'
         type: boolean
@@ -35,9 +41,10 @@ jobs:
           NOTES: ${{ inputs.notes }}
           LOADER: ${{ inputs.loader }}
           FULL: ${{ inputs.full }}
+          CHANNEL: ${{ inputs.channel }}
         run: |
           if (-not $env:FPV_UPDATE_KEY) { throw 'Secret FPV_UPDATE_KEY is not set (docs/RELEASE-CI.md)' }
-          $a=@{Notes=$env:NOTES}
+          $a=@{Notes=$env:NOTES;Channel=$env:CHANNEL}
           if ($env:LOADER -eq 'true') { $a.Loader=$true }
           if ($env:FULL -eq 'true') { $a.Full=$true }
           .\release.ps1 @a

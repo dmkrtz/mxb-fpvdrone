@@ -4,6 +4,10 @@
 uploads to the release `updates` - exactly what `./release.ps1` does locally. Started by hand only
 (Actions -> Release -> Run workflow; notes, optional "loader"). Raise `FPV_VERSION` in `version.h` and push first.
 
+## Channel
+
+Input `channel`: `preview` (default; own manifest `fpvdrone-update-preview.json`, ZIP `fpvdrone-preview-<v>.zip`, always with the loader, GitHub pre-release `v<v>-preview`) or `stable` (manifest `fpvdrone-update.json`). Stable needs the pre-release checks of the project first (docs, website, VirusTotal).
+
 ## One-time set-up (on the PC that has the key)
 
 1. `powershell -ExecutionPolicy Bypass -File tools/UpdateKey.ps1 -Export` prints the private key as one line of base64.

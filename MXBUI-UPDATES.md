@@ -2,7 +2,7 @@
 
 MXB FPV Drone uses MXB-UI's plugin updater (MXB-UI 1.0.48+, `mxbui_plugin_api.h`, section "Updates through MXB-UI"):
 
-- `version.h`: `FPV_VERSION` and `FPV_UPDATE_INFO` (id `fpvdrone`, Stable channel only, own ECDSA P-256 key, files `mxb_fpvdrone.dlo` + `mxb_fpvdrone`).
+- `version.h`: `FPV_VERSION` and `FPV_UPDATE_INFO` (id `fpvdrone`, Stable and Preview channel, own ECDSA P-256 key, files `mxb_fpvdrone.dlo` + `mxb_fpvdrone`).
 - Both the loader (`.dlo`) and the core export `MXBUI_UpdateInfo`; MXB-UI takes the highest version per id, so a hot-reloaded core reports its version at once.
 - The loader exports `MXBUI_UpdateApplied` -> 0: a new core is picked up within a second. A new `.dlo` is renamed to `.old` by MXB-UI and used from the next game start (`"restart":true` in the description).
 
@@ -11,6 +11,10 @@ MXB FPV Drone uses MXB-UI's plugin updater (MXB-UI 1.0.48+, `mxbui_plugin_api.h`
 1. Raise `FPV_VERSION` in `version.h`.
 2. `./release.ps1 -Notes "Point one|Point two"` (core only, no restart) or `./release.ps1 -Loader -Notes "..."` (loader changed).
    It builds, packs `fpvdrone-update-<v>.zip`, writes and signs `fpvdrone-update.json` and uploads all three to the release `updates`.
+
+### Preview
+
+`./release.ps1 -Channel preview -Notes "..."` (or Actions -> Release -> channel `preview`): builds loader + core, packs `fpvdrone-preview-<v>.zip`, signs and uploads `fpvdrone-update-preview.json` (+ `.sig`) and the ZIP to the release `updates`, and creates the pre-release `v<v>-preview` (not "latest") with the same ZIP for manual installation. The Stable manifest `fpvdrone-update.json` is never touched, so Stable users do not see a Preview. A preview always carries the loader (restart); the loader publishes the `preview` address in `FPV_UPDATE_INFO`.
 
 ## Key
 

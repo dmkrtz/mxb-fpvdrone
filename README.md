@@ -8,9 +8,10 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 
 1. Download `mxb_fpvdrone-<version>.zip` from the [latest release](https://github.com/dmkrtz/mxb-fpvdrone/releases/latest).
 2. Unpack it into `MX Bikes\plugins` (with the game closed). You get `plugins\mxb_fpvdrone.dlo` and the folder `plugins\mxb_fpvdrone` (core, controller icons, lang folder).
+Preview (1.4.0 and later): download `fpvdrone-preview-<version>.zip` from the [pre-release](https://github.com/dmkrtz/mxb-fpvdrone/releases) `v<version>-preview` instead; same steps.
 3. Start the game, get on the track and press **F6** (or Options on the pad).
 
-Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin has its own **Quick Menu** (hold **F6** for 0.5 s while the drone flies, hold **Select** on the pad in Modern, **R3 + Select** in Classic): operating modes (Watch, Follow, Broadcast, Free Flight, Target Lock, Acro, Angle, Horizon), rider selection, camera, OSD and every setting. MXB-UI is never required for it (details in `docs/INPUT.md`, "Alpha 6"). Updates arrive through MXB-UI's plugin updater. Online visibility is optional via the [relay](relay/PROTOCOL.md). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
+Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin has its own **Quick Menu** (hold **F6** for 0.5 s while the drone flies, hold **Select** on the pad in Modern, **R3 + Select** in Classic): operating modes (Watch, Follow, Broadcast, Free Flight, Target Lock, Acro, Angle, Horizon), rider selection, camera, OSD and every setting. MXB-UI is never required for it (details in `docs/INPUT.md`, "Alpha 6"). Updates arrive through MXB-UI's plugin updater (Stable by default; the opt-in Preview channel carries the 1.4 development state, see [UPDATES.md](UPDATES.md)). Online visibility is optional via the [relay](relay/PROTOCOL.md). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
 
 ## Main menu button (with MXB-UI plugin API 5)
 
@@ -129,7 +130,7 @@ Visual Studio 2022 with C++ tools. `./build.ps1` builds; `./build.ps1 -Publish` 
 
 ## Alpha 7.2 parametric test build
 
-Native `mxbfpv2-parametric` rendering is available in the alpha test branch, alongside the unchanged mxbfpv1 path. See [installation, validation and relay requirements](docs/PARAMETRIC-ALPHA-7.2.md). The Build only artifact includes 18 Studio examples and runs controller, parser/geometry, mock-renderer and Studio-parity tests. This is not a stable updater release.
+Native `mxbfpv2-parametric` rendering is available in the alpha test branch, alongside the unchanged mxbfpv1 path. See [installation, validation and relay requirements](docs/PARAMETRIC-ALPHA-7.2.md). The Build only artifact includes 18 Studio examples and runs controller, parser/geometry, mock-renderer and Studio-parity tests. Shipped as Preview 1.4.0 (opt-in channel).
 
 ## Credits
 

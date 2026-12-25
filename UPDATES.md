@@ -5,13 +5,13 @@ MXB FPV Drone updates through its **own channel**, independent of every other pl
 | Channel | Description (signed) |
 |---|---|
 | Stable | <https://github.com/dmkrtz/mxb-fpvdrone/releases/download/updates/fpvdrone-update.json> |
-| Preview | none (Stable only) |
+| Preview | <https://github.com/dmkrtz/mxb-fpvdrone/releases/download/updates/fpvdrone-update-preview.json> |
 
 The current version is the `version` in that file; the ZIP lies next to it in the same release.
 
 ## Choosing the channel
 
-Settings > Interface > Updates: one channel for all plugins, or per plugin under **Plugin Updates** (MXB-UI 1.1.3+). Stable is the default.
+Settings > Interface > Updates: one channel for all plugins, or per plugin under **Plugin Updates** (MXB-UI 1.1.3+). Stable is the default. Preview is opt-in and carries the newest development state (1.4.0 and later); Stable users (1.3.2) never receive it. A Preview always includes the loader, so the game must be restarted after the update. The first Preview is 1.4.0 (needs MXB-UI 1.2.24 or newer for the menu button).
 
 ## What MXB-UI checks
 
@@ -21,7 +21,7 @@ Settings > Interface > Updates: one channel for all plugins, or per plugin under
 
 ## Installing by hand
 
-Download the ZIP of the channel's `version` from the release `updates`, close the game, unpack it into the game's `plugins` folder (the entries of the ZIP are the plugin's files). Check the SHA-256 from the description if you like.
+Preview ZIPs are named `fpvdrone-preview-<version>.zip` (release `updates` and the pre-release `v<version>-preview`). Download the ZIP of the channel's `version` from the release `updates`, close the game, unpack it into the game's `plugins` folder (the entries of the ZIP are the plugin's files). Check the SHA-256 from the description if you like.
 
 ## Publishing
 
