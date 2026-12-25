@@ -165,6 +165,16 @@ int main(int argc,char** argv){
     tune::setLanguage("../etc",false);CHECK(i18n::code().empty());
     {std::set<std::string> d;CHECK(collect(d));bool sub=true;for(auto& x:d)if(!all.count(x)&&!dynamic(x)){sub=false;printf("  new in English again: \"%.80s\"\n",x.c_str());};CHECKM(sub,"English again: texts that were not there before");}
 
+    {   // "Reset this page to default": each page puts its own values back and leaves the other pages alone
+     auto gv=[](const char* id){return tune::g(id);};
+     tune::setP("mb_on",1);tune::setP("dist",2);tune::setP("dz_l",30);tune::setP("sound_vol",0);tune::soundVol=.9f;tune::soundOn=false;tune::dFrame=5;tune::setP("pan_limit",80);
+     tune::resetPage("cam");CHECK(gv("mb_on")==0&&gv("pan_limit")==45&&gv("dist")==2&&gv("dz_l")==30);
+     tune::resetPage("ctl");CHECK(gv("dz_l")==100||gv("dz_l")<30);
+     tune::resetPage("hud");CHECK(tune::soundOn&&std::fabs(tune::soundVol-.35f)<1e-4f&&tune::dFrame==5);
+     tune::resetPage("design");CHECK(tune::dFrame==0);
+     tune::resetPage("follow");CHECK(gv("dist")!=2&&gv("dz_l")<30+1e6);
+     CHECK(tune::resetPageKnown("acro")&&!tune::resetPageKnown("share")&&!tune::resetPageKnown("sound"));
+    }
     printf("%d checks, %d failed\n",checks,bad);
     if(bad)return 1;printf("i18n test ok\n");return 0;
 }

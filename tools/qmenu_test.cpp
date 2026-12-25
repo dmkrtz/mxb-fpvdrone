@@ -76,7 +76,7 @@ int main(int argc,char** argv){
      for(auto& pg2:P)for(auto& it:pg2.items)if(it.k==TOGGLE||it.k==CHOICE)CHECK(!it.desc.empty());
      CHECK(hasLabel(findPage(P,"camera"),"Recenter camera")&&hasLabel(findPage(P,"camera"),"Reset zoom")&&hasLabel(findPage(P,"camera"),"Action camera gimbal"));
      CHECK(hasLabel(findPage(P,"follow"),"Reset follow position")&&hasLabel(findPage(P,"follow"),"Centerline")&&has(findPage(P,"follow"),"follow_style")&&has(findPage(P,"follow"),"alt_ctrl"));
-     auto* mo=findPage(P,"more");CHECK(has(mo,"fmode")&&has(mo,"ctrl_scheme")&&has(mo,"ctrl_profile")&&has(mo,"sound_on")&&has(mo,"land"));
+     auto* mo=findPage(P,"flight");CHECK(has(mo,"fmode")&&has(mo,"pilot")&&has(mo,"land")&&has(findPage(P,"adv_ctl"),"ctrl_scheme")&&has(findPage(P,"adv_ctl"),"ctrl_profile")&&has(findPage(P,"osd"),"sound_on"));
      printf("  %d pages, %d page links, deepest path %d levels, no duplicate ids, every link resolves\n",int(P.size()),links,dmax);}
     // ---- 2. relevance ----
     {Env e=base();e.acro=true;e.chase=0;e.v["fmode"]=1;auto P=pages(e);auto* mp=findPage(P,"main");
@@ -84,13 +84,13 @@ int main(int argc,char** argv){
      CHECK(has(mp,"reset_shot")&&has(mp,"page:osd")&&has(mp,"page:modes")&&has(mp,"page:adv")&&has(mp,"page:controls"));           // but the way out, the OSD and the settings stay
      // alpha.6.1c: the Quick Menu is short - what is quick stays, the rest is under Settings
      {Env q=base();auto Q=pages(q);auto* m=findPage(Q,"main");CHECK(m->items.size()<=8);
-      for(const char* g:{"cc_manual","cc_auto","shot_preset","page:more","page:camera","page:follow","page:online","vp_next"})CHECK(!has(m,g));
-      auto* st=findPage(Q,"adv");for(const char* g:{"page:online","page:camera","page:follow","page:more","page:adv_ctl","page:adv_prof","page:adv_look","page:adv_share"})CHECK(has(st,g));
+      for(const char* g:{"cc_manual","cc_auto","shot_preset","page:flight","page:camera","page:follow","page:online","vp_next"})CHECK(!has(m,g));
+      auto* st=findPage(Q,"adv");for(const char* g:{"page:online","page:camera","page:follow","page:flight","page:adv_ctl","page:osd","page:adv_look","page:adv_share"})CHECK(has(st,g));CHECK(st->items.size()<=9);   // the same 8 pages as F8, one list
       CHECK(findPage(Q,"adv")->title=="Settings");}
-     e.acro=false;e.chase=2;e.v["fmode"]=0;P=pages(e);CHECK(has(findPage(P,"camera"),"cc_auto")&&!has(findPage(P,"camera"),"cc_manual")&&has(findPage(P,"camera"),"vp_next"));
-     e.chase=0;P=pages(e);CHECK(has(findPage(P,"camera"),"cc_manual")&&!has(findPage(P,"camera"),"cc_auto"));
+     e.acro=false;e.chase=2;e.v["fmode"]=0;P=pages(e);CHECK(has(findPage(P,"camera"),"cc_auto")&&has(findPage(P,"camera"),"cc_manual")&&has(findPage(P,"camera"),"vp_next")&&has(findPage(P,"camera"),"mb_on"));
+     e.chase=0;P=pages(e);CHECK(has(findPage(P,"camera"),"cc_manual")&&has(findPage(P,"camera"),"cc_auto"));
      // the five flight modes are discoverable (modes page, FPV Assisted, More > Flight mode)
-     auto* pm=findPage(P,"modes");auto* pa=findPage(P,"assist");CHECK(has(pm,"op:"+std::to_string(OP_ACRO))&&has(pm,"page:assist")&&has(pa,"op:"+std::to_string(OP_ANGLE))&&has(pa,"op:"+std::to_string(OP_HORIZON))&&has(pa,"op:"+std::to_string(OP_TRAINER))&&has(pm,"op:"+std::to_string(OP_CLASSIC))&&has(pm,"op:"+std::to_string(OP_HYBRID))&&has(findPage(P,"more"),"fmode"));
+     auto* pm=findPage(P,"modes");auto* pa=findPage(P,"assist");CHECK(has(pm,"op:"+std::to_string(OP_ACRO))&&has(pm,"page:assist")&&has(pa,"op:"+std::to_string(OP_ANGLE))&&has(pa,"op:"+std::to_string(OP_HORIZON))&&has(pa,"op:"+std::to_string(OP_TRAINER))&&has(pm,"op:"+std::to_string(OP_CLASSIC))&&has(pm,"op:"+std::to_string(OP_HYBRID))&&has(findPage(P,"flight"),"fmode"));
      CHECK(!has(pm,"op:"+std::to_string(OP_CUSTOM)));e.haveCustom=true;P=pages(e);CHECK(has(findPage(P,"modes"),"op:"+std::to_string(OP_CUSTOM)));
      printf("  relevance: acro hides camera / Follow entries and keeps Reset Shot, OSD, modes, settings; Custom only when one is saved\n");}
     // ---- 3. operating modes: every start state, every mode ----
@@ -123,7 +123,7 @@ int main(int argc,char** argv){
         // Select (close) closes from depth 3, a second press does nothing
         Drv c(fps);c.goTo("assist");c.m.visibleRows=10;h={};h.close=true;c.tap(h);CHECK(!c.m.open&&c.count(Cmd::CLOSE)==1);c.tap(h);CHECK(c.count(Cmd::CLOSE)==1);
         // numeric adjust: step, clamp, repeat
-        Drv n2(fps);n2.goTo("adv_follow");sel(n2,"dist");float v0=n2.e.v["dist"];h={};h.right=true;n2.tap(h);CHECK(std::fabs(n2.e.v["dist"]-(v0+.05f))<1e-4f);h={};h.left=true;n2.tap(h);n2.tap(h);CHECK(std::fabs(n2.e.v["dist"]-(v0-.05f))<1e-4f);
+        Drv n2(fps);n2.goTo("follow");sel(n2,"dist");float v0=n2.e.v["dist"];h={};h.right=true;n2.tap(h);CHECK(std::fabs(n2.e.v["dist"]-(v0+.05f))<1e-4f);h={};h.left=true;n2.tap(h);n2.tap(h);CHECK(std::fabs(n2.e.v["dist"]-(v0-.05f))<1e-4f);
         for(int i=0;i<60;i++){h={};h.right=true;n2.tap(h,2);}CHECK(n2.e.v["dist"]<=3.0001f);
         // choice / toggle
         Drv t(fps);t.goTo("osd");sel(t,"osd");h={};h.right=true;t.tap(h);CHECK(t.e.v["osd"]==0.f);h={};h.confirm=true;t.tap(h);CHECK(t.e.v["osd"]==1.f);
@@ -149,7 +149,7 @@ int main(int argc,char** argv){
      for(const char* id:{"online","preset","pilot","fmode","layout","thr_in","inv_pitch","air_mode","alt_hold","turtle","osd","sound_on","sound_vol","d_frame","d_accent","d_props","d_tpu","d_ant","d_cam","mdl_imp","reset_preset","exp_follow","imp_acro","exp_design","exp_sound"}){total++;if(!used.count(id)){printf("  F8 item without a Settings entry: %s\n",id);miss++;}}
      CHECK(miss==0);printf("  parity: %d F8 settings and buttons, all on the drone's Settings pages\n",total);
      // Online: switch on, status line, consent text, and persistence through the one store (Cmd::SET "online")
-     auto* on=findPage(P,"online");CHECK(has(on,"online")&&has(on,"online_info")&&on->items.size()==3&&on->items[1].k==INFO);
+     auto* on=findPage(P,"online");CHECK(has(on,"online")&&has(on,"online_info")&&on->items.size()==4&&on->items[1].k==INFO);
      CHECK(!findPage(P,"online")->items[2].desc.empty()&&findPage(P,"online")->items[2].desc.find("fpv.mxb-mods.com")!=std::string::npos);
      Drv d;d.goTo("online");sel(d,"online");Held h;h.confirm=true;d.tap(h);CHECK(d.count(Cmd::SET,"online")==1&&d.e.v["online"]>.5f);
      Env s=base();s.onlineStatus="Joining the room...";auto S=pages(s);CHECK(findPage(S,"online")->items[1].label=="Status: Joining the room...");
@@ -164,14 +164,14 @@ int main(int argc,char** argv){
      int miss=0;for(auto& u:used)if(!known.count(u)){printf("  no store for %s\n",u.c_str());miss++;}CHECK(miss==0);
      printf("  settings: %d distinct controls in the menu, all have a key in tune.h / menuSet / drone.h\n",int(used.size()));
      // the groups the assignment names are all reachable offline
-     auto adv=findPage(P,"adv");for(const char* g:{"page:adv_follow","page:adv_camera","page:adv_free","page:adv_acro","page:adv_ctl","page:adv_sound","page:adv_man"})CHECK(has(adv,g));
-     CHECK(has(findPage(P,"adv_ctl"),"ctl_preset")&&has(findPage(P,"adv_ctl"),"ctrl_profile")&&has(findPage(P,"adv_ctl"),"menu_key")&&has(findPage(P,"adv_free"),"ctrl_scheme"));}
+     auto adv=findPage(P,"adv");for(const char* g:{"page:follow","page:camera","page:flight","page:adv_ctl","page:osd","page:adv_look","page:online","page:adv_share"})CHECK(has(adv,g));
+     CHECK(has(findPage(P,"adv_ctl"),"ctl_preset")&&has(findPage(P,"adv_ctl"),"ctrl_profile")&&has(findPage(P,"adv_ctl"),"menu_key")&&has(findPage(P,"adv_ctl"),"ctrl_scheme"));}
     // ---- 7. with / without MXB-UI: the same pages, the hand-off is only an extra item ----
     {Env a=base();a.uiHandoff=false;a.uiKey="";Env b=base();b.uiHandoff=true;b.uiKey="F8";Env c=base();c.uiHandoff=false;c.uiKey="F8";
      auto A=pages(a),B=pages(b),C=pages(c);
      CHECK(!has(findPage(A,"adv"),"open_ui")&&has(findPage(B,"adv"),"open_ui")&&!has(findPage(C,"adv"),"open_ui"));
      CHECK(A.size()==B.size()&&A.size()==C.size());
-     for(auto* P:{&A,&B,&C}){auto* adv=findPage(*P,"adv");CHECK(has(adv,"page:adv_follow")&&has(adv,"page:adv_ctl"));}   // the drone-owned route is always there
+     for(auto* P:{&A,&B,&C}){auto* adv=findPage(*P,"adv");CHECK(has(adv,"page:follow")&&has(adv,"page:adv_ctl"));}   // the drone-owned route is always there
      auto txt=[&](std::vector<Page>& P){std::string s;for(auto& p:P)for(auto& i:p.items)s+=i.label+" "+i.value+"|";return s;};
      CHECK(txt(A).find("F8")==std::string::npos);                       // no host key known: no shortcut is ever invented
      CHECK(txt(C).find("F8")!=std::string::npos&&txt(B).find("F8")!=std::string::npos);   // a verified name is shown as given

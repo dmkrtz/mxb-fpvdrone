@@ -5,6 +5,7 @@
 // camera values); this plugin only says where to look. Without MXB-UI (or an older one) there is no button and nothing of this runs.
 namespace menufocus {
 static bool active;
+static bool autoOn=false,autoOff=false;   // focus started by opening the page "Drone design" in the main menu; autoOff: the player ended it by hand, not again until the page is closed
 static float p[3],sz=1.f;
 static bool editor=false;                  // the window with the page "Drone design" was opened by the button: it goes with the focus
 static ULONGLONG since;static float seen[4];static bool seenAny;   // for the log: the drone's extent on the screen once the camera has arrived, at its widest
@@ -28,22 +29,26 @@ static void stop(){
     if(active){send(false);
         if(seenAny)fx::note("menufocus: off, the whole drone was within x %.2f .. %.2f, y %.2f .. %.2f of the picture (-1 .. 1 = edge to edge)\n",seen[0],seen[1],seen[2],seen[3]);else fx::note("menufocus: off\n");
         if(editor)tune::uiClose();editor=false;}
-    active=false;showroom::hold=false;
+    active=false;autoOn=false;showroom::hold=false;
 }
 static bool on(){return active;}
 static void begin(){
-    if(!showroom::anchorOk()||!H->camera->gameValid)return;
+    if(!showroom::menuScene()||!H->camera->gameValid)return;
     const float* W=H->camera->game;
     for(float x:{W[3],W[7],W[11]})if(!std::isfinite(x))return;
     showroom::anchorPose(p,sz);
-    showroom::holdYaw=atan2f(W[3]-p[0],W[11]-p[2]);   // the drone faces the player's view when pressed, then holds still
+    showroom::holdYaw=atan2f(-p[0],-p[2]);   // the drone looks at the bike (world origin), then holds still
     showroom::hold=true;active=true;since=GetTickCount64();seenAny=false;
     const bool open=tune::uiWindow();editor=tune::uiOpen("design")&&!open;   // beside it: the drone's own page, changes show on it at once (a window the player had open stays theirs)
     fx::note("menufocus: on, drone %.2f %.2f %.2f, editor %s\n",p[0],p[1],p[2],editor?"opened":open?"was open":"not available");
 }
 // every frame (core.cpp frameInner)
 static void tick(){
-    const int press=tune::barPress;if(press){tune::barPress=0;if(active)stop();else begin();}
+    const int press=tune::barPress;if(press){tune::barPress=0;if(active){if(autoOn)autoOff=true;autoOn=false;stop();}else begin();}
+    // The page "Drone design" opened in the main menu: the real drone is shown up close, as with the button (no separate preview window there).
+    if(!tune::designPage)autoOff=false;
+    if(active&&autoOn&&!tune::designPage){autoOn=false;stop();return;}
+        if(!active&&tune::designPage&&!autoOff&&showroom::menuScene()&&H->camera->gameValid){begin();if(active)autoOn=true;}
     if(!active)return;
     // away: another screen, the drone flies, or MXB-UI says the main menu's bar is gone (a pop-up, another menu)
     if(*H->stage!=0||drone::enabled||tune::barMenu==0||!showroom::menuOn()){stop();return;}

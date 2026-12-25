@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <set>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -126,9 +127,12 @@ inline std::string describe(const Item& i){
         {"shot_preset","Preset for the Follow distance, height and calm. Classic Chase: 6 m behind, 1.8 m up. Broadcast: 12 m behind, 4 m up, calmer. Custom keeps your own values."},
         {"reset_shot","Back to the preset's shot behind the rider: the drone returns softly to its rear position, zoom and pan reset. Your saved values stay."},
         {"vp_next","Fly to the next fixed viewpoint on the track and look at the rider from there."},
-        {"page:osd","Drone HUD: master switch, telemetry, rider information, control hints and the controller preview."},
+        {"page:osd","HUD & Sound: the Drone HUD with telemetry, rider information, control hints and the controller preview, and the drone sound."},
         {"page:controls","The buttons that work right now, for the controller or keyboard you use."},
-        {"page:more","Flight mode, control scheme, controller response, sound and Land Here."},
+        {"page:follow","Follow & Watch: preset, distance, height, corners, jumps, look response and moving the camera drone by hand."},
+        {"page:camera","Camera: camera control, tracking, action camera, horizon, return behaviour and motion blur."},
+        {"page:flight","Flight: pilot level, flight mode, pad layout, rates, free flight speed and Land Here."},
+        {"page:adv_ctl","Controller: control scheme, response, dead zones, buttons and the Quick Menu key."},
         {"page:adv","All remaining settings, and the way to the MXB-UI settings window when it is installed."},
         {"osd","Master switch for everything the drone draws on the screen. Off hides telemetry, rider information and hints together."},
         {"osd_telem","The height, speed and distance cells of the panel at the bottom."},
@@ -151,8 +155,7 @@ inline std::string describe(const Item& i){
         {"online","Online is off until you switch it on. On: other players on the same server see your drone and you see theirs. Works with or without MXB-UI."},
         {"online_info","While Online is on: to servers.mxb-mods.com goes your rider name, Steam ID, race number, server, its address and track (for a room ticket, like TrackTalk). To fpv.mxb-mods.com go the ticket, your rider name, your drone's position about 20 times a second while it flies, and your Studio drone if you loaded one. Only players on the same server get it. Nothing is stored except the drone files (deleted after 7 days without use); no IP addresses are passed on. Other drones are cached in the drone folder and only shown at that player."},
         {"page:adv_look","The colours and parts of the built-in quad, and loading a drone made in MXB FPV Studio."},
-        {"page:adv_prof","Preset (Smooth, Balanced, Aggressive, Custom) for the follower and flight values, and the pilot level for Acro."},
-        {"page:adv_share","Copy a settings page as a short text code, or load such a code from the clipboard. Values are checked and limited to the allowed range."},
+                {"page:adv_share","Copy a settings page as a short text code, or load such a code from the clipboard. Values are checked and limited to the allowed range."},
         {"mdl_imp","Loads a Studio drone from the clipboard (copy the file text from MXB FPV Studio first)."},
         {"mdl_clear","Back to the built-in quad."},
         {"show_menu","Shows your drone next to the bike in the main menu of the game."},
@@ -189,74 +192,61 @@ inline std::vector<Page> pages(const Env& e){
     {Page* p=mk("riders","Rider");
      if(e.riders.empty())add(*p,info("No rider on the track yet"));
      for(auto& r:e.riders){Item i=act((std::string("pick:")+std::to_string(r.id)).c_str(),"");i.label=r.label;i.current=r.id==e.rider;add(*p,i);}}
+    // 1.4 menu order: the Settings list has the same pages as F8 (Follow & Watch, Camera, Flight, Controller, HUD & Sound, Drone & Menu, Online, Share settings);
+    // every setting is on exactly one of them (a row that two sources offer is shown once, on the first page that lists it).
+    auto numList=[&](Page* p,std::initializer_list<const char*> ids){for(auto id:ids)if(hasNum(e,id))add(*p,num(e,id));};
+    {Page* p=mk("follow","Follow & Watch");
+     add(*p,chs(e,"preset"));add(*p,chs(e,"shot_preset"));add(*p,chs(e,"follow_style"));add(*p,chs(e,"alt_ctrl"));
+     numList(p,{"dist","height","swing","chase","accel","maxspeed","anticip","orbit","airh","jumpclimb","jumpreact","lookresp","locksmooth","bank","vtrack"});
+     add(*p,tgl(e,"man_indep","Independent repositioning"));numList(p,{"man_orbit","man_orbit_acc","man_dist","man_up","man_boost"});
+     add(*p,act("reset_follow","Reset follow position"));add(*p,act("line","Centerline"));add(*p,act("reset_preset","Reset to preset"));add(*p,act("rst_follow","Reset this page to default"));}
     {Page* p=mk("camera","Camera");
-     if(!acro)add(*p,chs(e,e.chase?"cc_auto":"cc_manual","Camera control"));
-     if(!acro)add(*p,chs(e,e.chase?"tl_track_auto":"tl_track_manual","Tracking"));
+     if(!acro){add(*p,chs(e,"cc_manual"));add(*p,chs(e,"cc_auto"));add(*p,chs(e,"tl_track_manual"));add(*p,chs(e,"tl_track_auto"));add(*p,chs(e,"tl_move"));}
      add(*p,tgl(e,"action_gimbal","Action camera gimbal"));
      {const char* hz=e.chase==2?"hz_follow":e.chase==1?"hz_watch":"hz_stab";if(hasNum(e,hz)){Item i=num(e,hz);i.label="Horizon stabilization";add(*p,i);}}
-     add(*p,act("recenter","Recenter camera"));add(*p,act("reset_zoom","Reset zoom"));if(!acro)add(*p,act("vp_next","Next viewpoint"));}
-    {Page* p=mk("follow","Follow");
-     add(*p,chs(e,"follow_style"));add(*p,chs(e,"alt_ctrl"));add(*p,chs(e,"shot_preset"));
-     if(hasNum(e,"dist"))add(*p,num(e,"dist"));if(hasNum(e,"height"))add(*p,num(e,"height"));if(hasNum(e,"swing"))add(*p,num(e,"swing"));
-     add(*p,act("reset_follow","Reset follow position"));add(*p,act("line","Centerline"));}
-    {Page* p=mk("more","Flight and controls");
-     add(*p,chs(e,"fmode"));add(*p,chs(e,"ctrl_scheme"));add(*p,chs(e,"ctrl_profile"));add(*p,chs(e,"ctl_preset"));
-     add(*p,tgl(e,"man_toggle","Boost: press to switch on / off"));add(*p,tgl(e,"step_zoom","Zoom in steps"));
-     add(*p,tgl(e,"sound_on","Drone sound"));
-     if(!acro||true)add(*p,act("land","Land here"));
-     }
-    {Page* p=mk("osd","HUD");
-     add(*p,tgl(e,"osd","Drone HUD"));add(*p,tgl(e,"osd_telem","Telemetry"));add(*p,tgl(e,"osd_rider","Rider information"));add(*p,chs(e,"hint_mode"));add(*p,tgl(e,"in_diag","Controller preview"));
-     add(*p,tgl(e,"hud_visible","Overlay shown now (Space / H)"));
-     add(*p,info("Drone HUD is the master switch. Space / H hides everything for a moment and brings back exactly this selection."));}
-    {Page* p=mk("online","Online");
-     add(*p,tgl(e,"online","Share my drone, see other drones"));
-     add(*p,info("Status: "+(e.onlineStatus.empty()?std::string("Off."):e.onlineStatus)));
-     {Item i=info("What is sent while Online is on (select to read)");i.id="online_info";add(*p,i);}}
-    {Page* p=mk("controls","Controls overview");
-     if(e.controls.empty())add(*p,info("No controls to show"));for(auto& l:e.controls)add(*p,info(l));}
-    {Page* p=mk("adv","Settings");   // everything the drone has, drone-owned: the same settings model and the same file as the MXB-UI page
-     if(e.uiHandoff){Item i=act("open_ui","Open the MXB-UI settings window",e.uiKey.empty()?"MXB-UI":e.uiKey);add(*p,i);}
-     else if(!e.uiKey.empty())add(*p,info("MXB-UI settings window: "+e.uiKey));
-     add(*p,pg("online","Online",e.f("online")>.5f?"On":"Off"));
-     add(*p,pg("camera","Camera"));add(*p,pg("follow","Follow"));add(*p,pg("more","Flight and controls"));
-     add(*p,pg("adv_follow","Follow and jumps"));add(*p,pg("adv_man","Moving the camera drone"));add(*p,pg("adv_camera","Camera control"));add(*p,pg("adv_free","Free flight"));
-     add(*p,pg("adv_acro","Acro and Angle"));add(*p,pg("adv_ctl","Controller and accessibility"));add(*p,pg("adv_sound","Sound and menu"));
-     add(*p,pg("adv_prof","Presets and pilot level"));add(*p,pg("adv_look","Drone design"));add(*p,pg("adv_share","Share settings"));}
-    auto numList=[&](Page* p,std::initializer_list<const char*> ids){for(auto id:ids)if(hasNum(e,id))add(*p,num(e,id));};
-    {Page* p=mk("adv_follow","Follow and jumps");
-     add(*p,chs(e,"follow_style"));add(*p,chs(e,"alt_ctrl"));add(*p,chs(e,"shot_preset"));
-     numList(p,{"dist","height","chase","accel","maxspeed","anticip","orbit","airh","jumpclimb","jumpreact","lookresp","locksmooth","bank","vtrack"});}
-    {Page* p=mk("adv_man","Moving the camera drone");add(*p,tgl(e,"man_indep","Independent repositioning"));add(*p,tgl(e,"man_toggle","Boost: press to switch on / off"));
-     numList(p,{"man_orbit","man_orbit_acc","man_dist","man_up","man_boost"});}
-    {Page* p=mk("adv_camera","Camera control");
-     add(*p,chs(e,"cc_manual"));add(*p,chs(e,"cc_auto"));add(*p,chs(e,"tl_track_manual"));add(*p,chs(e,"tl_track_auto"));add(*p,chs(e,"tl_move"));add(*p,tgl(e,"action_gimbal","Action camera gimbal"));
+     add(*p,act("recenter","Recenter camera"));add(*p,act("reset_zoom","Reset zoom"));if(!acro)add(*p,act("vp_next","Next viewpoint"));
      for(auto id:{"ret_stab_free","ret_stab_lock","ret_follow_free","ret_follow_lock","ret_watch_free","ret_watch_lock"})add(*p,chs(e,id));
-     numList(p,{"pan_limit","lock_limit","return_delay","return_speed","pan_speed","tilt_speed","hz_stab","hz_follow","hz_watch","hz_action","hz_acro"});}
-    {Page* p=mk("adv_free","Free flight");
-     add(*p,chs(e,"ctrl_scheme"));add(*p,chs(e,"body_heading"));numList(p,{"manual","boost","pan_limit"});}
-    {Page* p=mk("adv_acro","Acro and Angle");
-     add(*p,chs(e,"fmode"));add(*p,chs(e,"layout"));if(e.f("layout")>.5f)add(*p,chs(e,"thr_in"));
+     numList(p,{"pan_limit","lock_limit","return_delay","return_speed","pan_speed","tilt_speed","hz_stab","hz_follow","hz_watch","hz_action","hz_acro"});
+     add(*p,tgl(e,"mb_on","Motion blur"));numList(p,{"mb_strength","mb_shutter"});add(*p,act("rst_cam","Reset this page to default"));}
+    {Page* p=mk("flight","Flight");
+     add(*p,chs(e,"pilot"));add(*p,chs(e,"fmode"));add(*p,chs(e,"layout"));if(e.f("layout")>.5f)add(*p,chs(e,"thr_in"));add(*p,chs(e,"body_heading"));
      add(*p,tgl(e,"inv_pitch","Invert pitch"));add(*p,tgl(e,"air_mode","Air mode"));add(*p,tgl(e,"alt_hold","Altitude hold"));add(*p,tgl(e,"turtle","Turtle mode"));
-     numList(p,{"crate","rate","ycrate","yawrate","expo","thrmid","threxpo","uptilt","atilt","tdh","twr","adrag","maxtilt","trainer","range","landh"});}
-    {Page* p=mk("adv_ctl","Controller and accessibility");
-     add(*p,chs(e,"ctl_preset"));add(*p,chs(e,"ctrl_profile"));
+     numList(p,{"manual","boost","crate","rate","ycrate","yawrate","expo","thrmid","threxpo","uptilt","atilt","tdh","twr","adrag","maxtilt","trainer","range","landh"});
+     add(*p,act("land","Land here"));add(*p,act("rst_acro","Reset this page to default"));}
+    {Page* p=mk("adv_ctl","Controller");
+     add(*p,chs(e,"ctrl_scheme"));add(*p,chs(e,"ctrl_profile"));add(*p,chs(e,"ctl_preset"));
      numList(p,{"dz_l","dz_r","dz_t","in_sens","in_curve","cam_sens","ac_dz","yaw_sens","hold_k"});
      add(*p,tgl(e,"man_toggle","Boost: press to switch on / off"));add(*p,tgl(e,"step_zoom","Zoom in steps"));add(*p,tgl(e,"swap_sticks","Swap left and right stick"));
-     add(*p,tgl(e,"menu_tap","Select tap opens this menu"));add(*p,tgl(e,"in_diag","Controller preview"));add(*p,chs(e,"menu_key"));}
-    {Page* p=mk("adv_prof","Presets and pilot level");
-     add(*p,chs(e,"preset"));add(*p,chs(e,"pilot"));add(*p,act("reset_preset","Reset to preset"));}
-    {Page* p=mk("adv_look","Drone design");
+     add(*p,tgl(e,"menu_tap","Select tap opens this menu"));add(*p,chs(e,"menu_key"));add(*p,act("rst_ctl","Reset this page to default"));}
+    {Page* p=mk("osd","HUD & Sound");
+     add(*p,tgl(e,"osd","Drone HUD"));add(*p,tgl(e,"osd_telem","Telemetry"));add(*p,tgl(e,"osd_rider","Rider information"));add(*p,chs(e,"hint_mode"));add(*p,tgl(e,"in_diag","Controller preview"));
+     add(*p,tgl(e,"hud_visible","Overlay shown now (Space / H)"));
+     add(*p,tgl(e,"sound_on","Drone sound"));if(hasNum(e,"sound_vol")){Item i=num(e,"sound_vol");add(*p,i);}
+     add(*p,act("rst_hud","Reset this page to default"));
+     add(*p,info("Drone HUD is the master switch. Space / H hides everything for a moment and brings back exactly this selection."));}
+    {Page* p=mk("adv_look","Drone & Menu");
      if(e.modelActive)add(*p,info("Studio drone: "+(e.modelName.empty()?std::string("active"):e.modelName)+" (its colours come from Studio)"));
      for(auto id:{"d_frame","d_accent","d_props","d_tpu","d_ant","d_cam"})add(*p,chs(e,id));
      add(*p,act("mdl_imp","Load drone from clipboard"));if(e.modelActive)add(*p,act("mdl_clear","Back to the built-in quad"));add(*p,act("mdl_open","Open the drone folder"));
-     add(*p,tgl(e,"show_menu","Show the drone in the main menu"));add(*p,tgl(e,"show_ride","Show the drone beside my rider"));add(*p,chs(e,"show_motion"));numList(p,{"show_x","show_z","show_y","glow_size","glow_str"});}
+     add(*p,tgl(e,"show_menu","Show the drone in the main menu"));add(*p,tgl(e,"show_ride","Show the drone beside my rider"));add(*p,chs(e,"show_motion"));numList(p,{"show_x","show_z","show_y","glow_size","glow_str"});add(*p,act("rst_design","Reset this page to default"));}
+    {Page* p=mk("online","Online");
+     add(*p,tgl(e,"online","Share my drone, see other drones"));
+     add(*p,info("Status: "+(e.onlineStatus.empty()?std::string("Off."):e.onlineStatus)));
+     {Item i=info("What is sent while Online is on (select to read)");i.id="online_info";add(*p,i);}
+     add(*p,act("rst_online","Reset this page to default"));}
+    {Page* p=mk("controls","Controls overview");
+     if(e.controls.empty())add(*p,info("No controls to show"));for(auto& l:e.controls)add(*p,info(l));}
+    {Page* p=mk("adv","Settings");   // the same pages as F8; drone-owned: the same settings model and the same file as the MXB-UI page
+     if(e.uiHandoff){Item i=act("open_ui","Open the MXB-UI settings window",e.uiKey.empty()?"MXB-UI":e.uiKey);add(*p,i);}
+     else if(!e.uiKey.empty())add(*p,info("MXB-UI settings window: "+e.uiKey));
+     add(*p,pg("follow","Follow & Watch"));add(*p,pg("camera","Camera"));add(*p,pg("flight","Flight"));add(*p,pg("adv_ctl","Controller"));
+     add(*p,pg("osd","HUD & Sound"));add(*p,pg("adv_look","Drone & Menu"));
+     add(*p,pg("online","Online",e.f("online")>.5f?"On":"Off"));add(*p,pg("adv_share","Share settings"));}
     {Page* p=mk("adv_share","Share settings");
      static const std::pair<const char*,const char*> sp[]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"},{"sound","Sound"}};
      for(auto& x:sp)add(*p,act((std::string("exp_")+x.first).c_str(),(std::string("Copy code: ")+x.second).c_str()));
      for(auto& x:sp)add(*p,act((std::string("imp_")+x.first).c_str(),(std::string("Load code from clipboard: ")+x.second).c_str()));}
-    {Page* p=mk("adv_sound","Sound and menu");add(*p,tgl(e,"sound_on","Drone sound"));
-     if(hasNum(e,"sound_vol")){Item i=num(e,"sound_vol");add(*p,i);}add(*p,tgl(e,"osd","Pilot OSD"));add(*p,chs(e,"hint_mode"));}
+    for(auto& p:P){std::set<std::string> seen;std::vector<Item> keepIt;for(auto& i:p.items){if(i.k!=INFO&&i.k!=PAGE&&!i.id.empty()&&!seen.insert(i.id).second)continue;keepIt.push_back(i);}p.items.swap(keepIt);}
     for(auto& p:P)for(auto& i:p.items)if(i.desc.empty()){i.desc=describe(i);if(i.desc.empty()&&i.k!=INFO)i.desc=i.label+(i.value.empty()?"":": "+i.value);}   // (no text of its own: the full label and value, nothing cut off)
     return P;
 }

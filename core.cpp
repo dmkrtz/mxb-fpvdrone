@@ -39,6 +39,7 @@ static void note(const char* format,...){
 #include "model.h"
 #include "osd.h"
 #include "online.h"
+#include "blur.h"
 #include "showroom.h"
 #include "menufocus.h"
 #include "buzz.h"
@@ -95,7 +96,8 @@ static void overlay(HDC dc){
         glDisable(GL_TEXTURE_GEN_S);glDisable(GL_TEXTURE_GEN_T);glDisable(GL_TEXTURE_GEN_R);glDisable(GL_TEXTURE_GEN_Q);}
     glMatrixMode(GL_TEXTURE);glPushMatrix();glLoadIdentity();glMatrixMode(GL_MODELVIEW);
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
-    if(drone::enabled){try{shadow::draw();}catch(...){}
+    if(drone::enabled){try{blur::draw(rc.right,rc.bottom);}catch(...){}   // motion blur of the finished picture (mb_on), before the drone and the OSD
+    try{shadow::draw();}catch(...){}
     try{model::draw();}catch(...){}
     try{model::aimCross();}catch(...){}}
     try{showroom::drawRide();}catch(...){}   // alpha.7.2-led.2: own drone beside the own rider (show_ride)
@@ -103,7 +105,6 @@ static void overlay(HDC dc){
     glEnable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(0);
     try{osd::draw(vp);}catch(...){}   // (honours H itself: the signal break-up always shows)
     if(!menufocus::on())try{osd::designPreview(vp);}catch(...){}   // (up close in the menu the drone itself is the preview)
-    if(!showroom::menuScene()&&tune::barPage!=0)try{osd::menuShowroom(vp);}catch(...){}
     try{osd::controllerPreview(vp);}catch(...){}
     try{osd::quickMenuDraw(vp);}catch(...){}   // (alpha.6: also with the OSD hidden or the Action view clean; never touches the OSD setting)
     if(!drone::hideHud&&drone::view!=2&&drone::enabled)try{hud::draw(vp);}catch(...){}
@@ -207,7 +208,7 @@ static void frameInner(HDC dc){
     drone::frame(dc);
     buzz::update();
     // (also for 0.7 s after the video signal was lost: the break-up fades out)
-    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage||online::wantsOverlay()||showroom::rideOn()||showroom::menuScene()||osd::menuShowroomOn())overlay(dc);
+    if(drone::enabled){checkBlocked();overlay(dc);}else if((drone::crtEnd&&GetTickCount64()-drone::crtEnd<800)||tune::designPage||online::wantsOverlay()||showroom::rideOn()||showroom::menuScene())overlay(dc);
 }
 static void shutdown(){menufocus::stop();online::stop();fovmem::restore();drone::shutdown();buzz::stop();}
 static bool enabled(){return drone::enabled;}
