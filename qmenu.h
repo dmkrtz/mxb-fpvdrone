@@ -199,7 +199,7 @@ inline std::vector<Page> pages(const Env& e){
      add(*p,chs(e,"preset"));add(*p,chs(e,"shot_preset"));add(*p,chs(e,"follow_style"));add(*p,chs(e,"alt_ctrl"));
      numList(p,{"dist","height","swing","chase","accel","maxspeed","anticip","orbit","airh","jumpclimb","jumpreact","lookresp","locksmooth","bank","vtrack"});
      add(*p,tgl(e,"man_indep","Independent repositioning"));numList(p,{"man_orbit","man_orbit_acc","man_dist","man_up","man_boost"});
-     add(*p,act("reset_follow","Reset follow position"));add(*p,act("line","Centerline"));add(*p,act("reset_preset","Reset to preset"));}
+     add(*p,act("reset_follow","Reset follow position"));add(*p,act("line","Centerline"));add(*p,act("reset_preset","Reset to preset"));add(*p,act("rst_follow","Reset this page to default"));}
     {Page* p=mk("camera","Camera");
      if(!acro){add(*p,chs(e,"cc_manual"));add(*p,chs(e,"cc_auto"));add(*p,chs(e,"tl_track_manual"));add(*p,chs(e,"tl_track_auto"));add(*p,chs(e,"tl_move"));}
      add(*p,tgl(e,"action_gimbal","Action camera gimbal"));
@@ -207,31 +207,33 @@ inline std::vector<Page> pages(const Env& e){
      add(*p,act("recenter","Recenter camera"));add(*p,act("reset_zoom","Reset zoom"));if(!acro)add(*p,act("vp_next","Next viewpoint"));
      for(auto id:{"ret_stab_free","ret_stab_lock","ret_follow_free","ret_follow_lock","ret_watch_free","ret_watch_lock"})add(*p,chs(e,id));
      numList(p,{"pan_limit","lock_limit","return_delay","return_speed","pan_speed","tilt_speed","hz_stab","hz_follow","hz_watch","hz_action","hz_acro"});
-     add(*p,tgl(e,"mb_on","Motion blur"));numList(p,{"mb_strength","mb_shutter"});}
+     add(*p,tgl(e,"mb_on","Motion blur"));numList(p,{"mb_strength","mb_shutter"});add(*p,act("rst_cam","Reset this page to default"));}
     {Page* p=mk("flight","Flight");
      add(*p,chs(e,"pilot"));add(*p,chs(e,"fmode"));add(*p,chs(e,"layout"));if(e.f("layout")>.5f)add(*p,chs(e,"thr_in"));add(*p,chs(e,"body_heading"));
      add(*p,tgl(e,"inv_pitch","Invert pitch"));add(*p,tgl(e,"air_mode","Air mode"));add(*p,tgl(e,"alt_hold","Altitude hold"));add(*p,tgl(e,"turtle","Turtle mode"));
      numList(p,{"manual","boost","crate","rate","ycrate","yawrate","expo","thrmid","threxpo","uptilt","atilt","tdh","twr","adrag","maxtilt","trainer","range","landh"});
-     add(*p,act("land","Land here"));}
+     add(*p,act("land","Land here"));add(*p,act("rst_acro","Reset this page to default"));}
     {Page* p=mk("adv_ctl","Controller");
      add(*p,chs(e,"ctrl_scheme"));add(*p,chs(e,"ctrl_profile"));add(*p,chs(e,"ctl_preset"));
      numList(p,{"dz_l","dz_r","dz_t","in_sens","in_curve","cam_sens","ac_dz","yaw_sens","hold_k"});
      add(*p,tgl(e,"man_toggle","Boost: press to switch on / off"));add(*p,tgl(e,"step_zoom","Zoom in steps"));add(*p,tgl(e,"swap_sticks","Swap left and right stick"));
-     add(*p,tgl(e,"menu_tap","Select tap opens this menu"));add(*p,chs(e,"menu_key"));}
+     add(*p,tgl(e,"menu_tap","Select tap opens this menu"));add(*p,chs(e,"menu_key"));add(*p,act("rst_ctl","Reset this page to default"));}
     {Page* p=mk("osd","HUD & Sound");
      add(*p,tgl(e,"osd","Drone HUD"));add(*p,tgl(e,"osd_telem","Telemetry"));add(*p,tgl(e,"osd_rider","Rider information"));add(*p,chs(e,"hint_mode"));add(*p,tgl(e,"in_diag","Controller preview"));
      add(*p,tgl(e,"hud_visible","Overlay shown now (Space / H)"));
      add(*p,tgl(e,"sound_on","Drone sound"));if(hasNum(e,"sound_vol")){Item i=num(e,"sound_vol");add(*p,i);}
+     add(*p,act("rst_hud","Reset this page to default"));
      add(*p,info("Drone HUD is the master switch. Space / H hides everything for a moment and brings back exactly this selection."));}
     {Page* p=mk("adv_look","Drone & Menu");
      if(e.modelActive)add(*p,info("Studio drone: "+(e.modelName.empty()?std::string("active"):e.modelName)+" (its colours come from Studio)"));
      for(auto id:{"d_frame","d_accent","d_props","d_tpu","d_ant","d_cam"})add(*p,chs(e,id));
      add(*p,act("mdl_imp","Load drone from clipboard"));if(e.modelActive)add(*p,act("mdl_clear","Back to the built-in quad"));add(*p,act("mdl_open","Open the drone folder"));
-     add(*p,tgl(e,"show_menu","Show the drone in the main menu"));add(*p,tgl(e,"show_ride","Show the drone beside my rider"));add(*p,chs(e,"show_motion"));numList(p,{"show_x","show_z","show_y","glow_size","glow_str"});}
+     add(*p,tgl(e,"show_menu","Show the drone in the main menu"));add(*p,tgl(e,"show_ride","Show the drone beside my rider"));add(*p,chs(e,"show_motion"));numList(p,{"show_x","show_z","show_y","glow_size","glow_str"});add(*p,act("rst_design","Reset this page to default"));}
     {Page* p=mk("online","Online");
      add(*p,tgl(e,"online","Share my drone, see other drones"));
      add(*p,info("Status: "+(e.onlineStatus.empty()?std::string("Off."):e.onlineStatus)));
-     {Item i=info("What is sent while Online is on (select to read)");i.id="online_info";add(*p,i);}}
+     {Item i=info("What is sent while Online is on (select to read)");i.id="online_info";add(*p,i);}
+     add(*p,act("rst_online","Reset this page to default"));}
     {Page* p=mk("controls","Controls overview");
      if(e.controls.empty())add(*p,info("No controls to show"));for(auto& l:e.controls)add(*p,info(l));}
     {Page* p=mk("adv","Settings");   // the same pages as F8; drone-owned: the same settings model and the same file as the MXB-UI page

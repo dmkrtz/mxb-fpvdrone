@@ -451,10 +451,35 @@ static std::string shareItems(const char* page,bool lead){
     return s;}
 // The online status line: "text" or "text\x1f<argument>" (online.h keeps the English text, the page shows the translation).
 static std::string statusText(const std::string& st){auto k=st.find('\x1f');return k==std::string::npos?i18n::tr(st):i18n::tr(st.substr(0,k),{st.substr(k+1)});}
+// "Reset this page to default" (F8 button rst_<page>, Quick Menu row rst_<page>): the values a new profile starts with, for one page only.
+// ps[].v at start-up is that default (the follower values are the Classic Chase shot, as for a new profile).
+static const std::vector<float> psInit=[]{std::vector<float> r;for(auto&p:ps)r.push_back(p.v);return r;}();
+static bool resetPageKnown(const char* pg){for(auto k:{"follow","cam","acro","ctl","hud","design","online"})if(!strcmp(pg,k))return true;return false;}
+static void resetPage(const char* pg){
+    auto init=[&](const char* id){size_t i=0;for(auto&p:ps){if(!strcmp(p.id,id))p.v=psInit[i];i++;}};
+    auto group=[&](const char* grp){size_t i=0;for(auto&p:ps){if(!strcmp(p.page,grp))p.v=psInit[i];i++;}};
+    if(!strcmp(pg,"follow")){
+        std::vector<float> keepV;for(auto&p:ps)keepV.push_back(p.v);const int pr=preset,pl=pilot,fm=fmode;
+        apply(1);applyShot(shots::CLASSIC);   // (what a new profile does)
+        size_t i=0;for(auto&p:ps){const bool mine=!strcmp(p.page,"follow")||!strcmp(p.page,"jumps")||!strcmp(p.page,"look")||!strcmp(p.page,"man")||!strcmp(p.id,"follow_style")||!strcmp(p.id,"alt_ctrl")||!strcmp(p.id,"shot_preset");
+            if(!mine)p.v=keepV[i];i++;}
+        init("man_indep");pilot=pl;fmode=fm;(void)pr;preset=3;}
+    else if(!strcmp(pg,"cam")){
+        group("cam");for(auto id:{"cc_manual","cc_auto","tl_track_manual","tl_track_auto","tl_move","ret_stab_free","ret_stab_lock","ret_follow_free","ret_follow_lock","ret_watch_free","ret_watch_lock","mb_on","mb_strength","mb_shutter"})init(id);
+        setP("action_gimbal",1.f);}
+    else if(!strcmp(pg,"acro")){resetAcroPage();group("free");init("body_heading");fmode=0;layout=0;thrIn=2;invPitch=false;airMode=true;altHold=false;turtle=false;}
+    else if(!strcmp(pg,"ctl")){group("ctl");for(auto id:{"ctrl_scheme","ctrl_profile","man_toggle","step_zoom","swap_sticks","menu_tap","key_menu"})init(id);
+        {size_t i=0;int k=1;for(auto&p:ps){if(!strcmp(p.id,"ctl_preset"))k=int(psInit[i]);i++;}applyCtl(k);}}
+    else if(!strcmp(pg,"hud")){osdOn=true;for(auto id:{"osd_telem","osd_rider","hint_mode","in_diag"})init(id);soundOn=true;soundVol=.35f;}
+    else if(!strcmp(pg,"design")){dFrame=0;dAccent=2;dProps=0;dTpu=0;dAnt=2;dCam=1;
+        for(auto id:{"show_menu","show_ride","show_x","show_y","show_z","show_motion","glow_size","glow_str"})init(id);clearModel();}
+    else if(!strcmp(pg,"online"))onlineOn=false;
+}
 static std::string json(){
     std::string s="{\"pages\":[";const char* pg[][2]={{"follow","Follower"},{"jumps","Jumps"},{"look","Camera turn"},{"free","Free flight"},{"acro","Acro / FPV"},{"design","Drone design"}};
     bool first=true;   // 1.4 menu order: the old pages are sections of the new pages (sec(i)); page ids follow / cam / acro / ctl / hud / design / online / share
     auto openPg=[&](const char* id,const char* label,bool comma){s+=std::string(comma?",":"")+"{\"id\":\""+id+"\",\"label\":\""+label+"\",\"items\":[";first=true;};
+    auto resetBtn=[&](const char* pg){s+=std::string(first?"":",")+"{\"type\":\"button\",\"id\":\"rst_"+pg+"\",\"label\":\"Reset this page to default\"}";first=false;};
     auto closePg=[&]{s+="]}";};
     auto head=[&](const char* l){s+=std::string(first?"":",")+"{\"type\":\"heading\",\"label\":\""+l+"\"}";first=false;};
     auto sec=[&](int i){
@@ -520,7 +545,7 @@ static std::string json(){
             s+=std::string("{\"type\":\"note\",\"text\":\"")+("Movement direction: the drone turns its body towards where it flies, the camera keeps looking where you pointed it, and the left stick moves relative to the camera direction it had when you pushed the stick. Heading lock: the body only turns when you turn it (as before). With the camera fixed the body always points where you steer.")+"\"}";
             first=false;}
     };
-    openPg("follow",TRK("Follow & Watch"),false);sec(0);head(TRK("Jumps"));sec(1);head(TRK("Camera turn"));sec(2);closePg();
+    openPg("follow",TRK("Follow & Watch"),false);sec(0);head(TRK("Jumps"));sec(1);head(TRK("Camera turn"));sec(2);resetBtn("follow");closePg();
     {   // 1.4 alpha.4: camera control (limits, return behaviour, horizon stabilization, Action gimbal)
         auto ch=[](const char* id,const char* label,const char* opts){return std::string("{\"type\":\"choice\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g(id)))+",\"options\":"+opts+"}";};
         auto num=[](const char* id){for(auto&p:ps)if(!strcmp(p.id,id)){char t[64],b[512];snprintf(t,64,p.fmt,p.v);
@@ -550,8 +575,8 @@ static std::string json(){
         s+=note("0 % keeps the camera roll as it is, 100 % keeps the horizon level. Only the picture is stabilized, never the flight or the drone.")+",";
         s+=num("hz_stab")+","+num("hz_follow")+","+num("hz_watch")+","+num("hz_action")+","+num("hz_acro")+",";
         s+="{\"type\":\"heading\",\"label\":\"Image\"},{\"type\":\"toggle\",\"id\":\"mb_on\",\"label\":\"Camera motion blur (shutter)\",\"value\":"+std::string(g("mb_on")>.5f?"true":"false")+"},"+num("mb_strength")+","+num("mb_shutter");
-        s+="]}";}
-    openPg("acro",TRK("Flight"),true);head(TRK("Free flight"));sec(3);head(TRK("Acro / FPV"));sec(4);closePg();
+        resetBtn("cam");closePg();}
+    openPg("acro",TRK("Flight"),true);head(TRK("Free flight"));sec(3);head(TRK("Acro / FPV"));sec(4);resetBtn("acro");closePg();
     {   // alpha.5f: controller calibration and accessibility (also in the drone's own Quick Menu: no MXB-UI needed)
         auto tg=[](const char* id,const char* label){return std::string("{\"type\":\"toggle\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"value\":"+(g(id)>.5f?"true":"false")+"}";};
         auto ch=[](const char* id,const char* label,const char* opts){return std::string("{\"type\":\"choice\",\"id\":\"")+id+"\",\"label\":\""+label+"\",\"style\":\"dropdown\",\"value\":"+std::to_string(int(g(id)+.5f))+",\"options\":"+opts+"}";};
@@ -576,7 +601,7 @@ static std::string json(){
         s+="{\"type\":\"heading\",\"label\":\"Controller preview\"},";
         s+=tg("in_diag","Show the controller preview on the OSD")+",";
         s+=note("Shows where each stick really is (raw), where it counts after dead zone, curve and sensitivity, the triggers, and the rest position it measured while you let go for a moment. A suggested dead zone appears when it sees drift. It only shows; it never changes your neutral position or settings.");
-        s+="]}";
+        resetBtn("ctl");closePg();
     }
     {   // HUD and sound: the HUD switches used to sit on the Acro page, the sound on its own page
         auto B=[](bool b){return std::string(b?"true":"false");};
@@ -590,14 +615,15 @@ static std::string json(){
             "{\"type\":\"number\",\"id\":\"sound_vol\",\"label\":\"Volume\",\"value\":%g,\"min\":0,\"max\":100,\"step\":5,\"text\":\"%.0f %%\",\"slider\":true},"
             "{\"type\":\"note\",\"text\":\"Four motors with tri-blade 5-inch props, synthesised live. Follows the game's sound volume.\"}",
             soundOn?"true":"false",double(roundf(soundVol*100)),double(soundVol*100));s+=b;
-        closePg();}
-    openPg("design",TRK("Drone & Menu"),true);sec(5);closePg();
+        resetBtn("hud");closePg();}
+    openPg("design",TRK("Drone & Menu"),true);sec(5);resetBtn("design");closePg();
     {std::string st=statusText(onlineMsg);for(auto& c:st)if(c=='"'||c=='\\'||(unsigned char)c<32)c='\'';
      s+=",{\"id\":\"online\",\"label\":\"Online\",\"items\":["
         "{\"type\":\"note\",\"text\":\"See the drones of other players on the same server (also while you ride), and let them see yours. Off until you switch it on. When you change your Studio drone, the others get the new one right away.\"},"
         "{\"type\":\"toggle\",\"id\":\"online\",\"label\":\"Yes: other players see my drone and I see theirs\",\"value\":"+std::string(onlineOn?"true":"false")+"},"
         "{\"type\":\"note\",\"text\":\""+i18n::tr("Status: {0}",{st})+"\"},"
         "{\"type\":\"note\",\"text\":\"What is sent while it is on: to servers.mxb-mods.com your rider name, Steam ID, race number, server, its address and track (for a room ticket, like TrackTalk); to fpv.mxb-mods.com the ticket, your rider name, your drone's position about 20 times a second while it flies, and your Studio drone (if you loaded one). Only players on the same server get it. Nothing is stored except the drone files (deleted after 7 days without use); no IP addresses are passed on. Other players' drones are kept in the drone folder (cache) and only ever shown at that player - you cannot use them yourself.\"}"
+        ",{\"type\":\"button\",\"id\":\"rst_online\",\"label\":\"Reset this page to default\"}"
         "]}";}
     {   // one place for every export / import code (the codes keep the old section names, so codes already shared still load)
         static const char* sh[][2]={{"follow",TRK("Follower")},{"jumps",TRK("Jumps")},{"look",TRK("Camera turn")},{"free",TRK("Free flight")},{"acro",TRK("Acro / FPV")},{"design",TRK("Drone design")},{"sound",TRK("Sound")}};
@@ -660,7 +686,8 @@ static void tick(){
             if(!strcmp(id,"cinema")){setP("cc_manual",strstr(e,"\"value\":true")?1.f:0.f);setP("cinema",g("cc_manual"));changed=true;}}
         else if(strstr(e,"\"type\":\"profile\"")){int k=int(num(e,"\"index\":"));if(k>=0&&k<4){apply(k);changed=true;}}
         else if(strstr(e,"\"type\":\"press\"")){char id[40]{};if(auto q=strstr(e,"\"id\":\""))sscanf(q+6,"%39[^\"]",id);
-            if(!strncmp(id,"exp_",4)&&sharePage(id+4)){exportPage(id+4);ui->Publish(handle,json().c_str());}
+            if(!strncmp(id,"rst_",4)&&resetPageKnown(id+4)){resetPage(id+4);changed=true;}
+            else if(!strncmp(id,"exp_",4)&&sharePage(id+4)){exportPage(id+4);ui->Publish(handle,json().c_str());}
             else if(!strncmp(id,"imp_",4)&&sharePage(id+4)){if(importPage(id+4,false))changed=true;else ui->Publish(handle,json().c_str());}
             else if(!strncmp(id,"impf_",5)&&sharePage(id+5)){startPick(1,id+5);ui->Publish(handle,json().c_str());}
             else if(!strncmp(id,"savf_",5)&&sharePage(id+5)){startPick(2,id+5);ui->Publish(handle,json().c_str());}
@@ -769,6 +796,7 @@ static bool menuPress(const char* id){
     else if(!strcmp(id,"mdl_open"))openModelFolder();
     else if(!strcmp(id,"mdl_clear"))clearModel();
     else if(!strcmp(id,"reset_preset")){resetPreset();ch=true;}
+    else if(!strncmp(id,"rst_",4)&&resetPageKnown(id+4)){resetPage(id+4);ch=true;}
     else return false;
     if(ch){if(pilot==5&&fmode>0){snapCustom();customOn=true;}else if(pilot<5)customOn=false;}
     save();if(ui&&handle>0)ui->Publish(handle,json().c_str());return true;

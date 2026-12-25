@@ -149,7 +149,7 @@ int main(int argc,char** argv){
      for(const char* id:{"online","preset","pilot","fmode","layout","thr_in","inv_pitch","air_mode","alt_hold","turtle","osd","sound_on","sound_vol","d_frame","d_accent","d_props","d_tpu","d_ant","d_cam","mdl_imp","reset_preset","exp_follow","imp_acro","exp_design","exp_sound"}){total++;if(!used.count(id)){printf("  F8 item without a Settings entry: %s\n",id);miss++;}}
      CHECK(miss==0);printf("  parity: %d F8 settings and buttons, all on the drone's Settings pages\n",total);
      // Online: switch on, status line, consent text, and persistence through the one store (Cmd::SET "online")
-     auto* on=findPage(P,"online");CHECK(has(on,"online")&&has(on,"online_info")&&on->items.size()==3&&on->items[1].k==INFO);
+     auto* on=findPage(P,"online");CHECK(has(on,"online")&&has(on,"online_info")&&on->items.size()==4&&on->items[1].k==INFO);
      CHECK(!findPage(P,"online")->items[2].desc.empty()&&findPage(P,"online")->items[2].desc.find("fpv.mxb-mods.com")!=std::string::npos);
      Drv d;d.goTo("online");sel(d,"online");Held h;h.confirm=true;d.tap(h);CHECK(d.count(Cmd::SET,"online")==1&&d.e.v["online"]>.5f);
      Env s=base();s.onlineStatus="Joining the room...";auto S=pages(s);CHECK(findPage(S,"online")->items[1].label=="Status: Joining the room...");

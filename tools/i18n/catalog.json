@@ -344,6 +344,7 @@
  "Repositioning boost (L3)": "tune.h",
  "Reset": "display",
  "Reset shot": "display",
+ "Reset this page to default": "tune.h",
  "Reset to preset": "tune.h",
  "Return behaviour": "tune.h",
  "Return delay": "tune.h",
