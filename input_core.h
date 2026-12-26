@@ -204,7 +204,7 @@ struct Frame{
     bool exitPad=false,hideHud=false,selHold=false,selTap=false,viewKey=false,landKey=false,stepPrev=false,stepNext=false,
          sound=false,debug=false,cinemaKey=false,cinemaPad=false,riderPrev=false,riderNext=false;
     bool resetShot=false,align=false;                // alpha.5d: Reset Shot (Modern Select + R3, key Y; Classic: key Y and the Quick Menu - the R3 / Select layers of 1.3.2 stay untouched); align the body to the target (R3 held 0.5 s, Select + LB, key B)
-    bool recenter=false,vpNext=false,gimbal=false,quick=false,cancelManual=false;   // alpha.5 (Modern): R3, Select+Y, Select+RB, Select hold (reserved), B in manual flight
+    bool recenter=false,vpNext=false,gimbal=false,quick=false,cancelManual=false;   // alpha.5 (Modern): R3, Select+Y, Select+RB, Select hold (Quick Menu), B in manual flight
     bool vp[5]={};                                   // keys 0..4 pressed
     // levels
     bool selAim=false,lock=false,follow=false,line=false,zero=false,boost=false,hovL=false,hovR=false,anyFace=false;
@@ -254,7 +254,7 @@ public:
     Diag diag;                                       // what the sticks do (for the controller preview); read only
     Scheme scheme=Scheme::Classic;                   // the caller sets it (drone.h: from the setting); Classic is the 1.3.2 evaluation the tests compare with
     struct Global{bool toggle=false,esc=false,f6Hold=false;};
-    // Always (also with the drone off): F6 edge and Esc. Needs only the F6 / Esc keys and the focus. f6Hold (alpha.5, reserved for the Quick Menu): held 0.5 s.
+    // Always (also with the drone off): F6 edge and Esc. Needs only the F6 / Esc keys and the focus. f6Hold (opens the Quick Menu): held 0.5 s.
     Global global(const Raw& r,float dt=0){
         Global g;bool pressed=r.focused&&held(A_TOGGLE,r);
         g.toggle=pressed&&!f6;f6=pressed;
@@ -402,9 +402,9 @@ private:
     }
 
     // ---- Modern (alpha.5a) ----
-    // No R3 modifier. Select is a chord layer (until the Quick Menu of alpha.6): tap = next view, while held A = Land Here, X = centerline,
+    // No R3 modifier. Select is a chord layer: tap = next view, while held A = Land Here, X = centerline,
     // B = reset follow offset, Y = next viewpoint, D-pad left / right = flight mode - / +, D-pad up = OSD, down = sound, RB = Action gimbal.
-    // Select held 0.6 s without a chord is reserved (f.quick) and does nothing yet.
+    // Select held 0.6 s without a chord opens the Quick Menu (f.quick).
     Frame modern(const Raw& r,float dt,const Ctx& c){
         Frame f;f.dt=dt;f.kb=r.focused;f.modern=true;
         f.btn=r.buttons;f.lx=r.lx;f.ly=r.ly;f.rx=r.rx;f.ry=r.ry;f.lt=r.lt;f.rt=r.rt;

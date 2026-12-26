@@ -1,5 +1,5 @@
 #pragma once
-// Simple soft disc shadow of the drone on the track, used only when no ray-traced
+// Soft silhouette shadow (one textured quad) of the drone on the track, used only when no ray-traced
 // or shadow-replacing graphics plugin is running. Fades out with height.
 namespace shadow {
 static bool blocked;                              // RT / overhaul plugin active

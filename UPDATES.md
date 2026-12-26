@@ -21,7 +21,7 @@ Settings > Interface > Updates: one channel for all plugins, or per plugin under
 
 ## Installing by hand
 
-Preview ZIPs are named `fpvdrone-preview-<version>.zip` (release `updates` and the pre-release `v<version>-preview`). Download the ZIP of the channel's `version` from the release `updates`, close the game, unpack it into the game's `plugins` folder (the entries of the ZIP are the plugin's files). Check the SHA-256 from the description if you like.
+Stable update ZIPs are named `fpvdrone-update-<version>.zip` (the full package for a fresh install is `mxb_fpvdrone-<version>.zip`). Preview ZIPs are named `fpvdrone-preview-<version>.zip` (release `updates` and the pre-release `v<version>-preview`). Download the ZIP of the channel's `version` from the release `updates`, close the game, unpack it into the game's `plugins` folder (the entries of the ZIP are the plugin's files). Check the SHA-256 from the description if you like.
 
 ## Publishing
 

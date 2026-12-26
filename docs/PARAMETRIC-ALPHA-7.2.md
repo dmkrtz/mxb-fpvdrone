@@ -6,7 +6,7 @@ Historical document, written for the **1.4.0-alpha.7.2 test builds**; the parame
 
 1. Close the game and back up your test copy's `plugins/mxb_fpvdrone.dlo` and `plugins/mxb_fpvdrone/fpvdrone_core.dll`.
 2. Extract the test package into that test copy's `plugins` directory. Keep both the loader and core folder. The package includes 18 example JSON files under `mxb_fpvdrone/drones`.
-3. Start MX Bikes, enter a track, open F8 → Design → Load drone, and select `falcon.json`, `orbit.json`, `titan.json`, etc.
+3. Start MX Bikes, enter a track, open F8 → Drone & Menu → Load drone, and select `falcon.json`, `orbit.json`, `titan.json`, etc.
 4. From Studio, **Download native (Alpha 7.2)** or **Save project** exports `mxbfpv2-parametric` for this build. The separate Studio `Download legacy (Alpha 7.1)` compatibility export is still mxbfpv1 for older plugins; it is not needed for Alpha 7.2's native path.
 5. Check appearance from front/side/top, rotor direction and independent heights, pusher/8-motor configurations, camera pan/tilt limits, LEDs, transparent parts, hidden groups and 1:1 physical scale. Test disarming/spin-down and F8 preview fitting of the largest models.
 6. Reload an original mxbfpv1 file and verify its original appearance, camera bindings and live reload still work.

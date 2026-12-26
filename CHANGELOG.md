@@ -3,7 +3,7 @@
 ## 1.4.1 (Stable, 2026-12-26) (everything since Stable 1.3.2)
 
 **Controls**
-- New input layer: **Modern** (default) and **Classic** control schemes (F8 > Free flight > Control scheme), tap / hold / chord detection, held buttons cancel cleanly, all controls shown as hints from the real bindings.
+- New input layer: **Modern** (default) and **Classic** control schemes (F8 > Controller > Control scheme), tap / hold / chord detection, held buttons cancel cleanly, all controls shown as hints from the real bindings.
 - **Quick Menu** (hold F6 for 0.5 s, hold Select on the pad in Modern, R3 + Select in Classic): operating modes, rider selection, camera, OSD and every setting; works without MXB-UI. F6 tap switches the drone off.
 - Settings are stored in a safe, migrated format (backup before migrating, unknown keys kept, atomic write).
 - F8 and Quick Menu settings reorganised into 8 pages, "Reset this page to default", every page can still be exported / imported as a text code.

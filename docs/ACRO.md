@@ -1,6 +1,6 @@
 # Acro and Angle flight
 
-State: version 1.1.1 (the sections below are a log by version; the latest wins). File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
+State: reviewed for 1.4.1 (the sections below are a log by version; the latest wins). File: `acro.h`. Offline check: `tools/acro_test.ps1` (hover, flips, L1+R1 levelling, roll latch, angle mode).
 
 ## Flight modes (free flight only)
 
@@ -10,7 +10,7 @@ State: version 1.1.1 (the sections below are a log by version; the latest wins).
 | Acro | rate mode like Betaflight: a stick sets a rotation rate; let go and the quad keeps its attitude. Flips, rolls, upside down. |
 | Angle | self-level: the right stick sets the tilt (up to "Angle mode: max tilt"), release = level |
 
-Switch: **LB / RB** tap (previous / next mode; Z / X on the keyboard) or F8 -> MXB FPV Drone -> Acro / FPV -> Flight mode. **Select** held 0.6 s (key **T**) is *Land here*, a short press toggles first / third person. The choice is saved. Locking a rider (A) hands the camera to the lock; back in free flight Acro starts level again with the same heading.
+Switch: **LB / RB** tap (previous / next mode; Z / X on the keyboard) or F8 -> Flight (section Acro / FPV) -> Flight mode. **Select** held 0.6 s (key **T**) is *Land here*, a short press cycles the views (FPV -> Action -> Third person -> Top Down). This is the Classic layout; Modern: flight mode = Select + D-pad left / right, Land Here = Select + A (see README). The choice is saved. Locking a rider (A) hands the camera to the lock; back in free flight Acro starts level again with the same heading.
 
 ## Pad layout (F8)
 
@@ -43,7 +43,7 @@ Switch: **LB / RB** tap (previous / next mode; Z / X on the keyboard) or F8 -> M
 - Crash / landing (0.6.8): touching the floor tilted more than 60 deg, upside down, or with the throttle under 85 % of hover, the quad lies still: motors idle, it turns itself upright (heading kept) and stays standing. Throttle above 105 % of hover takes off again. Before, it kept sliding and tumbling on the ground.
 - The sound takes the real thrust from here.
 
-## Settings (F8 -> Acro / Angle)
+## Settings (F8 -> Flight, section Acro / FPV)
 
 Flight mode, Throttle, Roll / pitch rate, Yaw rate, Expo, Camera uptilt, Thrust / weight, Air drag, Roll set per L1/R1 tap, Angle mode: max tilt. These are not part of the camera presets; the page's reset button restores their defaults.
 

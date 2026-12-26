@@ -2,7 +2,7 @@
 
 ## Not yet tested in the game
 
-(List from before 1.0; some items have been flown since. Re-check before relying on it.)
+(Historical list from before 1.0; some items, for example Acro / Angle flight and the drone sound, have been flown since 1.1. Re-check before relying on it.)
 
 These were built and loaded, but only partly confirmed by recordings:
 
@@ -26,7 +26,6 @@ Flight and follow tests happen on the player's PC, not on the build machine. Sti
 - Obstacles above the drone (finish arch) and obstacles never seen by the depth buffer are not avoided.
 - Framing is set by distances, not by the rider's size on screen.
 - Viewpoints are lost when the game closes; they should be saved per track.
-- The drone shadow still has the old X shape with four discs.
 - Free-roam camera in replays, removing the Space fallback and verbose log lines.
 - A ray-traced drone shadow belongs in the graphics plugin (read the drone pose from here).
 

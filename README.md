@@ -11,7 +11,7 @@ The game itself renders from the drone: a code hook on the game's view setup rep
 Preview (opt-in, for later development builds that are newer than Stable): download `fpvdrone-preview-<version>.zip` from the [pre-release](https://github.com/dmkrtz/mxb-fpvdrone/releases) `v<version>-preview` instead; same steps.
 3. Start the game, get on the track and press **F6** (or Options on the pad).
 
-Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8); without MXB-UI the plugin has its own **Quick Menu** (hold **F6** for 0.5 s while the drone flies, hold **Select** on the pad in Modern, **R3 + Select** in Classic): operating modes (Watch, Follow, Broadcast, Free Flight, Target Lock, Acro, Angle, Horizon), rider selection, camera, OSD and every setting. MXB-UI is never required for it (details in `docs/INPUT.md`, "Alpha 6"). Updates arrive through MXB-UI's plugin updater (Stable by default, it carries the 1.4 line since 1.4.1; the opt-in Preview channel is for later development builds, see [UPDATES.md](UPDATES.md)). Online visibility is optional via the [relay](relay/PROTOCOL.md). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
+Settings (flight mode, pilot level, follower tuning, drone design, sound) are in MXB-UI's plugin settings (F8; plugin window and input capture need MXB-UI 1.2.20 or newer, plugin API 4); without MXB-UI the plugin has its own **Quick Menu** (hold **F6** for 0.5 s while the drone flies, hold **Select** on the pad in Modern, **R3 + Select** in Classic): operating modes (Watch, Follow, Broadcast, Free Flight, Target Lock, Acro, Angle, Horizon), rider selection, camera, OSD and every setting. MXB-UI is never required for it (details in `docs/INPUT.md`, "Alpha 6"). Updates arrive through MXB-UI's plugin updater (Stable by default, it carries the 1.4 line since 1.4.1; the opt-in Preview channel is for later development builds, see [UPDATES.md](UPDATES.md)). Online visibility is optional via the [relay](relay/PROTOCOL.md). Every settings page can be exported and imported as a text code ("Share this page", see [docs/ACRO.md](docs/ACRO.md)).
 
 ## Main menu button (with MXB-UI plugin API 5)
 
@@ -21,11 +21,11 @@ With a current MXB-UI (plugin API 5, MXB-UI 1.2.30 or newer), the drone adds a b
 
 Keep the entire lang folder alongside the core. MXB-UI selects the language. The drone remembers it across launches. Untranslated text stays in English. See [language support](docs/I18N.md).
 
-The flight hints switch on keyboard presses, mouse clicks, controller buttons or stick/trigger deflection above 30%. F8 starts with Follower, Camera control and Controller. The flight tuning and default dead zones match 6.1e.
+The flight hints switch on keyboard presses, mouse clicks, controller buttons or stick/trigger deflection above 30%. F8 has eight pages (Follow & Watch, Camera, Flight, Controller, HUD & Sound, Drone & Menu, Online, Share settings), see docs/MENUS.md. The flight tuning and default dead zones match 6.1e.
 
 ## Controls
 
-Two control schemes (F8 > Free flight > Control scheme; independent of the Game / Mode 2 stick layout). **Modern** is the default, **Classic** is the 1.3.2 set below. Changing it cancels what is held; buttons must be let go first.
+Two control schemes (F8 > Controller > Control scheme; independent of the Game / Mode 2 stick layout). **Modern** is the default, **Classic** is the 1.3.2 set below. Changing it cancels what is held; buttons must be let go first.
 
 ### Modern (default)
 
@@ -37,7 +37,9 @@ Two control schemes (F8 > Free flight > Control scheme; independent of the Game 
 | LT / RT | Q / E | Down / up |
 | LB / RB | PgDn / PgUp | Zoom out / in (manual Acro: after 120 ms; the second shoulder at once = emergency **Hover**, letting go of the pair does nothing) |
 | L3 | Shift | Boost |
-| R3 | | Recenter / reset the camera framing (no viewpoint flight) |
+| R3 | | Recenter / reset the camera framing (no viewpoint flight). Held 0.5 s: Align Body (see below) |
+| Select + R3 | Y | Reset Shot: zoom of the view back to 1.0, ends a waypoint flight, resets the follow formation |
+| R3 hold (0.5 s) / Select + LB | B | Align Body (manual Target Lock, Subject Relative): the body turns to the target direction |
 | A | L | Manual: start Follow. Follow: release. Watch: Follow |
 | Y | F | Manual: start Watch. Follow: Watch. Watch: release |
 | B | Backspace | Manual Target Lock: release the target (back to the previous camera control). Follow / Watch: release |
@@ -75,9 +77,11 @@ The Quick Menu provides alternatives to the Select combinations.
 | X | C | Follower: centerline guidance on/off |
 | B | R | Follower: reset offset |
 | LS, LT/RT (follower) | | Side and distance / lower and higher (also while the rider stands: orbit him by hand) |
-| Select | V | First person / third person (a small camera quad flies ahead of the camera) |
+| Select | V | View: FPV -> Action -> Third person -> Top Down |
 | Select hold | T | Land here: flies to the ground the camera looks at (the orange cross) and sets down (acro: lands, motors off) |
 | R3 | 0 | Viewpoints: overview above the track centre, then the saved ones |
+| R3 + Select | | Quick Menu (also F6 held 0.5 s, or the own key set in the Quick Menu: `key_menu`) |
+| | Y | Reset Shot |
 | | 1-4 / Ctrl+1-4 | Fly to / save a viewpoint (kept until the game closes) |
 | | M | Drone sound on / off |
 | | Ctrl+D | Debug line in the HUD and `flw` lines in the log |
@@ -88,7 +92,7 @@ While the drone flies, the controller is routed away from the bike. Without wind
 
 One pilot OSD covers every state: the pill bottom left names it (ACRO / ANGLE / HORIZON / TRAINER, FOLLOW, WATCH, FREE), the panel shows the matching values and the control strip with gamepad glyphs ([Kenney Input Prompts](https://kenney.nl/assets/input-prompts), CC0). It shows the followed rider with race position, number, name and ping; the name is coloured green (60 ms) to red (250 ms).
 
-Camera parameters and presets (Smooth / Balanced / Aggressive) are in MXB-UI's plugin settings (F8). Follow style (F8 > Follower): **Consistent** (default) keeps the distance, side and height you chose, whatever jumps, corners and speed do; **Dynamic** is the cinematic follower of 1.3.2 (opens up and swings out before jumps and in corners).
+Camera parameters and presets (Smooth / Balanced / Aggressive) are in MXB-UI's plugin settings (F8). Follow style (F8 > Follow & Watch): **Consistent** (default) keeps the distance, side and height you chose, whatever jumps, corners and speed do; **Dynamic** is the cinematic follower of 1.3.2 (opens up and swings out before jumps and in corners).
 
 ## Shadow
 
@@ -96,7 +100,7 @@ A soft silhouette shadow (one textured quad) is drawn under the drone. It is ski
 
 ## Sound
 
-The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thrust (punch-outs, throttle cuts), beating between the motors, propwash rumble when it sinks into its own air, wind with speed. Synthesised live in its own thread (XAudio2), no sound files, none of the game's OpenAL voices. On / off and volume: MXB-UI (F8) -> Sound.
+The drone sounds like a 5-inch FPV quad: four motors whose pitch follows the thrust (punch-outs, throttle cuts), beating between the motors, propwash rumble when it sinks into its own air, wind with speed. Synthesised live in its own thread (XAudio2), no sound files, none of the game's OpenAL voices. On / off and volume: F8 > HUD & Sound.
 
 ## Documentation
 
@@ -134,7 +138,7 @@ Visual Studio 2022 with C++ tools. `./build.ps1` builds; `./build.ps1 -Publish` 
 
 ## For other plugins and MXB-UI
 
-- **MXB-UI plugin API** (`mxbui_plugin_api.h`, a read-only vendor copy of MXB-UI's header, API 5): the drone uses settings pages (`Poll`), the interface switch (API 3), the plugin window and input capture (API 4, only when `api->version >= 4`), and the main-menu button and scene focus (API 5, only when `api->version >= 5`). Updates use `MXBUI_UpdateInfo` (loader and core, see [MXBUI-UPDATES.md](MXBUI-UPDATES.md)).
+- **MXB-UI plugin API** (`mxbui_plugin_api.h`, a read-only vendor copy of MXB-UI's header, API 5): the drone uses settings pages (`Poll`), the interface switch (API 3), the plugin window and input capture (API 4, MXB-UI 1.2.20 or newer, only when `api->version >= 4`), and the main-menu button and scene focus (API 5, only when `api->version >= 5`). Updates use `MXBUI_UpdateInfo` (loader and core, see [MXBUI-UPDATES.md](MXBUI-UPDATES.md)).
 - **MXB TrackTalk** (1.0.30 or newer): with plugin order MXB-UI > TrackTalk > FPV Drone the drone reads the game server's address from `TrackTalk_State` (field `server`) for its online room and then never watches the packets itself; with an older TrackTalk or none it falls back to the room by server name / its own packet watch (`online.h`, `netwatch.h`).
 - Other plugins need nothing from the drone; the drone only changes the local camera.
 

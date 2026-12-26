@@ -15,7 +15,7 @@ Raw (ein Abtastzeitpunkt: Fokus, Pad, Tasten)
 - **Zeit:** nur die QPC-Frame-Zeit `dt` (wie 1.3.2 auf 50 ms begrenzt), summiert in den Detektoren. Kein `GetTickCount64` für Eingaben (A14). Select: Halten ab 0,6 s, Zielen ab 0,15 s. LB/RB-Tipp: kürzer als 0,4 s.
 - **Verbrauch:** Select-Halten feuert genau einmal und löst beim Loslassen keinen Tipp aus. LB+RB (auch nacheinander losgelassen, auch mit R3) schaltet nie den Flugmodus.
 - **Fokus:** ohne Fensterfokus liefert die Schicht Nullwerte (Pad und Tasten); F6 und Esc nur mit Fokus.
-- **Vorgesehen (noch nicht aktiv):** Kontext-/Prioritätstabelle (Konzept 9.2), Eingabesperre von MXB-UI (`GetInputCapture`, API 4), F6 halten (500 ms) für das Quick Menu. Die Schicht ist dafür vorbereitet: ein Detektor je Taste mit eigenem Latch, Aktionen statt Tasten.
+- **Vorgesehen (Eingabesperre `GetInputCapture` und F6 halten sind seit Alpha 6 umgesetzt, siehe dort):** Kontext-/Prioritätstabelle (Konzept 9.2), Eingabesperre von MXB-UI (`GetInputCapture`, API 4), F6 halten (500 ms) für das Quick Menu. Die Schicht ist dafür vorbereitet: ein Detektor je Taste mit eigenem Latch, Aktionen statt Tasten.
 
 Test: `sh tools/input_test.sh` (nur g++). Vergleicht die Schicht mit der Auswertung von 1.3.2 an gleichen Eingabesequenzen (30/60/144 fps, Ruckler, Fokusverlust, zufällige Kontexte).
 
@@ -34,7 +34,7 @@ Ein Eingabeweg: `Layer::frame()` wertet je nach `Scheme` entweder `classic()` (d
 - **Align Body (manuelles Target Lock):** R3 halten ≥ 0,5 s, Select + LB oder Taste B. Der Körper dreht mit höchstens 90°/s zur Zielrichtung, die Kamera bleibt über den Gimbal auf dem Ziel (`rig::alignStep`). Ein ausdrückliches Drehen (RS X, Pfeile) beendet es, Verlassen von Target Lock stellt den Versatz mit ≤ 90°/s zurück, Movement Direction löscht ihn. Gehaltenes R3 wird verbraucht (kein zusätzliches Recenter). Nur wenn `drone::alignAble` (Subject Relative aktiv); sonst ist R3 halten = Recenter.
 - **Reset Shot:** Select + R3 (Modern) oder Taste Y (Modern und Classic). Setzt Zoom der aktuellen Ansicht auf 1,0 (weich, `zoomEase`), beendet Flug zu Wegpunkt und in Follow die manuelle Formation (`chase::resetForm`). Classic bekommt kein neues Pad-Chord, damit das Verhalten bitgleich zu 1.3.2 bleibt (`tools/input_test.sh`).
 - **Reset Follow Position** (bestehend) löscht jetzt zusätzlich die manuelle Orbit-Offsets (`manualT`, `idleUp`).
-- **Hinweis-Modi** (F8 > Acro > OSD, Schlüssel `hint_mode`): Minimal (3 Gruppen), Contextual (bis 6, Standard), Extended (alle, eigene Spalte), Off. Die Zeile wird vom Layout (`osd_layout.h`) nach Priorität gekürzt; ausgeblendete Gruppen erscheinen als "+N".
+- **Hinweis-Modi** (F8 > HUD & Sound, Schlüssel `hint_mode`): Minimal (3 Gruppen), Contextual (bis 6, Standard), Extended (alle, eigene Spalte), Off. Die Zeile wird vom Layout (`osd_layout.h`) nach Priorität gekürzt; ausgeblendete Gruppen erscheinen als "+N".
 - **Fahrer-Info** (Name, P x/n, Ping, Debug) hat eine eigene Platte unter der Signalplatte und fließt nicht mehr in die Hinweiszeile.
 - **Diagnose Fisheye:** `fovdiag:` Zeilen im Log (Ziel-/Zustandswechsel, Spielkameramodus, Projektions-FOV, fovK, Feldbasis, Tempo, Fahrerabstand), 2×/s für 10 s nach jedem Wechsel. `holdExternalCamera()` erzwingt den Kameramodus 2 neu, falls das Spiel ihn beim Wechsel des Zuschauerziels verlässt (Hypothese, nicht im Spiel bestätigt).
 
@@ -104,7 +104,7 @@ Hauptseite: Betriebsarten (Watch, Follow, Broadcast, Free Flight, Target Lock, F
 
 ### MXB-UI (optional, API 4)
 
-API 4 (`OpenWindow`, `CloseWindow`, `GetWindowState`, `GetInputCapture`, `GetSettingsKey`, Ereignis `window`) ist seit **MXB-UI 1.2.20** (Preview) bzw. **1.2.30 (Stable)** veröffentlicht; davor gab es API 3. `mxbui_plugin_api.h` ist die Kopie des veröffentlichten Headers von MXB-UI 1.2.30 (nur lesen). Die Drohne ruft ihn nur mit `api->version >= 4` auf (`tune::uiApi4()`), nie mit veralteten Zeigern.
+API 4 (`OpenWindow`, `CloseWindow`, `GetWindowState`, `GetInputCapture`, `GetSettingsKey`, Ereignis `window`) ist seit **MXB-UI 1.2.20** (Preview) bzw. **1.2.30 (Stable)** veröffentlicht (API 4 selbst gibt es ab MXB-UI 1.2.20; das Fensterrechteck, `GetWindowState` x/y/w/h, und die Vorschau am F8-Fenster brauchen 1.2.30); davor gab es API 3. `mxbui_plugin_api.h` ist die Kopie des veröffentlichten Headers von MXB-UI 1.2.30 (nur lesen). Die Drohne ruft ihn nur mit `api->version >= 4` auf (`tune::uiApi4()`), nie mit veralteten Zeigern.
 - `GetInputCapture` (Tasten/Pad hat MXB-UI): die Drohne ignoriert F6/Esc/Tasten/Pad, bricht Gehaltenes ab und schließt ihr Menü.
 - Eintrag "Open in MXB-UI" erscheint **nur**, wenn `OpenWindow` verfügbar ist (`tune::uiCanOpen`); öffnet das Fenster nur auf Anforderung; erscheint innerhalb von 1,5 s kein Fenster (`GetWindowState`), meldet die Drohne "MXB-UI did not open its window: use these pages" und die eigenen Seiten bleiben nutzbar. Das Kürzel von MXB-UI (`GetSettingsKey`) wird nur gezeigt, wenn es geliefert wird; sonst steht kein Kürzel da.
 - Ohne MXB-UI fehlt der Eintrag; kein Fenster wird je in eine Warteschlange gestellt.
@@ -142,6 +142,6 @@ Nicht getestet im Spiel (Stand dieser Zeile): alles, was MXB-UI und das echte Sp
 
 - F6 opens the drone. Switch between a keyboard key, a mouse click and a pad button. Deflect a stick or trigger past 30%, press a key while holding it, then release below 20% and deflect again. Hints should change once per action. Focus loss and MXB-UI capture should not change flight inputs.
 - Check Modern and Classic in Free, Follow and Watch. L corresponds to A and F to Y. Modern Watch uses L to follow and F to release. Classic Watch uses L to release and F to follow. Check Single Stick and Select tap separately.
-- F8 starts with Follower, Camera control and Controller. Check the original profile before adjusting dead zones. Flight defaults are 17% per stick and Acro defaults to 5%. The 3%, 5% and 7% Acro boundaries are covered offline.
+- (History, checklist from Alpha 7) F8 has eight pages, see MENUS.md. Check the original profile before adjusting dead zones. Flight defaults are 17% per stick and Acro defaults to 5%. The 3%, 5% and 7% Acro boundaries are covered offline.
 - Switch the MXB-UI language while the drone is active. Check F8, telemetry labels, hints, Quick Menu navigation and fallback to English. Verify the language after a restart. Some longer help text remains English.
 - Compare Classic Chase, Broadcast and Hybrid FPV with the same 6.1e profile. Test Watch to Free and Follow to Free with both gimbals. No change to flight parameters is intended.

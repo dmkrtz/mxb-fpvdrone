@@ -55,7 +55,7 @@ static P ps[]={
  {"trainer","Acro Trainer: tilt limit","acro",35,10,80,1,"%.0f deg",{35,35,35},true},
  {"range","Range beyond the track (signal lost)","acro",150,30,800,10,"%.0f m",{150,150,150},true},
  {"landh","Landing height (fine tune)","acro",0,-10,15,1,"%+.0f cm",{0,0,0},true},
- // 1.4 (cfg_ver 2): stored now, used by later milestones (no effect yet). cc_manual mirrors "cinema" (1.3.2 stays the live switch).
+ // 1.4 (cfg_ver 2): camera control keys (live since alpha.4). cc_manual mirrors "cinema" (1.3.2 stays the live switch).
  {"ctrl_scheme","Control scheme","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // alpha.5: 0 Modern (default), 1 Classic
  {"tl_track_manual","Target Lock tracking, manual flight","hidden",1,0,1,1,"%.0f",{1,1,1},true},   // 1 Horizontal Only (default), 0 Full Tracking
  {"tl_track_auto","Target Lock tracking, Follow / Watch","hidden",0,0,1,1,"%.0f",{0,0,0},true},   // 0 Full Tracking (default), 1 Horizontal Only

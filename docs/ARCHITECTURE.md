@@ -11,7 +11,7 @@ State: Stable version 1.4.1 (`FPV_VERSION`, December 2026; it contains everythin
 
 The loader watches the core file. When it changes, it copies it to `core-<pid>-<n>.dll`, loads the copy and swaps it in; the old core gets `detach()` first and saves its state into `Persist`. So `./build.ps1 -Publish` updates a running game within a second. The loader can only be replaced with the game closed (`./build.ps1 -Install`).
 
-The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3D`, `Persist`). `CORE_ABI` is 8 (4: `Frame3D::fovScale`; 5: camera raw copy and game FOV write; 6: `Host::spectate`; 7: `Host::event`; 8: `Host::net` / `netStart`). The core also accepts loaders with ABI 3 / 4 and then runs with less (no FOV control on 3), so a core update never forces a game restart.
+The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3D`, `Persist`). `CORE_ABI` is 8 (4: `Frame3D::fovScale`; 5: camera raw copy and game FOV write; 6: `Host::spectate`; 7: `Host::event`; 8: `Host::net` / `netStart`). The core also accepts loaders with ABI 3 / 4 / 5 and then runs with less (no FOV control on 3), so a core update never forces a game restart.
 
 ## Rules (keep them)
 

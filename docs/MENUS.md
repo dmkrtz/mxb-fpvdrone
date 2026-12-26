@@ -14,4 +14,4 @@ F8 (MXB-UI) and Settings in the drone's Quick Menu have the same eight pages. Ev
 | Share settings | share | export / import codes (sections keep the old names follow, jumps, look, free, acro, design, sound, so existing codes still load) |
 
 Page id `design` and `ctl` are used by MXB-UI events (live previews). Quick Menu ids: follow, camera, flight, adv_ctl, osd, adv_look, online, adv_share.
-Texts: every new label is an English key in `lang/*.json` (de, es, fi, fr, it, pt, ru). The Quick Menu itself is still English only.
+Texts: every new label is an English key in `lang/*.json` (de, es, fi, fr, it, pt, ru). The Quick Menu is translated only in part (see I18N.md).

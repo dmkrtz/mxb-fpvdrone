@@ -1,8 +1,8 @@
 # Settings reference
 
-All numeric settings of the drone as `tune.h` defines them (`static P ps[]`), written to `fpvdrone_settings8.ini` as `id=value` lines (the number in the file name is raised whenever defaults change; see STATE-CONFIG.md). Extracted from that table on 2026-12-22 (101 settings); keep it in step when a setting is added or changed. Settings with page `hidden` are not sliders in F8: they are set by their own controls (menus, Quick Menu, keys) and only stored here.
+All numeric settings of the drone as `tune.h` defines them (`static P ps[]`), written to `fpvdrone_settings8.ini` as `id=value` lines (the number in the file name is raised whenever defaults change; see STATE-CONFIG.md). Extracted from that table on 2026-12-22 (104 settings); keep it in step when a setting is added or changed. Settings with page `hidden` are not sliders in F8: they are set by their own controls (menus, Quick Menu, keys) and only stored here.
 
-Columns: `id` = key in the settings file, default = value for a fresh install (for presets: Balanced), range = minimum .. maximum, preset = the camera presets Smooth / Balanced / Aggressive set it (`-` = kept as you set it, not part of the presets).
+Columns: `id` = key in the settings file, default = value of the table in `tune.h` (for presets: the Balanced value). A fresh profile starts with the Classic Chase shot instead (dist 1.3, height 1.8, swing 60 %, alt_ctrl 1, sw_smooth 1, vtrack 100; `shots.h`), so dist, height and swing differ from the Default column on a new install, range = minimum .. maximum, preset = the camera presets Smooth / Balanced / Aggressive set it (`-` = kept as you set it, not part of the presets).
 
 
 ## Page `follow`
@@ -155,3 +155,6 @@ Columns: `id` = key in the settings file, default = value for a fresh install (f
 | `show_motion` | Menu drone: motion | 0 | 0 .. 2 | `%.0f` | - |
 | `glow_size` | LED glow: size | 100 | 0 .. 300 | `%.0f %%` | - |
 | `glow_str` | LED glow: strength | 100 | 0 .. 200 | `%.0f %%` | - |
+| `mb_on` | Motion blur (F8 > Camera > Image) | 0 | 0 .. 1 | `%.0f` | - |
+| `mb_strength` | Motion blur: strength | 1 | 0 .. 5 | `%.1fx` | - |
+| `mb_shutter` | Motion blur: shutter angle | 180 | 0 .. 720 | `%.0f deg` | - |
