@@ -50,6 +50,10 @@ static void tick(){
     if(active&&autoOn&&!tune::designPage){autoOn=false;stop();return;}
         if(!active&&tune::designPage&&!autoOff&&showroom::menuScene()&&H->camera->gameValid){begin();if(active)autoOn=true;}
     if(!active)return;
+    // ESC leaves the drone view (MXB-UI closes the page window with the same key; the camera used to stay on the drone): edge of the key while the game is in front
+    {static bool was=false;const bool down=(GetAsyncKeyState(VK_ESCAPE)&0x8000)!=0;DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
+     const bool ours=pid==GetCurrentProcessId();const bool edge=down&&!was&&ours;was=down;
+     if(edge){if(autoOn)autoOff=true;autoOn=false;fx::note("menufocus: left with ESC\n");stop();return;}}
     // away: another screen, the drone flies, or MXB-UI says the main menu's bar is gone (a pop-up, another menu)
     if(*H->stage!=0||drone::enabled||tune::barMenu==0||!showroom::menuOn()){stop();return;}
     send(true);   // (every frame, cheap: the point may change with the position sliders; MXB-UI ends it when we stop or this plugin is gone)
