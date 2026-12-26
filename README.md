@@ -15,7 +15,7 @@ Settings (flight mode, pilot level, follower tuning, drone design, sound) are in
 
 ## Main menu button (with MXB-UI plugin API 5)
 
-With a current MXB-UI (plugin API 5, MXB-UI 1.2.24 or newer), the drone adds a button to the top bar of the main menu (`SetMenuButton`). A press swings the menu camera in on the menu drone, circles it slowly and blurs the rest (`SetSceneFocus`); the drone holds still and the page *Drone design* opens beside it. The same view starts when you open the page *Drone design* in the main menu. A second press, **Esc** (it also closes the page window) or leaving the menu brings the camera back; back from another screen the menu drone shows again after 0.9 s. Without MXB-UI or with an older one (plugin API below 5) there is no button and nothing else changes. The code is in `menufocus.h` (the camera is MXB-UI's, the drone only says where to look).
+With a current MXB-UI (plugin API 5, MXB-UI 1.2.30 or newer), the drone adds a button to the top bar of the main menu (`SetMenuButton`). A press swings the menu camera in on the menu drone, circles it slowly and blurs the rest (`SetSceneFocus`); the drone holds still and the page *Drone design* opens beside it. The same view starts when you open the page *Drone design* in the main menu. A second press, **Esc** (it also closes the page window) or leaving the menu brings the camera back; back from another screen the menu drone shows again after 0.9 s. Without MXB-UI or with an older one (plugin API below 5) there is no button and nothing else changes. The code is in `menufocus.h` (the camera is MXB-UI's, the drone only says where to look).
 
 ## Languages, hints and settings
 

@@ -20,7 +20,8 @@
 - Native parametric drone models (mxbfpv2-parametric) with LEDs, matching the FPV Studio.
 
 **Menu drone and MXB-UI**
-- Drone button in MXB-UI's main menu bar: the camera glides to your drone, circles it and blurs the rest (needs MXB-UI plugin API 5, MXB-UI 1.2.24 or newer); page *Drone design* opens beside it.
+- Drone button in MXB-UI's main menu bar: the camera glides to your drone, circles it and blurs the rest (needs MXB-UI plugin API 5, MXB-UI 1.2.30 or newer); page *Drone design* opens beside it.
+- The drone preview is attached to the F8 settings window and follows it when you move or resize it (needs MXB-UI 1.2.30; with an older MXB-UI it stays at its fixed place).
 - Esc leaves the drone view: the camera glides back and the page window closes. Esc no longer restarts the focus; back from another screen the menu drone shows again after 0.9 s.
 - Menu drone in the main menu and beside your own rider (Showroom): hover / still / tricks, true size, LED glow with size and strength, coloured propeller tips that turn with the blades.
 - Hide switches for the drone HUD, telemetry and rider information.

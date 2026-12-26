@@ -53,7 +53,7 @@ Names in the plugin come from `RaceAddEntry`; the client table is matched by nam
 ## MXB-UI
 
 - Plugin API 3 (MXB-UI Preview 1.1.13 or newer): `GetUiHidden`, `SetUiHidden(handle, hidden)`, `ToggleUiHidden`, `AddUiListener`. The drone hides the MXB-UI interface while it flies and shows it again on exit. Its own HUD is drawn with GL and stays visible.
-- Plugin API 4 (plugin window, input capture) and API 5 (main-menu button `SetMenuButton`, camera focus `SetSceneFocus`; MXB-UI 1.2.24 or newer for 5): the drone calls them only when `api->version` is high enough (`menufocus.h`, `docs/INPUT.md`).
+- Plugin API 4 (plugin window, input capture) and API 5 (main-menu button `SetMenuButton`, camera focus `SetSceneFocus`; MXB-UI 1.2.30 or newer for 5 and for the window rectangle): the drone calls them only when `api->version` is high enough (`menufocus.h`, `docs/INPUT.md`).
 - Settings use `Poll()`, updates use `MXBUI_UpdateInfo` exported by loader and core.
 
 ## Tools that worked
