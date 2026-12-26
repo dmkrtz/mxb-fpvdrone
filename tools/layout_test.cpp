@@ -117,6 +117,12 @@ int main(int argc,char** argv){
      bool cut=false;auto n=elideCount(L"abcdefghij",1000,wf,cut);CHECK(n==10&&!cut);
      n=elideCount(L"abcdefghij",70,wf,cut);CHECK(cut&&n==4&&(n*10.f+30.f)<=70.f);   // 4 chars + 3 dots = 70
      n=elideCount(L"abcdefghij",20,wf,cut);CHECK(cut&&n==0);}
+    // the preview beside the settings window: inside the picture, never under the window while a side has room for 35 % of it
+    for(auto& r:RES){const float W=float(r.w),H=float(r.h),u=H/1080.f;
+        for(float ww:{300.f,564.f,900.f})for(float fx=0;fx<=1.f;fx+=.05f)for(float fy:{0.f,.12f,.6f}){
+            const float x=(W-ww*u)*fx,y=H*fy;const R win{x,y,x+ww*u,std::min(H,y+790*u)},b=besideWindow(win,W,H,560*u,440*u,10*u,12*u);
+            CHECK(inside(b,R{0,0,W,H}));
+            if(std::max(win.x0,W-win.x1)>=.35f*560*u+22*u)CHECK(!hit(b,win));}}
     // plan basics
     {std::vector<Item> it={{200,0},{200,1},{200,2},{200,3},{200,4}};
      Plan p=planRow(it,500,20,64,.85f,99,40);   // room for two items at k 1 (+ chip), 3 at k .85: 3*170+2*20 = 550 > 500

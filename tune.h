@@ -750,6 +750,8 @@ inline int uiCapture(){return uiApi4()&&ui->GetInputCapture?ui->GetInputCapture(
 inline std::string uiSettingsKey(){char n[24]{};if(uiApi4()&&ui->GetSettingsKey&&ui->GetSettingsKey(n,sizeof n)>0)return n;return "";}
 // Is MXB-UI's plugin window open (on any plugin / on the drone's page)?
 inline bool uiWindow(bool* mine=nullptr){if(mine)*mine=false;if(!uiApi4()||!ui->GetWindowState)return false;MXBUI_WindowState w{};w.size=sizeof w;if(!ui->GetWindowState(handle,&w))return false;if(mine)*mine=w.mine!=0;return w.open!=0;}
+// Where that window is, in pixels of the picture (MXB-UI loader 9). False: closed, or an MXB-UI that does not tell.
+inline bool uiWindowRect(int& x,int& y,int& w,int& h){if(!uiApi4()||!ui->GetWindowState)return false;MXBUI_WindowState s{};s.size=sizeof s;if(!ui->GetWindowState(handle,&s)||!s.open||s.w<=0||s.h<=0)return false;x=s.x;y=s.y;w=s.w;h=s.h;return true;}
 // The hand-off: open the window on the drone's page NOW. Returns false when it cannot (no host, host older than API 4, HTML layer off): the caller shows the drone's own pages.
 inline bool uiOpen(const char* page=""){if(!uiApi4()||!ui->OpenWindow)return false;return ui->OpenWindow(handle,page)==1;}
 // Closes it again, only while it shows the drone.
