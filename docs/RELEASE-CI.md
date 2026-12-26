@@ -6,7 +6,7 @@ uploads to the release `updates` - exactly what `./release.ps1` does locally. St
 
 ## Channel
 
-Input `channel`: `preview` (default; own manifest `fpvdrone-update-preview.json`, ZIP `fpvdrone-preview-<v>.zip`, always with the loader, GitHub pre-release `v<v>-preview`) or `stable` (manifest `fpvdrone-update.json`). Stable needs the pre-release checks of the project first (docs, website, VirusTotal).
+Input `channel`: `preview` (default; own manifest `fpvdrone-update-preview.json`, ZIP `fpvdrone-preview-<v>.zip`, always with the loader, GitHub pre-release `v<v>-preview`) or `stable` (manifest `fpvdrone-update.json`; with `loader` on if the loader changed, and `full` on for the GitHub release `v<v>` ("latest") that the README install link points to). Stable needs the pre-release checks of the project first (docs, website, VirusTotal).
 
 ## One-time set-up (on the PC that has the key)
 

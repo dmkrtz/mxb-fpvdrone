@@ -1,5 +1,7 @@
 # Zustandsmodell und Konfiguration (ab 1.4.0-alpha.2)
 
+> Hinweis: Die Bezeichnungen alpha.N sind Entwicklungsstufen; alles hier Beschriebene ist in Stable 1.4.1 enthalten (Stand 26.12.2026). Wo ein Absatz vom Code abweicht, gilt der Code.
+
 ## Zustandsmodell (`state.h`)
 Getrennte Achsen: Flugmodus, Autopilot (Manual/Watch/Follow/Land), Camera Control (Fixed/Free Look/Target Lock), Body Heading, Ansicht, Layout, Return Behavior, Action Gimbal. In alpha.2 wird sie **nur abgeleitet** (`drone::syncState()`, einmal pro Bild, aus `chase::mode`, `landing`, `freeLand`, `acro::active`, `tune::fmode`, `cinema`, `view`) und bei Änderung als Zeile `state: fm .. ap .. cc .. view ..` ins Log geschrieben. Geflogen wird weiter mit den alten Variablen; spätere Meilensteine ziehen eine Achse nach der anderen auf das Modell um. `state::valid()` prüft die erlaubten Kombinationen (Konzept 3.2).
 

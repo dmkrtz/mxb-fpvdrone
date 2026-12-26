@@ -1,5 +1,7 @@
 # Bewegungsbezug, Körperkurs und Kamera-Rig (ab 1.4.0-alpha.3)
 
+> Hinweis: Die Bezeichnungen alpha.N sind Entwicklungsstufen; alles hier Beschriebene ist in Stable 1.4.1 enthalten (Stand 26.12.2026). Wo ein Absatz vom Code abweicht, gilt der Code.
+
 Konzept: `docs/CONCEPT-1.4.md` Abschnitte 2, 4, 5.1, 6.1, 6.4, 12, 13. Code: `rig.h` (reine Mathematik, ohne Windows), angewendet in `drone.h`. Test: `sh tools/rig_test.sh [Ordner für CSV]`.
 
 ## Was sich ändert

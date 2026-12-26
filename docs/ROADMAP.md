@@ -17,7 +17,7 @@ These were built and loaded, but only partly confirmed by recordings:
 
 ## 1.4 line: still to test in the game
 
-Flight and follow tests happen on the player's PC, not on the build machine. Open before a release: the checklist from the last test round (Follow free / at walls / under roofs, propeller tips and ring, `show_ride` off), mouse over the editor next to the menu drone, a real 21:9 screen, Follow in halls and at walls, an online test with two players. FPV_VERSION must be raised for the release.
+Flight and follow tests happen on the player's PC, not on the build machine. Still open after the 1.4.1 release: the checklist from the last test round (Follow free / at walls / under roofs, propeller tips and ring, `show_ride` off), mouse over the editor next to the menu drone, a real 21:9 screen, Follow in halls and at walls, an online test with two players.
 
 ## Known weaknesses
 
@@ -32,7 +32,7 @@ Flight and follow tests happen on the player's PC, not on the build machine. Ope
 
 ## Drones visible to other players
 
-Status (1.4.0 test line on `master`, not in the released 1.3.2): relay server (`relay/relay.js`), protocol ([relay/PROTOCOL.md](../relay/PROTOCOL.md)) and the plugin client (`online.h`, F8 > Online, off by default) exist and the game server address is read from memory (`netwatch.h`). Still open: a test with two players on the same server and the relay validator on production before parametric models go online. The design notes below are the original proposal.
+Status (released in 1.4.1, not in 1.3.2): relay server (`relay/relay.js`), protocol ([relay/PROTOCOL.md](../relay/PROTOCOL.md)) and the plugin client (`online.h`, F8 > Online, off by default) exist and the game server address is read from memory (`netwatch.h`). Still open: a test with two players on the same server and the relay validator on production before parametric models go online. The design notes below are the original proposal.
 
 MX Bikes gives plugins no network channel of their own. Proposed design: a small relay server.
 

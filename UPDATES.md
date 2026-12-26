@@ -11,7 +11,7 @@ The current version is the `version` in that file; the ZIP lies next to it in th
 
 ## Choosing the channel
 
-Settings > Interface > Updates: one channel for all plugins, or per plugin under **Plugin Updates** (MXB-UI 1.1.3+). Stable is the default. Preview is opt-in and carries the newest development state (1.4.0 and later); Stable users (1.3.2) never receive it. A Preview always includes the loader, so the game must be restarted after the update. The first Preview is 1.4.0 (needs MXB-UI 1.2.24 or newer for the menu button).
+Settings > Interface > Updates: one channel for all plugins, or per plugin under **Plugin Updates** (MXB-UI 1.1.3+). Stable is the default and carries the 1.4 line since **1.4.1** (everything since 1.3.2; the game must be restarted once because the loader changed; the menu button needs MXB-UI 1.2.24 or newer). Preview is an opt-in channel for later development builds: Stable users never receive a Preview, and a Preview always includes the loader (restart). Right after 1.4.1 the Preview channel holds nothing newer than Stable: its last build is the old 1.4.0 Preview, which is older than Stable 1.4.1. Whoever has the 1.4.0 Preview installed gets 1.4.1 through the Stable channel.
 
 ## What MXB-UI checks
 

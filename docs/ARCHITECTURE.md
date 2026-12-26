@@ -1,6 +1,6 @@
 # Architecture
 
-State: released version 1.3.2 (`FPV_VERSION`); `master` is the 1.4.0 test line (`FPV_BUILD_LABEL`, currently alpha 7.2 merge builds, not released), December 2026. Game: MX Bikes (64-bit, OpenGL, fixed-function style GL calls).
+State: Stable version 1.4.1 (`FPV_VERSION`, December 2026; it contains everything since 1.3.2). `FPV_BUILD_LABEL` names a development build in the log; later development (Preview channel) continues on `master`. Game: MX Bikes (64-bit, OpenGL, fixed-function style GL calls).
 
 ## Two modules
 
@@ -50,7 +50,7 @@ The interface between the two is `core_api.h` (`Host`, `Core`, `Camera`, `Frame3
 | `model.h` | third-person drone model, lit in software |
 | `spatial.h` | game audio: listener at the drone, distance-based gain focus |
 | `buzz.h` | drone sound: 4 motors synthesised in an own thread, played with XAudio2 - see SOUND.md |
-| `tune.h` | settings and presets in MXB-UI (F8), MXB-UI interface hiding (plugin API 3) |
+| `tune.h` | settings and presets in MXB-UI (F8), MXB-UI interface hiding (plugin API 3), plugin window and input capture (API 4), reads the events of the main-menu button (API 5) |
 | `i18n.h` | translations: `tr` / `tw`, language files `lang/<code>.json`, the OSD's extra characters - see I18N.md |
 | `share.h` | settings export / import: one page as a text code `FPVD1;<page>;key=value;...`, validated on import (used by `tune.h`) |
 | `hwwatch.h` | developer tool: hardware watchpoint on a game address (`hwwatch.flag`) |

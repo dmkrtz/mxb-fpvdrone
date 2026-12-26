@@ -1,6 +1,6 @@
 # Alpha 7.2: native parametric Studio models
 
-This is the **1.4.0-alpha.7.2 test build**, not a stable updater release. The stable `FPV_VERSION` remains 1.3.2 so the existing MXB-UI update channel is not republished or replaced. Build-only artifacts are unsigned and installed manually into a test copy of MX Bikes.
+Historical document, written for the **1.4.0-alpha.7.2 test builds**; the parametric models are part of Stable 1.4.1 (updater release). The install and test steps below describe the old unsigned *Build only* artifacts, which are installed manually into a test copy of MX Bikes.
 
 ## Install and test
 

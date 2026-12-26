@@ -1,6 +1,6 @@
 # MXB FPV Drone - changelog
 
-## 1.4.0 Preview (everything since Stable 1.3.2)
+## 1.4.1 (Stable, 2026-12-26) (everything since Stable 1.3.2)
 
 **Controls**
 - New input layer: **Modern** (default) and **Classic** control schemes (F8 > Free flight > Control scheme), tap / hold / chord detection, held buttons cancel cleanly, all controls shown as hints from the real bindings.
@@ -21,6 +21,7 @@
 
 **Menu drone and MXB-UI**
 - Drone button in MXB-UI's main menu bar: the camera glides to your drone, circles it and blurs the rest (needs MXB-UI plugin API 5, MXB-UI 1.2.24 or newer); page *Drone design* opens beside it.
+- Esc leaves the drone view: the camera glides back and the page window closes. Esc no longer restarts the focus; back from another screen the menu drone shows again after 0.9 s.
 - Menu drone in the main menu and beside your own rider (Showroom): hover / still / tricks, true size, LED glow with size and strength, coloured propeller tips that turn with the blades.
 - Hide switches for the drone HUD, telemetry and rider information.
 
@@ -28,7 +29,7 @@
 - Seven languages (de, es, fi, fr, it, pt, ru) besides English; language comes from MXB-UI.
 - Fixes: menu glyph dashes, leaving Follow / Watch, event teardown guard, Free flight on empty tracks, Online status line, reset handling.
 
-Needs a game restart (loader changed). Stable 1.3.2 users are not offered this version.
+Needs a game restart (loader changed). Stable 1.3.2 users are offered this version as an update. The 1.4.0 Preview is replaced by it: Preview users get 1.4.1 as an update (through the Stable channel); the Preview channel stays an opt-in channel for later development builds.
 
 ## 1.3.2 (Stable, 2026-12-18)
 No accidental Follow from the D-pad in acro, no yaw jerk when R3 is released with a deflected stick, controls note shown once.
