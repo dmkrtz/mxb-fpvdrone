@@ -167,6 +167,16 @@ inline Frame frame(const Env& e){
         f.extra={R0-w,std::max(NT-8*u-h,150*u),R0,NT-8*u};}}
     return f;
 }
+// A preview box (bw x bh) attached to the settings window `win`: at its left edge, top aligned; at the right edge when the left has no room. When neither
+// side fits, the wider side with a smaller box (not below 35 %). Always inside the picture. MXB-UI draws above the OSD, so it must not lie under the window.
+inline R besideWindow(const R& win,float W,float H,float bw,float bh,float gap,float margin){
+    const float left=win.x0-gap-margin,right=W-margin-win.x1-gap;
+    const bool useLeft=left>=bw||left>=right;
+    const float k=std::clamp((useLeft?left:right)/bw,.35f,1.f),w=bw*k,h=bh*k;
+    const float x=std::clamp(useLeft?win.x0-gap-w:win.x1+gap,margin,std::max(margin,W-margin-w));
+    const float y=std::clamp(win.y0,margin,std::max(margin,H-margin-h));
+    return {x,y,x+w,y+h};
+}
 // Everything that must not overlap, as (name pairs): used by the test. Returns the pairs that DO overlap.
 struct Clash{const char* a;const char* b;};
 inline std::vector<Clash> clashes(const Frame& f,const Env& e){

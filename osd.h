@@ -514,12 +514,13 @@ static void draw(const GLint* vp){
         if(xr.hidden){wchar_t b[32];swprintf(b,32,L"+%d more",xr.hidden);textV(b,ex.x0+14*u,yy,ls,1,1,1,.6f,false);}}}
     glDisable(GL_TEXTURE_2D);
 }
-// F8 "Drone design" open: a framed live preview left of the settings window.
+// F8 "Drone design" open: a framed live preview attached to the settings window (follows it); without its place (older MXB-UI) at the old fixed spot.
 static void designPreview(const GLint* vp){
     if(!tune::designPage)return;
     if(*H->stage==0&&!drone::enabled&&chase::frame.count==0&&H->frame3d->haveProj)return;   // main menu: the real drone is shown (menufocus.h), no preview window (also not when MXB-UI is idle)
     if(!tex||atlasGen!=i18n::generation())build();if(!tex)return;
     float W=float(vp[2]),Hh=float(vp[3]),u=Hh/1080.f,bw=560*u,bh=440*u,x0=W-580*u-bw,y0=Hh*.46f-bh/2;
+    int wx,wy,ww,wh;if(tune::uiWindowRect(wx,wy,ww,wh)){const oslay::R b=oslay::besideWindow({float(wx),float(wy),float(wx+ww),float(wy+wh)},W,Hh,bw,bh,10*u,12*u);x0=b.x0;y0=b.y0;bw=b.w();bh=b.h();}
     glViewport(0,0,int(W),int(Hh));glMatrixMode(GL_PROJECTION);glLoadIdentity();glOrtho(0,W,Hh,0,-1,1);glMatrixMode(GL_MODELVIEW);glLoadIdentity();
     glDisable(GL_TEXTURE_2D);
     col(.06f,.08f,.1f,.82f);roundRect(x0,y0,x0+bw,y0+bh,16*u,true);
