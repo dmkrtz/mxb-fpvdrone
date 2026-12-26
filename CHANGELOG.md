@@ -21,8 +21,8 @@
 - The Quick Menu has its own Settings with Online and all F8 settings (parity test).
 
 **On-screen display**
-- OSD layout engine: shared layout for compass, camera tag, rider plate and hint plan with priorities and a "+N" chip; tested on 9 resolutions, 4 hint modes and 1.35x text.
-- Hint modes Minimal / Contextual / Extended / Off (F8), rider information in its own plate, merged LT / RT hints.
+- OSD layout engine: shared layout for compass, camera tag, rider plate and hint plan with priorities and a "Menu > Controls" chip for hints that do not fit; tested on 9 resolutions, 4 hint modes and 1.35x text.
+- Hint modes Compact / Full / Full + list / Off (F8 > HUD & Sound), rider information in its own plate, merged LT / RT hints.
 - Hide switches for the drone HUD, telemetry and rider information.
 - FOV diagnostics in the log and a hold on the external camera (for the "fisheye" report with a foreign camera plugin).
 - Glyph atlas cells clipped (no more stray dashes in menus); dynamic OSD glyph atlas for all languages.

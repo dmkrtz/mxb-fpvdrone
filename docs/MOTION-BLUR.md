@@ -8,4 +8,4 @@ Setting: F8 > Camera > Image > Motion blur (`mb_on`, off by default), strength `
 - The followed / watched / locked rider (`chase::mode`, `chase::id`) is excluded: no smear within 2.5 m of him, full effect from 6 m. Otherwise the pan that tracks him smears him like the background.
 - The camera motion of each frame is smoothed (rates over ~50 ms) so the amount does not flicker from frame to frame.
 - Nothing is copied or drawn while the camera is practically still. If the copy fails (GL error) the effect switches itself off for the session (log line `blur:`).
-- Untested in the game at the time of writing (build only).
+- Built and checked offline; not yet confirmed in a game run.
